@@ -41,6 +41,9 @@ describe('S8780', () => {
       invalid: [
         "check.serial('unhandled throw', ctx => { ctx.throwsAsync(job()); });",
         "check('unhandled no-throw', async ctx => { ctx.notThrowsAsync(job()); });",
+        "check('alias', ctx => { const checks = ctx; checks.throwsAsync(job()); });",
+        "check('destructuring', ({ throwsAsync: rejects }) => { rejects(job()); });",
+        "check('cast', ctx => { (ctx.notThrowsAsync as typeof ctx.notThrowsAsync)(job()); });",
         "const verify = ctx => { ctx.notThrowsAsync(job()); }; check('first', verify); check('second', verify);",
       ].map(code => ({
         filename,

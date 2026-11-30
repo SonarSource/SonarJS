@@ -50,6 +50,12 @@ describe('S2699', () => {
       "import check from 'ava'; check.serial.only('adds', ctx => ctx.deepEqual([1], [1]));",
       "const check = require('ava'); check.failing('known failure', ctx => ctx.fail());",
       "import test from 'ava'; test('checks in a helper', t => assertResult(t));",
+      "import test from 'ava'; test('context alias', t => { const checks = t; checks.is(2, 2); });",
+      "import test from 'ava'; test('destructured parameter', ({ is }) => { is(2, 2); });",
+      "import test from 'ava'; test('renamed assertion', ({ is: equal }) => { equal(2, 2); });",
+      "import test from 'ava'; test('local destructuring', t => { const { is: equal } = t; equal(2, 2); });",
+      "import test from 'ava'; test('extracted assertion', t => { const equal = t.is; equal(2, 2); });",
+      "import test from 'ava'; test('template key', t => { t[`is`](2, 2); });",
       "import test from 'ava'; test('uses a plan', t => t.plan(0));",
       "import test from 'ava'; test('skips an assertion', t => t.is.skip(1, 2));",
       "import test from 'ava'; import assert from 'node:assert/strict'; test('uses another assertion library', () => assert.equal(1, 1));",
@@ -64,6 +70,9 @@ describe('S2699', () => {
       "import check from 'ava'; check.serial.only('missing', t => t.log('no assertion'));",
       "import test from 'ava'; test('wrong receiver', t => { const other = { is() {} }; other.is(1, 2); });",
       "import test from 'ava'; test('shadowed context', t => [1].forEach(t => t.is(1, 2)));",
+      "import test from 'ava'; test('reassigned alias', t => { let checks = t; checks = other; checks.is(1, 2); });",
+      "import test from 'ava'; test('shadowed destructured assertion', ({ is }) => { { const is = other; is(1, 2); } });",
+      "import test from 'ava'; test('reads without calling', t => { const equal = t.is; });",
       "import test from 'ava'; test('context is not a Mocha done callback', t => t(new Error()));",
       "import test from 'ava'; const check = t => t.log('no assertion'); test('missing', check);",
     ];
@@ -77,6 +86,11 @@ describe('S2699', () => {
       "const test = require('ava') as import('ava').TestFn<{ value: number }>;",
       "const anyTest = require('ava'); const test = anyTest as import('ava').TestFn<{ value: number }>;",
     ];
+    const typedAssertions = [
+      "import test from 'ava'; test('cast context', t => { (t as typeof t).is(2, 2); });",
+      "import test from 'ava'; test('cast assertion', t => { (t.is as typeof t.is)(2, 2); });",
+      "import test from 'ava'; test('non-null context', t => { t!.is(2, 2); });",
+    ];
     for (const Tester of [NoTypeCheckingRuleTester, RuleTester]) {
       new Tester({
         parserOptions: {
@@ -85,6 +99,7 @@ describe('S2699', () => {
       }).run('AVA execution context (' + Tester.name + ')', rule, {
         valid: [
           ...valid,
+          ...typedAssertions,
           ...typedBindings.map(setup => setup + "test.serial('adds', ctx => ctx.is(1 + 1, 2));"),
         ].map(code => ({ code, filename })),
         invalid: [

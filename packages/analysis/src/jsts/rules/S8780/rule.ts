@@ -16,7 +16,7 @@
  */
 // https://sonarsource.github.io/rspec/#/rspec/S8780/javascript
 
-import type { Rule, Scope } from 'eslint';
+import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { isIdentifier } from '../helpers/ast.js';
@@ -25,7 +25,11 @@ import {
   getRootCall,
   unwrapChainExpression,
 } from '../helpers/expect-call-chain.js';
-import * as Ava from '../helpers/testing/ava.js';
+import { getTestAsyncAssertionNode } from '../helpers/testing/assertion-frameworks.js';
+import {
+  type FrameworkTestCase,
+  getTestDeclarationLookup,
+} from '../helpers/testing/test-frameworks.js';
 import { extractTestCase } from '../helpers/testing/mocha.js';
 import { getFullyQualifiedName, importsOrDependsOnModule } from '../helpers/module.js';
 import * as meta from './generated-meta.js';
@@ -122,8 +126,8 @@ export const rule: Rule.RuleModule = {
   meta: generateMeta(meta, { messages }),
 
   create(context: Rule.RuleContext) {
+    const findTestDeclaration = getTestDeclarationLookup(context);
     const frameworks = {
-      ava: Ava.isAvaEnabled(context),
       jest: importsOrDependsOnModule(context, JEST_MODULES, ['jest']),
       vitest: importsOrDependsOnModule(context, VITEST_MODULES, VITEST_MODULES),
       jasmine: importsOrDependsOnModule(context, JASMINE_MODULES, JASMINE_DEPENDENCIES),
@@ -132,34 +136,34 @@ export const rule: Rule.RuleModule = {
       nodeTest: importsOrDependsOnModule(context, NODE_TEST_MODULES, NODE_TEST_MODULES),
     };
 
-    if (!Object.values(frameworks).some(Boolean)) {
+    if (!findTestDeclaration && !Object.values(frameworks).some(Boolean)) {
       return {};
     }
 
     const reported = new WeakSet<estree.Node>();
     return {
       'CallExpression:exit'(call: estree.CallExpression) {
-        const avaTest = frameworks.ava ? Ava.getTestDeclaration(context, call) : undefined;
-        if (avaTest && !avaTest.runs) {
+        const declaration = findTestDeclaration?.(call);
+        if (declaration && !declaration.runs) {
           return;
         }
-        const callback = avaTest
-          ? Ava.extractTestCase(context, call)?.callback
+        const frameworkTest = declaration?.getTestCase();
+        const callback = declaration
+          ? frameworkTest?.callback
           : extractSupportedTestCallback(context, call);
         if (callback?.body.type !== 'BlockStatement') {
           return;
         }
-        if (!avaTest && usesDoneCallback(context, call, callback, frameworks)) {
+        if (!declaration && usesDoneCallback(context, call, callback, frameworks)) {
           return;
         }
 
-        const testContext = avaTest ? Ava.getContextVariable(context, callback) : undefined;
         forEachExpressionStatement(callback.body, statement => {
           const assertionNode = getAsyncAssertionNode(
             context,
             statement.expression,
             frameworks,
-            testContext,
+            frameworkTest ?? undefined,
           );
           if (assertionNode && !reported.has(assertionNode)) {
             reported.add(assertionNode);
@@ -285,7 +289,7 @@ function getAsyncAssertionNode(
   context: Rule.RuleContext,
   expression: estree.Expression,
   frameworks: Frameworks,
-  avaContext: Scope.Variable | undefined,
+  frameworkTest: FrameworkTestCase | undefined,
 ): estree.Node | null {
   const unwrapped = unwrapChainExpression(expression);
   if (unwrapped.type === 'AwaitExpression') {
@@ -295,11 +299,11 @@ function getAsyncAssertionNode(
     return null;
   }
 
-  const avaAssertion = avaContext
-    ? Ava.getAsyncAssertionNode(context, unwrapped, avaContext)
+  const testAssertion = frameworkTest
+    ? getTestAsyncAssertionNode(context, unwrapped, frameworkTest)
     : null;
   return (
-    avaAssertion ??
+    testAssertion ??
     getJestOrVitestAsyncNode(context, unwrapped, frameworks) ??
     getJasmineAsyncNode(context, unwrapped, frameworks) ??
     getNodeAssertAsyncNode(context, unwrapped, frameworks) ??

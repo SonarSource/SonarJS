@@ -20,7 +20,7 @@ import type { Rule } from 'eslint';
 import type { CallExpression, Node } from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { hasStringFirstArgument } from '../helpers/ast.js';
-import * as Ava from '../helpers/testing/ava.js';
+import { getTestDeclarationLookup } from '../helpers/testing/test-frameworks.js';
 import * as meta from './generated-meta.js';
 
 const APIs = new Set([
@@ -124,7 +124,7 @@ export const rule: Rule.RuleModule = {
   }),
   create(context: Rule.RuleContext) {
     let hasTest = false;
-    const usesAva = Ava.isAvaEnabled(context);
+    const findTestDeclaration = getTestDeclarationLookup(context);
 
     function checkIfTestCall(node: CallExpression) {
       if (hasTest) {
@@ -135,7 +135,7 @@ export const rule: Rule.RuleModule = {
       if (
         APIs.has(fqn) ||
         (APIS_WITH_TEST_TITLE.has(fqn) && hasStringFirstArgument(node)) ||
-        (usesAva && Ava.getTestDeclaration(context, node) !== undefined)
+        findTestDeclaration?.(node) !== undefined
       ) {
         hasTest = true;
       }

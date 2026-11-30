@@ -17,17 +17,21 @@
 // https://sonarsource.github.io/rspec/#/rspec/S2699/javascript
 import type { Rule, SourceCode } from 'eslint';
 import type estree from 'estree';
-import { childrenOf } from '../helpers/ancestor.js';
+import { childrenOf, getParent } from '../helpers/ancestor.js';
 import { generateMeta } from '../helpers/generate-meta.js';
 import {
   getProperty,
+  getVariableFromName,
   isFunctionCall,
   isIdentifier,
   isMethodCall,
   resolveFunction,
 } from '../helpers/ast.js';
 import { isRequiredParserServices } from '../helpers/parser-services.js';
-import * as Ava from '../helpers/testing/ava.js';
+import {
+  type FrameworkTestCase,
+  getTestDeclarationLookup,
+} from '../helpers/testing/test-frameworks.js';
 import * as Mocha from '../helpers/testing/mocha.js';
 import * as Vitest from '../helpers/testing/vitest.js';
 import {
@@ -69,23 +73,24 @@ const ASSERTION_EVIDENCE_PROFILE = allAssertionFrameworks({
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta),
   create(context: Rule.RuleContext) {
-    const usesAva = Ava.isAvaEnabled(context);
+    const findTestDeclaration = getTestDeclarationLookup(context);
     const checksOtherFrameworks =
       hasSupportedTestFramework(context) &&
       hasAssertionEvidenceSource(context, ASSERTION_EVIDENCE_PROFILE);
-    if (!usesAva && !checksOtherFrameworks) {
+    if (!findTestDeclaration && !checksOtherFrameworks) {
       return {};
     }
     const visitedNodes: Map<estree.Node, boolean> = new Map();
     const visitedTSNodes: Map<ts.Node, boolean> = new Map();
     return {
       'CallExpression:exit': (node: estree.CallExpression) => {
-        const avaTest = usesAva ? Ava.getTestDeclaration(context, node) : undefined;
-        if (avaTest !== undefined) {
-          if (avaTest.runs) {
-            const testCase = Ava.extractTestCase(context, node);
-            if (testCase && !Ava.hasContextAssertion(context, testCase.callback)) {
-              checkAssertions(testCase, context, visitedNodes, visitedTSNodes);
+        const declaration = findTestDeclaration?.(node);
+        if (declaration !== undefined) {
+          if (declaration.runs) {
+            const testCase = declaration.getTestCase();
+            if (testCase && !passesTestContextToHelper(context, testCase.callback)) {
+              // Assertion evidence in this case depends on the callback binding.
+              checkAssertions(testCase, context, new Map(), new Map());
             }
           }
           return;
@@ -98,6 +103,21 @@ export const rule: Rule.RuleModule = {
     };
   },
 };
+
+// A helper that receives the test context may perform assertions that we cannot see.
+function passesTestContextToHelper(context: Rule.RuleContext, callback: estree.Function): boolean {
+  const [parameter] = callback.params;
+  if (!isIdentifier(parameter)) {
+    return false;
+  }
+  const variable = getVariableFromName(context, parameter.name, parameter);
+  return (
+    variable?.references.some(({ identifier }) => {
+      const parent = getParent(context, identifier);
+      return parent?.type === 'CallExpression' && parent.arguments.includes(identifier);
+    }) ?? false
+  );
+}
 
 /**
  * Checks if a test uses the Mocha done callback as an assertion mechanism.
@@ -218,14 +238,17 @@ function containsValidDoneAssertion(
 }
 
 function checkAssertions(
-  testCase: Mocha.TestCase,
+  testCase: Mocha.TestCase | FrameworkTestCase,
   context: Rule.RuleContext,
   visitedNodes: Map<estree.Node, boolean>,
   visitedTSNodes: Map<ts.Node, boolean>,
 ) {
   const { node, callback } = testCase;
 
-  const visitor = new TestCaseAssertionVisitor(context);
+  const visitor = new TestCaseAssertionVisitor(
+    context,
+    'framework' in testCase ? testCase : undefined,
+  );
   const parserServices = context.sourceCode.parserServices;
   let hasAssertions = false;
   if (isRequiredParserServices(parserServices)) {
@@ -242,7 +265,10 @@ function checkAssertions(
 class TestCaseAssertionVisitor {
   private readonly visitorKeys: SourceCode.VisitorKeys;
 
-  constructor(private readonly context: Rule.RuleContext) {
+  constructor(
+    private readonly context: Rule.RuleContext,
+    private readonly testCase?: FrameworkTestCase,
+  ) {
     this.visitorKeys = context.sourceCode.visitorKeys;
   }
 
@@ -255,7 +281,15 @@ class TestCaseAssertionVisitor {
       return visitedTSNodes.get(node)!;
     }
     visitedTSNodes.set(node, false);
-    if (isTypeScriptAssertionEvidence(this.context, services, node, ASSERTION_EVIDENCE_PROFILE)) {
+    if (
+      isTypeScriptAssertionEvidence(
+        this.context,
+        services,
+        node,
+        ASSERTION_EVIDENCE_PROFILE,
+        this.testCase,
+      )
+    ) {
       visitedTSNodes.set(node, true);
       return true;
     }
@@ -300,7 +334,7 @@ class TestCaseAssertionVisitor {
     }
     visitedNodes.set(node, false);
     if (
-      isAssertionEvidence(context, node, ASSERTION_EVIDENCE_PROFILE) &&
+      isAssertionEvidence(context, node, ASSERTION_EVIDENCE_PROFILE, this.testCase) &&
       !isIncompleteShouldAccess(context, node)
     ) {
       visitedNodes.set(node, true);

@@ -14,15 +14,17 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import type { Rule, Scope } from 'eslint';
+import type { Rule } from 'eslint';
 import type estree from 'estree';
-import { getParent } from '../ancestor.js';
 import {
+  getUniqueWriteReference,
   getVariableFromName,
   isFunctionNode,
   isIdentifier,
+  isStaticTemplateLiteral,
   isStringLiteral,
   resolveLocalHelper,
+  resolveSingleWriteExpression,
 } from '../ast.js';
 import { getDependenciesSanitizePaths } from '../dependency-manifests/dependencies.js';
 import { getFullyQualifiedName, importsModule } from '../module.js';
@@ -106,68 +108,125 @@ function resolveCallback(
   return undefined;
 }
 
-function staticMemberName(member: estree.MemberExpression): string | undefined {
-  if (member.computed && isStringLiteral(member.property)) {
-    return member.property.value;
+function staticPropertyName(property: estree.Node, computed: boolean): string | undefined {
+  if (!computed && isIdentifier(property)) {
+    return property.name;
   }
-  if (!member.computed && isIdentifier(member.property)) {
-    return member.property.name;
+  if (isStringLiteral(property)) {
+    return property.value;
+  }
+  if (computed && isStaticTemplateLiteral(property)) {
+    return property.quasis[0].value.cooked ?? undefined;
   }
   return undefined;
 }
 
-export function getContextVariable(context: Rule.RuleContext, callback: estree.Function) {
+function isContextReference(
+  context: Rule.RuleContext,
+  expression: estree.Node,
+  callback: estree.Function,
+): boolean {
   const [parameter] = callback.params;
-  return isIdentifier(parameter)
-    ? getVariableFromName(context, parameter.name, parameter)
-    : undefined;
+  const reference = resolveSingleWriteExpression(context, expression);
+  if (!isIdentifier(parameter) || !isIdentifier(reference)) {
+    return false;
+  }
+  const variable = getVariableFromName(context, parameter.name, parameter);
+  return (
+    variable !== undefined &&
+    !variable.references.some(ref => ref.isWrite()) &&
+    getVariableFromName(context, reference.name, reference) === variable
+  );
+}
+
+function getDestructuredMethod(
+  pattern: estree.Node | undefined,
+  binding: estree.Node,
+): string | undefined {
+  if (pattern?.type !== 'ObjectPattern') {
+    return undefined;
+  }
+  for (const property of pattern.properties) {
+    if (property.type === 'Property' && property.value === binding) {
+      return staticPropertyName(property.key, property.computed);
+    }
+  }
+  return undefined;
+}
+
+function resolveDestructuredMethod(
+  context: Rule.RuleContext,
+  callee: estree.Identifier,
+  callback: estree.Function,
+): string | undefined {
+  const variable = getVariableFromName(context, callee.name, callee);
+  if (variable?.defs.length !== 1) {
+    return undefined;
+  }
+  const [definition] = variable.defs;
+  if (
+    definition.type === 'Parameter' &&
+    definition.node === callback &&
+    !variable.references.some(ref => ref.isWrite())
+  ) {
+    return getDestructuredMethod(callback.params[0], definition.name);
+  }
+  if (definition.type === 'Variable') {
+    const { id, init } = definition.node;
+    if (
+      init &&
+      getUniqueWriteReference(variable) === init &&
+      isContextReference(context, init, callback)
+    ) {
+      return getDestructuredMethod(id, definition.name);
+    }
+  }
+  return undefined;
+}
+
+function getAssertionMethod(
+  context: Rule.RuleContext,
+  callee: estree.Node,
+  callback: estree.Function,
+): string | undefined {
+  const value = resolveSingleWriteExpression(context, callee);
+  if (isIdentifier(value)) {
+    return resolveDestructuredMethod(context, value, callback);
+  }
+  if (value.type === 'MemberExpression' && isContextReference(context, value.object, callback)) {
+    return staticPropertyName(value.property, value.computed);
+  }
+  return undefined;
+}
+
+export function isAssertion(
+  context: Rule.RuleContext,
+  node: estree.Node,
+  callback: estree.Function,
+): boolean {
+  if (node.type !== 'CallExpression') {
+    return false;
+  }
+  const callee = resolveSingleWriteExpression(context, node.callee);
+  const method = getAssertionMethod(context, callee, callback);
+  if (method !== undefined && ASSERTION_METHODS.has(method)) {
+    return true;
+  }
+  if (
+    callee.type === 'MemberExpression' &&
+    staticPropertyName(callee.property, callee.computed) === 'skip'
+  ) {
+    const skipped = getAssertionMethod(context, callee.object, callback);
+    return skipped !== undefined && ASSERTION_METHODS.has(skipped);
+  }
+  return false;
 }
 
 export function getAsyncAssertionNode(
   context: Rule.RuleContext,
-  call: estree.CallExpression,
-  testContext: Scope.Variable,
-): estree.MemberExpression | null {
-  const { callee } = call;
-  if (callee.type !== 'MemberExpression' || !isIdentifier(callee.object)) {
-    return null;
-  }
-  const method = staticMemberName(callee);
-  if (method !== 'throwsAsync' && method !== 'notThrowsAsync') {
-    return null;
-  }
-  return getVariableFromName(context, callee.object.name, callee.object) === testContext
-    ? callee
-    : null;
-}
-
-export function hasContextAssertion(context: Rule.RuleContext, callback: estree.Function): boolean {
-  const variable = getContextVariable(context, callback);
-  return (
-    variable?.references.some(({ identifier }) => {
-      const parent = getParent(context, identifier);
-      if (parent?.type === 'CallExpression' && parent.arguments.includes(identifier)) {
-        // Like AVA's ESLint rule, allow helpers that can assert through the context they receive.
-        return true;
-      }
-      if (parent?.type !== 'MemberExpression' || parent.object !== identifier) {
-        return false;
-      }
-      const method = staticMemberName(parent);
-      if (method === undefined || !ASSERTION_METHODS.has(method)) {
-        return false;
-      }
-      const use = getParent(context, parent);
-      if (
-        use?.type === 'MemberExpression' &&
-        use.object === parent &&
-        !use.computed &&
-        isIdentifier(use.property, 'skip')
-      ) {
-        const call = getParent(context, use);
-        return call?.type === 'CallExpression' && call.callee === use;
-      }
-      return use?.type === 'CallExpression' && use.callee === parent;
-    }) ?? false
-  );
+  node: estree.CallExpression,
+  callback: estree.Function,
+): estree.Node | null {
+  const method = getAssertionMethod(context, node.callee, callback);
+  return method === 'throwsAsync' || method === 'notThrowsAsync' ? node.callee : null;
 }

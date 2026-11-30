@@ -14,7 +14,40 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
+import type { Rule } from 'eslint';
 import type estree from 'estree';
+import * as Ava from './ava.js';
+import type { TestCase } from './mocha.js';
+
+export type FrameworkTestCase = TestCase & { framework: 'ava' };
+
+type TestDeclaration = {
+  runs: boolean;
+  modifier?: string;
+  getTestCase(): FrameworkTestCase | null;
+};
+
+/** Finds tests whose runner is resolved from an import. A callback is only resolved on request. */
+export function getTestDeclarationLookup(
+  context: Rule.RuleContext,
+): ((call: estree.CallExpression) => TestDeclaration | undefined) | undefined {
+  if (!Ava.isAvaEnabled(context)) {
+    return undefined;
+  }
+  return call => {
+    const declaration = Ava.getTestDeclaration(context, call);
+    if (!declaration) {
+      return undefined;
+    }
+    return {
+      ...declaration,
+      getTestCase() {
+        const test = Ava.extractTestCase(context, call);
+        return test ? { ...test, framework: 'ava' } : null;
+      },
+    };
+  };
+}
 
 /**
  * Test framework structural functions whose callbacks define test structure

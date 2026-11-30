@@ -34,7 +34,7 @@ import * as meta from './generated-meta.js';
 import type { TSESTree } from '@typescript-eslint/utils';
 import { getDependenciesSanitizePaths } from '../helpers/dependency-manifests/dependencies.js';
 import { getPackageJsonManifestsSanitizePaths } from '../helpers/dependency-manifests/all-in-parent-dirs.js';
-import * as Ava from '../helpers/testing/ava.js';
+import { getTestDeclarationLookup } from '../helpers/testing/test-frameworks.js';
 import * as Playwright from '../helpers/testing/playwright.js';
 
 const mochaSkipFunctionNames = ['it', 'describe', 'context', 'specify'];
@@ -49,13 +49,14 @@ export const rule: Rule.RuleModule = {
   }),
   create(context) {
     const otherFrameworkListener = getOtherFrameworkListener();
-    if (!Ava.isAvaEnabled(context)) {
+    const findTestDeclaration = getTestDeclarationLookup(context);
+    if (!findTestDeclaration) {
       return otherFrameworkListener;
     }
 
     return {
       CallExpression(node) {
-        const declaration = Ava.getTestDeclaration(context, node);
+        const declaration = findTestDeclaration(node);
         if (!declaration) {
           otherFrameworkListener.CallExpression?.(node);
         } else if (declaration.modifier === 'skip' && !hasExplanationComment(node)) {
