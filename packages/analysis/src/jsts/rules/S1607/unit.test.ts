@@ -51,6 +51,42 @@ describe('S1607', () => {
     expect(lint({ sonarRuntime: true })).toHaveLength(0);
   });
 
+  it('requires a reason for explicitly skipped AVA tests', () => {
+    const filename = path.join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    const mixedProject = path.join(import.meta.dirname, '../S2699/jest/fixtures/ava/test.spec.ts');
+    new DefaultParserRuleTester().run('AVA skipped tests', rule, {
+      valid: [
+        { code: "import check from 'ava'; check.serial.skip('no dependency', () => {});" },
+        { filename, code: "import check from 'ava'; check.serial.todo('implement later');" },
+        { filename, code: "import check from 'ava'; other.serial.skip('unrelated', () => {});" },
+        {
+          filename,
+          code: "import check from 'ava';\n// Requires an API that is unavailable on this platform.\ncheck.serial.skip('calls the API', ctx => ctx.pass());",
+        },
+      ],
+      invalid: [
+        {
+          filename,
+          code: "import test from 'ava'; test.skip('skipped', t => t.pass());",
+          errors: [{ messageId: 'removeOrExplainTest' }],
+        },
+        {
+          filename,
+          code: "const check = require('ava'); check.serial.skip('skipped', t => t.pass());",
+          errors: [{ messageId: 'removeOrExplainTest' }],
+        },
+        {
+          filename: mixedProject,
+          code: "import test from 'ava'; test.skip('AVA', t => t.pass());\nit.skip('Jest', () => {});",
+          errors: [{ messageId: 'removeOrExplainTest' }, { messageId: 'removeOrExplainTest' }],
+        },
+      ],
+    });
+  });
+
   it('S1607', () => {
     const ruleTester = new DefaultParserRuleTester();
     const noFrameworkFixture = path.join(import.meta.dirname, 'fixtures', 'test.js');

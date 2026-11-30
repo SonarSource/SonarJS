@@ -34,6 +34,7 @@ import * as meta from './generated-meta.js';
 import type { TSESTree } from '@typescript-eslint/utils';
 import { getDependenciesSanitizePaths } from '../helpers/dependency-manifests/dependencies.js';
 import { getPackageJsonManifestsSanitizePaths } from '../helpers/dependency-manifests/all-in-parent-dirs.js';
+import * as Ava from '../helpers/testing/ava.js';
 import * as Playwright from '../helpers/testing/playwright.js';
 
 const mochaSkipFunctionNames = ['it', 'describe', 'context', 'specify'];
@@ -47,24 +48,41 @@ export const rule: Rule.RuleModule = {
     },
   }),
   create(context) {
-    const dependencies = getDependenciesSanitizePaths(context);
-    switch (true) {
-      case dependencies.has('jasmine'):
-        return jasmineListener();
-      case dependencies.has('jest'):
-        return jestListener();
-      case dependencies.has('vitest'):
-        return vitestListener();
-      case dependencies.has('mocha'):
-        return mochaListener();
-      case dependencies.has('cypress'):
-        return mochaListener();
-      case dependencies.has('@playwright/test'):
-        return playwrightListener();
-      case getPackageJsonManifestsSanitizePaths(context).length > 0:
-        return nodejsListener();
-      default:
-        return {};
+    const otherFrameworkListener = getOtherFrameworkListener();
+    if (!Ava.isAvaEnabled(context)) {
+      return otherFrameworkListener;
+    }
+
+    return {
+      CallExpression(node) {
+        const declaration = Ava.getTestDeclaration(context, node);
+        if (!declaration) {
+          otherFrameworkListener.CallExpression?.(node);
+        } else if (declaration.modifier === 'skip' && !hasExplanationComment(node)) {
+          context.report({ node: node.callee, messageId: 'removeOrExplainTest' });
+        }
+      },
+    };
+
+    function getOtherFrameworkListener(): Rule.RuleListener {
+      const dependencies = getDependenciesSanitizePaths(context);
+      switch (true) {
+        case dependencies.has('jasmine'):
+          return jasmineListener();
+        case dependencies.has('jest'):
+          return jestListener();
+        case dependencies.has('vitest'):
+          return vitestListener();
+        case dependencies.has('mocha'):
+        case dependencies.has('cypress'):
+          return mochaListener();
+        case dependencies.has('@playwright/test'):
+          return playwrightListener();
+        case getPackageJsonManifestsSanitizePaths(context).length > 0:
+          return nodejsListener();
+        default:
+          return {};
+      }
     }
 
     /**

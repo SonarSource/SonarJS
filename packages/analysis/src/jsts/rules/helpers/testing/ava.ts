@@ -14,7 +14,7 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import type { Rule } from 'eslint';
+import type { Rule, Scope } from 'eslint';
 import type estree from 'estree';
 import { getParent } from '../ancestor.js';
 import {
@@ -64,7 +64,7 @@ export function isAvaEnabled(context: Rule.RuleContext): boolean {
 export function getTestDeclaration(
   context: Rule.RuleContext,
   call: estree.CallExpression,
-): { runs: boolean } | undefined {
+): { runs: boolean; modifier?: string } | undefined {
   if (call.arguments.length === 0) {
     return undefined;
   }
@@ -77,7 +77,8 @@ export function getTestDeclaration(
   }
   const match = TEST_NAME.exec(name);
   if (match) {
-    return { runs: match[1] !== 'skip' };
+    const modifier = match[1];
+    return { runs: modifier !== 'skip', modifier };
   }
   return undefined;
 }
@@ -115,12 +116,33 @@ function staticMemberName(member: estree.MemberExpression): string | undefined {
   return undefined;
 }
 
-export function hasContextAssertion(context: Rule.RuleContext, callback: estree.Function): boolean {
+export function getContextVariable(context: Rule.RuleContext, callback: estree.Function) {
   const [parameter] = callback.params;
-  if (!isIdentifier(parameter)) {
-    return false;
+  return isIdentifier(parameter)
+    ? getVariableFromName(context, parameter.name, parameter)
+    : undefined;
+}
+
+export function getAsyncAssertionNode(
+  context: Rule.RuleContext,
+  call: estree.CallExpression,
+  testContext: Scope.Variable,
+): estree.MemberExpression | null {
+  const { callee } = call;
+  if (callee.type !== 'MemberExpression' || !isIdentifier(callee.object)) {
+    return null;
   }
-  const variable = getVariableFromName(context, parameter.name, parameter);
+  const method = staticMemberName(callee);
+  if (method !== 'throwsAsync' && method !== 'notThrowsAsync') {
+    return null;
+  }
+  return getVariableFromName(context, callee.object.name, callee.object) === testContext
+    ? callee
+    : null;
+}
+
+export function hasContextAssertion(context: Rule.RuleContext, callback: estree.Function): boolean {
+  const variable = getContextVariable(context, callback);
   return (
     variable?.references.some(({ identifier }) => {
       const parent = getParent(context, identifier);

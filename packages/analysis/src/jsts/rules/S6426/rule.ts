@@ -20,6 +20,7 @@ import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { isIdentifier, isMethodCall } from '../helpers/ast.js';
+import * as Ava from '../helpers/testing/ava.js';
 import * as Playwright from '../helpers/testing/playwright.js';
 import * as meta from './generated-meta.js';
 
@@ -38,7 +39,12 @@ export const rule: Rule.RuleModule = {
       CallExpression: (node: estree.CallExpression) => {
         if (isMethodCall(node)) {
           const { property, object } = node.callee;
-          if (isIdentifier(property, 'only') && isExclusiveTestFunction(object)) {
+          if (
+            isIdentifier(property, 'only') &&
+            (isExclusiveTestFunction(object) ||
+              (Ava.isAvaEnabled(context) &&
+                Ava.getTestDeclaration(context, node)?.modifier === 'only'))
+          ) {
             context.report({
               messageId: 'issue',
               node: property,
