@@ -39,6 +39,47 @@ it('checks the response', async () => {
 }
 
 describe('S2699', () => {
+  it('checks assertions in AVA tests', () => {
+    const valid = [
+      "import test from 'ava'; test('adds', t => { t.is(1 + 1, 2); });",
+      "import check from 'ava'; check.serial.only('adds', ctx => ctx.deepEqual([1], [1]));",
+      "const check = require('ava'); check.failing('known failure', ctx => ctx.fail());",
+      "import test from 'ava'; test('checks in a helper', t => assertResult(t));",
+      "import test from 'ava'; test('uses a plan', t => t.plan(0));",
+      "import test from 'ava'; test('skips an assertion', t => t.is.skip(1, 2));",
+      "import test from 'ava'; import assert from 'node:assert/strict'; test('uses another assertion library', () => assert.equal(1, 1));",
+      "import test from 'ava'; function it() {} it('unrelated', () => {});",
+      "import test from 'ava'; test.skip('skips', () => {}); test.serial.todo('later');",
+      "import test from 'ava'; function check(t) { t.is(1 + 1, 2); } test('adds', check);",
+    ];
+    const invalid = [
+      "import test from 'ava'; test('missing', () => {});",
+      "import check from 'ava'; check.serial.only('missing', t => t.log('no assertion'));",
+      "import test from 'ava'; test('wrong receiver', t => { const other = { is() {} }; other.is(1, 2); });",
+      "import test from 'ava'; test('shadowed context', t => [1].forEach(t => t.is(1, 2)));",
+      "import test from 'ava'; test('context is not a Mocha done callback', t => t(new Error()));",
+      "import test from 'ava'; const check = t => t.log('no assertion'); test('missing', check);",
+    ];
+    for (const Tester of [DefaultParserRuleTester, NoTypeCheckingRuleTester, RuleTester]) {
+      new Tester().run('AVA execution context (' + Tester.name + ')', rule, {
+        valid: valid.map(code => ({ code })),
+        invalid: invalid.map(code => ({ code, errors: 1 })),
+      });
+    }
+
+    const withJest = join(import.meta.dirname, 'jest', 'fixtures', 'test.spec.js');
+    new DefaultParserRuleTester().run('AVA tests in a project with Jest', rule, {
+      valid: [{ code: valid[0], filename: withJest }],
+      invalid: [
+        {
+          code: valid[0] + "it('missing a Jest assertion', () => {});",
+          filename: withJest,
+          errors: 1,
+        },
+      ],
+    });
+  });
+
   it('S2699', () => {
     const ruleTester = new DefaultParserRuleTester();
     ruleTester.run(`Test cases must have assertions`, rule, {

@@ -27,6 +27,7 @@ import {
   resolveFunction,
 } from '../helpers/ast.js';
 import { isRequiredParserServices } from '../helpers/parser-services.js';
+import * as Ava from '../helpers/testing/ava.js';
 import * as Mocha from '../helpers/testing/mocha.js';
 import * as Vitest from '../helpers/testing/vitest.js';
 import {
@@ -68,18 +69,29 @@ const ASSERTION_EVIDENCE_PROFILE = allAssertionFrameworks({
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta),
   create(context: Rule.RuleContext) {
-    if (
-      !hasSupportedTestFramework(context) ||
-      !hasAssertionEvidenceSource(context, ASSERTION_EVIDENCE_PROFILE)
-    ) {
+    const usesAva = Ava.importsAva(context);
+    const checksOtherFrameworks =
+      hasSupportedTestFramework(context) &&
+      hasAssertionEvidenceSource(context, ASSERTION_EVIDENCE_PROFILE);
+    if (!usesAva && !checksOtherFrameworks) {
       return {};
     }
     const visitedNodes: Map<estree.Node, boolean> = new Map();
     const visitedTSNodes: Map<ts.Node, boolean> = new Map();
     return {
-      'CallExpression:exit': (node: estree.Node) => {
-        const testCase = Mocha.extractTestCase(node);
-        if (testCase !== null) {
+      'CallExpression:exit': (node: estree.CallExpression) => {
+        const avaTest = usesAva ? Ava.getTestKind(context, node) : undefined;
+        if (avaTest !== undefined) {
+          if (avaTest === 'run') {
+            const testCase = Ava.extractTestCase(context, node);
+            if (testCase && !Ava.hasContextAssertion(context, testCase.callback)) {
+              checkAssertions(testCase, context, visitedNodes, visitedTSNodes);
+            }
+          }
+          return;
+        }
+        const testCase = checksOtherFrameworks ? Mocha.extractTestCase(node) : null;
+        if (testCase && !hasDoneCallbackAssertion(testCase.callback, context)) {
           checkAssertions(testCase, context, visitedNodes, visitedTSNodes);
         }
       },
@@ -212,11 +224,6 @@ function checkAssertions(
   visitedTSNodes: Map<ts.Node, boolean>,
 ) {
   const { node, callback } = testCase;
-
-  // Check for Mocha done(error) callback pattern used as assertion mechanism
-  if (hasDoneCallbackAssertion(callback, context)) {
-    return;
-  }
 
   const visitor = new TestCaseAssertionVisitor(context);
   const parserServices = context.sourceCode.parserServices;

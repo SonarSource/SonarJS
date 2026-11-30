@@ -19,6 +19,25 @@ import { rule } from './rule.js';
 import { describe, it } from 'node:test';
 
 describe('S2187', () => {
+  it('recognizes AVA test declarations', () => {
+    const filename = 'ava.spec.js';
+    new DefaultParserRuleTester().run('AVA declarations', rule, {
+      valid: [
+        "import test from 'ava'; test.serial('serial', t => t.pass());",
+        "import check from 'ava'; check.serial.failing.only('known failure', t => t.fail());",
+        "const check = require('ava'); check.serial.skip('skipped', () => {});",
+        "import check from 'ava'; check.serial.todo('later');",
+        "import check from 'ava'; check(check.macro(t => t.pass()));",
+      ].map(code => ({ code, filename })),
+      invalid: [
+        "import test from 'ava'; test.serial.before(t => t.log('setup'));",
+        "import test from 'ava'; test.macro(t => t.pass());",
+        "import test from 'ava'; test.serial();",
+        "import test from 'ava'; function helper(test) { test.serial('unrelated', () => {}); }",
+      ].map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
   it('S2187', () => {
     const ruleTester = new DefaultParserRuleTester();
     ruleTester.run('Test files should contain at least one test case', rule, {
