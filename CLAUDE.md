@@ -16,14 +16,15 @@ SonarJS is a static code analyzer for JavaScript, TypeScript, and CSS, developed
 ```
 SonarJS/
 ├── packages/                    # TypeScript source code
-│   ├── jsts/                    # JS/TS analyzer (main rules)
-│   │   ├── src/rules/           # Rule implementations (S100-S7xxx)
-│   │   └── tests/               # Unit tests
-│   ├── css/                     # CSS analyzer
-│   ├── bridge/                  # Node.js ↔ SonarQube bridge server
-│   ├── shared/                  # Shared utilities
-│   ├── html/                    # HTML/Vue template support
-│   └── yaml/                    # YAML support
+│   ├── analysis/                # Shared analysis pipeline and language analyzers
+│   │   ├── src/jsts/rules/      # JS/TS rule implementations and unit tests
+│   │   ├── src/css/             # CSS analyzer
+│   │   ├── src/html/            # HTML/Vue template support
+│   │   ├── src/yaml/            # YAML support
+│   │   └── tests/              # Analysis integration and unit tests
+│   ├── grpc/                    # Node.js gRPC services and protobuf boundary
+│   ├── ruling/                  # JS/TS project ruling tests
+│   └── shared/                  # Shared utilities
 ├── sonar-plugin/                # Maven-based Java plugin
 │   ├── sonar-javascript-plugin/ # Main plugin artifact
 │   ├── javascript-checks/       # Auto-generated Java check classes
@@ -58,6 +59,8 @@ See `/build` for the full build pipeline reference.
 
 ## Important Notes
 
+- See [the Gitar policy and rollout checklist](docs/gitar.md) before enabling automated approval
+  or merging.
 - `generated-meta.ts` files are auto-generated from RSPEC — do not edit manually
 - Java check classes in `sonar-plugin/javascript-checks/` are auto-generated
 - Rules use ESLint's visitor pattern
