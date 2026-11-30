@@ -40,6 +40,11 @@ it('checks the response', async () => {
 
 describe('S2699', () => {
   it('checks assertions in AVA tests', () => {
+    const projectDir = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava',
+    );
+    const filename = join(projectDir, 'test.spec.ts');
     const valid = [
       "import test from 'ava'; test('adds', t => { t.is(1 + 1, 2); });",
       "import check from 'ava'; check.serial.only('adds', ctx => ctx.deepEqual([1], [1]));",
@@ -54,20 +59,51 @@ describe('S2699', () => {
     ];
     const invalid = [
       "import test from 'ava'; test('missing', () => {});",
+      "import test from 'ava'; const title = 'adds'; test(title, () => {});",
+      "import test from 'ava'; test('adds ' + 1, t => t.log('no assertion'));",
       "import check from 'ava'; check.serial.only('missing', t => t.log('no assertion'));",
       "import test from 'ava'; test('wrong receiver', t => { const other = { is() {} }; other.is(1, 2); });",
       "import test from 'ava'; test('shadowed context', t => [1].forEach(t => t.is(1, 2)));",
       "import test from 'ava'; test('context is not a Mocha done callback', t => t(new Error()));",
       "import test from 'ava'; const check = t => t.log('no assertion'); test('missing', check);",
     ];
-    for (const Tester of [DefaultParserRuleTester, NoTypeCheckingRuleTester, RuleTester]) {
-      new Tester().run('AVA execution context (' + Tester.name + ')', rule, {
-        valid: valid.map(code => ({ code })),
-        invalid: invalid.map(code => ({ code, errors: 1 })),
+    new DefaultParserRuleTester().run('AVA execution context', rule, {
+      valid: valid.map(code => ({ code, filename })),
+      invalid: invalid.map(code => ({ code, filename, errors: 1 })),
+    });
+
+    const typedImport =
+      "import anyTest, { type TestFn } from 'ava'; const test = anyTest as TestFn<{ value: number }>;";
+    for (const Tester of [NoTypeCheckingRuleTester, RuleTester]) {
+      new Tester({
+        parserOptions: {
+          project: Tester === RuleTester ? join(projectDir, 'tsconfig.json') : undefined,
+        },
+      }).run('AVA execution context (' + Tester.name + ')', rule, {
+        valid: [...valid, typedImport + "test.serial('adds', ctx => ctx.is(1 + 1, 2));"].map(
+          code => ({ code, filename }),
+        ),
+        invalid: [...invalid, typedImport + "test('missing', () => {});"].map(code => ({
+          code,
+          filename,
+          errors: 1,
+        })),
       });
     }
 
-    const withJest = join(import.meta.dirname, 'jest', 'fixtures', 'test.spec.js');
+    new DefaultParserRuleTester().run(
+      'AVA detection requires a declared dependency and an import',
+      rule,
+      {
+        valid: [
+          { code: "import check from 'ava'; check.serial('no dependency', () => {});" },
+          { code: "check.serial('no import', () => {});", filename },
+        ],
+        invalid: [],
+      },
+    );
+
+    const withJest = join(import.meta.dirname, 'jest', 'fixtures', 'ava', 'test.spec.js');
     new DefaultParserRuleTester().run('AVA tests in a project with Jest', rule, {
       valid: [{ code: valid[0], filename: withJest }],
       invalid: [

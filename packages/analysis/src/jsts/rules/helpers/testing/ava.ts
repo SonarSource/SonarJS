@@ -17,8 +17,16 @@
 import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { getParent } from '../ancestor.js';
-import { getVariableFromName, isFunctionNode, isIdentifier, resolveLocalHelper } from '../ast.js';
-import { getFullyQualifiedName, importsModule } from '../module.js';
+import {
+  getVariableFromName,
+  isFunctionNode,
+  isIdentifier,
+  isStringLiteral,
+  resolveLocalHelper,
+  resolveSingleWriteExpression,
+} from '../ast.js';
+import { getDependenciesSanitizePaths } from '../dependency-manifests/dependencies.js';
+import { getFullyQualifiedName, importsModule, reduceToIdentifier } from '../module.js';
 import type { TestCase } from './mocha.js';
 
 const AVA_MODULE = 'ava';
@@ -48,51 +56,77 @@ const ASSERTION_METHODS = new Set([
   'try',
 ]);
 
-export function importsAva(context: Rule.RuleContext): boolean {
-  return importsModule(context, [AVA_MODULE]);
+export function isAvaEnabled(context: Rule.RuleContext): boolean {
+  return (
+    getDependenciesSanitizePaths(context).has(AVA_MODULE) && importsModule(context, [AVA_MODULE])
+  );
 }
 
-export function getTestKind(
+export function getTestDeclaration(
   context: Rule.RuleContext,
   call: estree.CallExpression,
-): 'run' | 'skip' | 'todo' | undefined {
+): { runs: boolean } | undefined {
   if (call.arguments.length === 0) {
     return undefined;
   }
-  const name = getFullyQualifiedName(context, call.callee);
+  const name = getTestName(context, call.callee);
   if (name === null) {
     return undefined;
   }
   if (TODO_NAME.test(name)) {
-    return 'todo';
+    return { runs: false };
   }
   const match = TEST_NAME.exec(name);
   if (match) {
-    return match[1] === 'skip' ? 'skip' : 'run';
+    return { runs: match[1] !== 'skip' };
   }
   return undefined;
+}
+
+function getTestName(context: Rule.RuleContext, callee: estree.Node): string | null {
+  const name = getFullyQualifiedName(context, callee);
+  if (name !== null) {
+    return name;
+  }
+
+  // AVA's TypeScript recipe casts the imported runner to a TestFn with a custom context.
+  const modifiers: string[] = [];
+  const base = reduceToIdentifier(callee, modifiers);
+  const value = resolveSingleWriteExpression(context, base);
+  return value === base ? null : getFullyQualifiedName(context, value, modifiers);
 }
 
 export function extractTestCase(
   context: Rule.RuleContext,
   call: estree.CallExpression,
 ): TestCase | null {
-  // AVA accepts a title followed by the implementation, or a macro as the first argument.
-  const first = call.arguments[0];
-  const implementation =
-    (first?.type === 'Literal' && typeof first.value === 'string') ||
-    first?.type === 'TemplateLiteral'
-      ? call.arguments[1]
-      : first;
-  if (!implementation) {
-    return null;
-  }
-  const callback = isFunctionNode(implementation)
-    ? implementation
-    : isIdentifier(implementation)
-      ? resolveLocalHelper(context, implementation)
-      : undefined;
+  // A test takes either a callback first or a title followed by a callback.
+  const [first, second] = call.arguments;
+  const callback = resolveCallback(context, first) ?? resolveCallback(context, second);
   return callback ? { node: call.callee, callback } : null;
+}
+
+function resolveCallback(
+  context: Rule.RuleContext,
+  node: estree.Node | undefined,
+): estree.Function | undefined {
+  if (node && isFunctionNode(node)) {
+    return node;
+  }
+  if (isIdentifier(node)) {
+    return resolveLocalHelper(context, node);
+  }
+  return undefined;
+}
+
+function staticMemberName(member: estree.MemberExpression): string | undefined {
+  if (member.computed && isStringLiteral(member.property)) {
+    return member.property.value;
+  }
+  if (!member.computed && isIdentifier(member.property)) {
+    return member.property.name;
+  }
+  return undefined;
 }
 
 export function hasContextAssertion(context: Rule.RuleContext, callback: estree.Function): boolean {
@@ -111,14 +145,8 @@ export function hasContextAssertion(context: Rule.RuleContext, callback: estree.
       if (parent?.type !== 'MemberExpression' || parent.object !== identifier) {
         return false;
       }
-      const { property } = parent;
-      const method =
-        parent.computed && property.type === 'Literal'
-          ? property.value
-          : !parent.computed && isIdentifier(property)
-            ? property.name
-            : undefined;
-      if (typeof method !== 'string' || !ASSERTION_METHODS.has(method)) {
+      const method = staticMemberName(parent);
+      if (method === undefined || !ASSERTION_METHODS.has(method)) {
         return false;
       }
       const use = getParent(context, parent);

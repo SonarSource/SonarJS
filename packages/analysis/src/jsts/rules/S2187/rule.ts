@@ -124,7 +124,7 @@ export const rule: Rule.RuleModule = {
   }),
   create(context: Rule.RuleContext) {
     let hasTest = false;
-    const usesAva = Ava.importsAva(context);
+    const usesAva = Ava.isAvaEnabled(context);
 
     function checkIfTestCall(node: CallExpression) {
       if (hasTest) {
@@ -135,7 +135,7 @@ export const rule: Rule.RuleModule = {
       if (
         APIs.has(fqn) ||
         (APIS_WITH_TEST_TITLE.has(fqn) && hasStringFirstArgument(node)) ||
-        (usesAva && Ava.getTestKind(context, node) !== undefined)
+        (usesAva && Ava.getTestDeclaration(context, node) !== undefined)
       ) {
         hasTest = true;
       }

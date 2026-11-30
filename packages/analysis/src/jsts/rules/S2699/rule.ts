@@ -69,7 +69,7 @@ const ASSERTION_EVIDENCE_PROFILE = allAssertionFrameworks({
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta),
   create(context: Rule.RuleContext) {
-    const usesAva = Ava.importsAva(context);
+    const usesAva = Ava.isAvaEnabled(context);
     const checksOtherFrameworks =
       hasSupportedTestFramework(context) &&
       hasAssertionEvidenceSource(context, ASSERTION_EVIDENCE_PROFILE);
@@ -80,9 +80,9 @@ export const rule: Rule.RuleModule = {
     const visitedTSNodes: Map<ts.Node, boolean> = new Map();
     return {
       'CallExpression:exit': (node: estree.CallExpression) => {
-        const avaTest = usesAva ? Ava.getTestKind(context, node) : undefined;
+        const avaTest = usesAva ? Ava.getTestDeclaration(context, node) : undefined;
         if (avaTest !== undefined) {
-          if (avaTest === 'run') {
+          if (avaTest.runs) {
             const testCase = Ava.extractTestCase(context, node);
             if (testCase && !Ava.hasContextAssertion(context, testCase.callback)) {
               checkAssertions(testCase, context, visitedNodes, visitedTSNodes);

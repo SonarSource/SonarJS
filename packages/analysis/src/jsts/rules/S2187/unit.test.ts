@@ -14,13 +14,20 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import { DefaultParserRuleTester } from '../../../../tests/jsts/tools/testers/rule-tester.js';
+import {
+  DefaultParserRuleTester,
+  NoTypeCheckingRuleTester,
+} from '../../../../tests/jsts/tools/testers/rule-tester.js';
+import { join } from 'node:path';
 import { rule } from './rule.js';
 import { describe, it } from 'node:test';
 
 describe('S2187', () => {
   it('recognizes AVA test declarations', () => {
-    const filename = 'ava.spec.js';
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
     new DefaultParserRuleTester().run('AVA declarations', rule, {
       valid: [
         "import test from 'ava'; test.serial('serial', t => t.pass());",
@@ -35,6 +42,33 @@ describe('S2187', () => {
         "import test from 'ava'; test.serial();",
         "import test from 'ava'; function helper(test) { test.serial('unrelated', () => {}); }",
       ].map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
+  it('resolves AVA TypeScript aliases and requires a declared dependency', () => {
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    new NoTypeCheckingRuleTester().run('AVA import binding and dependency', rule, {
+      valid: [
+        {
+          filename,
+          code: "import anyTest, { type TestFn } from 'ava'; const check = anyTest as TestFn<{ value: number }>; check.serial('adds', t => t.pass());",
+        },
+      ],
+      invalid: [
+        {
+          filename: 'no-ava-dependency.spec.js',
+          code: "import test from 'ava'; test.serial('no dependency', t => t.pass());",
+          errors: [{ messageId: 'missingTest' }],
+        },
+        {
+          filename,
+          code: "test.serial('no import', t => t.pass());",
+          errors: [{ messageId: 'missingTest' }],
+        },
+      ],
     });
   });
 
