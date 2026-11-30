@@ -4,6 +4,9 @@ Keep changes focused on the requested behavior. Prefer the simplest complete sol
 contracts. State assumptions and material uncertainty. Require evidence for behavior changes; do
 not request unrelated refactoring or new abstractions without a current need.
 
+Before changing approval or merge controls, follow
+[the Gitar policy and rollout checklist](../../docs/gitar.md).
+
 ## Rule development
 
 Use the existing rule-development guidance:

@@ -1,7 +1,7 @@
 # Gitar review and merge policy
 
 SonarJS keeps approval, merge, and risk criteria in `.gitar/config/`. Review guidance is in
-`.gitar/review/`, and automated checks are in `.gitar/rules/`. Root `CLAUDE.md` is loaded
+`.gitar/review/`, and automated checks are in `.gitar/rules/`. Root agent instruction files are loaded
 automatically. The review guidance includes `.claude/rules.md` instead of maintaining a second
 copy of the rule-development instructions.
 
