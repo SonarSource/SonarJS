@@ -2,8 +2,13 @@
 
 SonarJS keeps approval, merge, and risk criteria in `.gitar/config/`. Review guidance is in
 `.gitar/review/`, and automated checks are in `.gitar/rules/`. Root agent instruction files are loaded
-automatically. The review guidance includes `.claude/rules.md` instead of maintaining a second
-copy of the rule-development instructions.
+automatically.
+
+`.gitar/instructions/architecture.md` loads [the architecture required-reading map](agent-architecture.md)
+and `.claude/rules.md` through Gitar's `@path` includes for every Gitar agent, including implementation,
+review, and CI failure fixing. The shared map requires the agent to read the applicable contracts;
+ordinary Markdown links do not expand those documents into its initial instructions. Detailed
+decisions remain in their owning documents. The review guidance uses this same map.
 
 Approval and merge criteria require a current Low whole-PR risk assessment. Review findings and
 the code host's required checks still apply. Approval and merge criteria are read from the default
