@@ -72,18 +72,25 @@ describe('S2699', () => {
       invalid: invalid.map(code => ({ code, filename, errors: 1 })),
     });
 
-    const typedImport =
-      "import anyTest, { type TestFn } from 'ava'; const test = anyTest as TestFn<{ value: number }>;";
+    const typedBindings = [
+      "import anyTest, { type TestFn } from 'ava'; const test = anyTest as TestFn<{ value: number }>;",
+      "const test = require('ava') as import('ava').TestFn<{ value: number }>;",
+      "const anyTest = require('ava'); const test = anyTest as import('ava').TestFn<{ value: number }>;",
+    ];
     for (const Tester of [NoTypeCheckingRuleTester, RuleTester]) {
       new Tester({
         parserOptions: {
           project: Tester === RuleTester ? join(projectDir, 'tsconfig.json') : undefined,
         },
       }).run('AVA execution context (' + Tester.name + ')', rule, {
-        valid: [...valid, typedImport + "test.serial('adds', ctx => ctx.is(1 + 1, 2));"].map(
-          code => ({ code, filename }),
-        ),
-        invalid: [...invalid, typedImport + "test('missing', () => {});"].map(code => ({
+        valid: [
+          ...valid,
+          ...typedBindings.map(setup => setup + "test.serial('adds', ctx => ctx.is(1 + 1, 2));"),
+        ].map(code => ({ code, filename })),
+        invalid: [
+          ...invalid,
+          ...typedBindings.map(setup => setup + "test.serial('missing', () => {});"),
+        ].map(code => ({
           code,
           filename,
           errors: 1,

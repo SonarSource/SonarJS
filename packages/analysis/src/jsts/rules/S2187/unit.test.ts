@@ -52,11 +52,10 @@ describe('S2187', () => {
     );
     new NoTypeCheckingRuleTester().run('AVA import binding and dependency', rule, {
       valid: [
-        {
-          filename,
-          code: "import anyTest, { type TestFn } from 'ava'; const check = anyTest as TestFn<{ value: number }>; check.serial('adds', t => t.pass());",
-        },
-      ],
+        "import anyTest, { type TestFn } from 'ava'; const check = anyTest as TestFn<{ value: number }>;",
+        "const check = require('ava') as import('ava').TestFn<{ value: number }>;",
+        "const anyTest = require('ava'); const check = anyTest as import('ava').TestFn<{ value: number }>;",
+      ].map(setup => ({ filename, code: setup + "check.serial('adds', t => t.pass());" })),
       invalid: [
         {
           filename: 'no-ava-dependency.spec.js',

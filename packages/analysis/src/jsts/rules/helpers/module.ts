@@ -23,6 +23,7 @@ import {
   getVariableFromScope,
   isIdentifier,
   isTypeOnlyImport,
+  unwrapTypeScriptExpression,
 } from './ast.js';
 import {
   getDependenciesSanitizePaths,
@@ -242,7 +243,7 @@ export function getCurrentFileModuleReferences(sourceCode: SourceCode): Readonly
 }
 
 function getRequireModuleName(node: estree.Node): string | undefined {
-  const requireCall = getRequireCall(node);
+  const requireCall = getRequireCall(unwrapTypeScriptExpression(node));
   const moduleName = requireCall?.arguments[0];
   if (moduleName?.type === 'Literal' && typeof moduleName.value === 'string') {
     return moduleName.value;
@@ -543,7 +544,7 @@ function checkFqnFromRequire(
         }
       }
     }
-    const nodeToCheck = reduceTo('CallExpression', value, fqn);
+    const nodeToCheck = reduceTo('CallExpression', unwrapTypeScriptExpression(value), fqn);
     const module = getModuleNameFromRequire(nodeToCheck)?.value;
     if (typeof module === 'string') {
       const importedQualifiers = module.split('/');

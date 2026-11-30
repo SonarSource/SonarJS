@@ -23,10 +23,9 @@ import {
   isIdentifier,
   isStringLiteral,
   resolveLocalHelper,
-  resolveSingleWriteExpression,
 } from '../ast.js';
 import { getDependenciesSanitizePaths } from '../dependency-manifests/dependencies.js';
-import { getFullyQualifiedName, importsModule, reduceToIdentifier } from '../module.js';
+import { getFullyQualifiedName, importsModule } from '../module.js';
 import type { TestCase } from './mocha.js';
 
 const AVA_MODULE = 'ava';
@@ -69,7 +68,7 @@ export function getTestDeclaration(
   if (call.arguments.length === 0) {
     return undefined;
   }
-  const name = getTestName(context, call.callee);
+  const name = getFullyQualifiedName(context, call.callee);
   if (name === null) {
     return undefined;
   }
@@ -81,19 +80,6 @@ export function getTestDeclaration(
     return { runs: match[1] !== 'skip' };
   }
   return undefined;
-}
-
-function getTestName(context: Rule.RuleContext, callee: estree.Node): string | null {
-  const name = getFullyQualifiedName(context, callee);
-  if (name !== null) {
-    return name;
-  }
-
-  // AVA's TypeScript recipe casts the imported runner to a TestFn with a custom context.
-  const modifiers: string[] = [];
-  const base = reduceToIdentifier(callee, modifiers);
-  const value = resolveSingleWriteExpression(context, base);
-  return value === base ? null : getFullyQualifiedName(context, value, modifiers);
 }
 
 export function extractTestCase(
