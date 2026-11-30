@@ -26,3 +26,8 @@ Keep intentionally different behavior when the existing helper does not match. D
 a cross-layer dependency, broaden a helper's contract, or request unrelated refactoring merely
 to remove a small duplication. If equivalence is uncertain, state what evidence is needed
 instead of presenting the replacement as safe.
+
+Apply the same ownership check to configuration names, defaults, schemas, suffix lists, metadata,
+and capability tables. Reuse their canonical definitions. If duplication is required, identify the
+owner and generation or synchronization mechanism rather than adding another manually maintained
+copy. For ruling-bot consumers, follow `.github/actions/ruling_bot/README.md`.
