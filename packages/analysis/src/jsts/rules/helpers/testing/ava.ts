@@ -16,6 +16,8 @@
  */
 import type { Rule } from 'eslint';
 import type estree from 'estree';
+import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
+import ts from 'typescript';
 import {
   getUniqueWriteReference,
   getVariableFromName,
@@ -29,6 +31,7 @@ import {
 import { getDependenciesSanitizePaths } from '../dependency-manifests/dependencies.js';
 import { getFullyQualifiedName, importsModule } from '../module.js';
 import type { TestCase } from './mocha.js';
+import type { FrameworkTestCase } from './test-frameworks.js';
 
 const AVA_MODULE = 'ava';
 const TEST_NAME = /^ava(?:\.serial)?(?:\.failing)?(?:\.(only|skip))?$/;
@@ -202,11 +205,12 @@ function getAssertionMethod(
 export function isAssertion(
   context: Rule.RuleContext,
   node: estree.Node,
-  callback: estree.Function,
+  testCase?: FrameworkTestCase,
 ): boolean {
-  if (node.type !== 'CallExpression') {
+  if (testCase?.framework !== 'ava' || node.type !== 'CallExpression') {
     return false;
   }
+  const { callback } = testCase;
   const callee = resolveSingleWriteExpression(context, node.callee);
   const method = getAssertionMethod(context, callee, callback);
   if (method !== undefined && ASSERTION_METHODS.has(method)) {
@@ -220,6 +224,19 @@ export function isAssertion(
     return skipped !== undefined && ASSERTION_METHODS.has(skipped);
   }
   return false;
+}
+
+export function isTSAssertion(
+  services: ParserServicesWithTypeInformation,
+  node: ts.Node,
+  context: Rule.RuleContext,
+  testCase?: FrameworkTestCase,
+): boolean {
+  if (testCase?.framework !== 'ava' || !ts.isCallExpression(node)) {
+    return false;
+  }
+  const mapped = services.tsNodeToESTreeNodeMap.get(node);
+  return mapped !== undefined && isAssertion(context, mapped as estree.Node, testCase);
 }
 
 export function getAsyncAssertionNode(

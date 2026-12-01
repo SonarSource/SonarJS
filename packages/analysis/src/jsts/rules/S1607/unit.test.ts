@@ -63,6 +63,10 @@ describe('S1607', () => {
         { filename, code: "import check from 'ava'; check.serial.todo('implement later');" },
         { filename, code: "import check from 'ava'; other.serial.skip('unrelated', () => {});" },
         {
+          filename: mixedProject,
+          code: "import xtest from 'ava'; xtest('runs normally', t => t.pass());",
+        },
+        {
           filename,
           code: "import check from 'ava';\n// Requires an API that is unavailable on this platform.\ncheck.serial.skip('calls the API', ctx => ctx.pass());",
         },

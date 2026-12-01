@@ -31,6 +31,12 @@ test('should do something', function(t) {
   t.skip(''); // Noncompliant {{Remove this unit test or explain why it is ignored.}}
 });
 
+test('should report the first unexplained skip', function(t) {
+  t.skip('There is a bug in the code');
+  t.skip(''); // Noncompliant {{Remove this unit test or explain why it is ignored.}}
+  t.skip();
+});
+
 test('should do something');
 
 test('should do something', unknown);

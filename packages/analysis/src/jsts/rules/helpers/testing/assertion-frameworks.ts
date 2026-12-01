@@ -17,7 +17,7 @@
 import type { Rule } from 'eslint';
 import type estree from 'estree';
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
-import ts from 'typescript';
+import type ts from 'typescript';
 import * as Angular from './angular.js';
 import * as Ava from './ava.js';
 import * as AwsCdk from './assertions-aws-cdk.js';
@@ -81,17 +81,8 @@ const assertionFrameworks = {
     // declaration lookup verifies them before providing a callback to the detector.
     imports: [],
     dependencies: [],
-    isAssertion: (context, node, testCase) =>
-      testCase?.framework === 'ava' && Ava.isAssertion(context, node, testCase.callback),
-    isTSAssertion: (services, node, context, testCase) => {
-      if (testCase?.framework !== 'ava' || !ts.isCallExpression(node)) {
-        return false;
-      }
-      const mapped = services.tsNodeToESTreeNodeMap.get(node);
-      return (
-        mapped !== undefined && Ava.isAssertion(context, mapped as estree.Node, testCase.callback)
-      );
-    },
+    isAssertion: Ava.isAssertion,
+    isTSAssertion: Ava.isTSAssertion,
     getAsyncAssertionNode: Ava.getAsyncAssertionNode,
   },
   angular: {
@@ -280,8 +271,11 @@ export function getTestAsyncAssertionNode(
   node: estree.CallExpression,
   testCase: FrameworkTestCase,
 ): estree.Node | null {
-  const framework: AssertionFrameworkDefinition = assertionFrameworks[testCase.framework];
-  return framework.getAsyncAssertionNode?.(context, node, testCase.callback) ?? null;
+  const catalog: Partial<Record<FrameworkTestCase['framework'], AssertionFrameworkDefinition>> =
+    assertionFrameworks;
+  return (
+    catalog[testCase.framework]?.getAsyncAssertionNode?.(context, node, testCase.callback) ?? null
+  );
 }
 
 /**

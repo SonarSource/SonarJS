@@ -15,7 +15,7 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import type estree from 'estree';
-import { isIdentifier } from '../ast.js';
+import { hasStringFirstArgument, isIdentifier, isMethodInvocation } from '../ast.js';
 
 const describeModifiers = ['parallel', 'serial'];
 const EXPECT_FQN_ROOTS = [
@@ -32,6 +32,20 @@ export function isDescribe(node: estree.Node | undefined): boolean {
   return (
     (isIdentifier(object, 'test') && isIdentifier(property, 'describe')) ||
     (isIdentifier(property, ...describeModifiers) && isDescribe(object))
+  );
+}
+
+export function isSkippedTest(node: estree.CallExpression): boolean {
+  if (!hasStringFirstArgument(node)) {
+    return false;
+  }
+  // Definition-style calls start with a title. Suites can include modifiers like `parallel`.
+  return (
+    isMethodInvocation(node, 'test', 'skip', 0) ||
+    (node.callee.type === 'MemberExpression' &&
+      !node.callee.computed &&
+      isIdentifier(node.callee.property, 'skip') &&
+      isDescribe(node.callee.object))
   );
 }
 

@@ -16,10 +16,41 @@
  */
 import type { Rule } from 'eslint';
 import type estree from 'estree';
+import { getDependenciesSanitizePaths } from '../dependency-manifests/dependencies.js';
+import { getPackageJsonManifestsSanitizePaths } from '../dependency-manifests/all-in-parent-dirs.js';
 import * as Ava from './ava.js';
+import {
+  isJasmineSkippedTest,
+  isJestSkippedTest,
+  isMochaSkippedTest,
+} from './mocha-style-test-frameworks.js';
 import type { TestCase } from './mocha.js';
+import * as NodeTest from './node-test.js';
+import * as Playwright from './playwright.js';
+import * as Vitest from './vitest.js';
 
-export type FrameworkTestCase = TestCase & { framework: 'ava' };
+type TestDeclarationDetector = {
+  framework: string;
+  isEnabled(context: Rule.RuleContext): boolean;
+  getDeclaration(
+    context: Rule.RuleContext,
+    call: estree.CallExpression,
+  ): { runs: boolean; modifier?: string } | undefined;
+  extractTestCase(context: Rule.RuleContext, call: estree.CallExpression): TestCase | null;
+};
+
+const testDeclarationDetectors = [
+  {
+    framework: 'ava',
+    isEnabled: Ava.isAvaEnabled,
+    getDeclaration: Ava.getTestDeclaration,
+    extractTestCase: Ava.extractTestCase,
+  },
+] as const satisfies readonly TestDeclarationDetector[];
+
+export type FrameworkTestCase = TestCase & {
+  framework: (typeof testDeclarationDetectors)[number]['framework'];
+};
 
 type TestDeclaration = {
   runs: boolean;
@@ -27,25 +58,67 @@ type TestDeclaration = {
   getTestCase(): FrameworkTestCase | null;
 };
 
-/** Finds tests whose runner is resolved from an import. A callback is only resolved on request. */
+/** Finds declarations for registered frameworks (currently AVA). Resolves callbacks on request. */
 export function getTestDeclarationLookup(
   context: Rule.RuleContext,
 ): ((call: estree.CallExpression) => TestDeclaration | undefined) | undefined {
-  if (!Ava.isAvaEnabled(context)) {
+  const detectors = testDeclarationDetectors.filter(detector => detector.isEnabled(context));
+  if (detectors.length === 0) {
     return undefined;
   }
   return call => {
-    const declaration = Ava.getTestDeclaration(context, call);
-    if (!declaration) {
-      return undefined;
+    for (const detector of detectors) {
+      const declaration = detector.getDeclaration(context, call);
+      if (declaration) {
+        return {
+          ...declaration,
+          getTestCase() {
+            const test = detector.extractTestCase(context, call);
+            return test ? { ...test, framework: detector.framework } : null;
+          },
+        };
+      }
     }
-    return {
-      ...declaration,
-      getTestCase() {
-        const test = Ava.extractTestCase(context, call);
-        return test ? { ...test, framework: 'ava' } : null;
-      },
-    };
+    return undefined;
+  };
+}
+
+export type SkippedTest = {
+  node: estree.Node;
+  hasReason: boolean;
+  /** The call may be explained by an adjacent comment. */
+  commentTarget?: estree.CallExpression;
+};
+
+// Preserve the order used to select a syntax-based fallback when projects use several frameworks.
+const skippedTestDetectors = [
+  { dependencies: ['jasmine'], isSkippedTest: isJasmineSkippedTest },
+  { dependencies: ['jest'], isSkippedTest: isJestSkippedTest },
+  { dependencies: ['vitest'], isSkippedTest: Vitest.isSkippedTest },
+  { dependencies: ['mocha', 'cypress'], isSkippedTest: isMochaSkippedTest },
+  { dependencies: ['@playwright/test'], isSkippedTest: Playwright.isSkippedTest },
+];
+
+export function getSkippedTestLookup(
+  context: Rule.RuleContext,
+): ((call: estree.CallExpression) => SkippedTest[] | undefined) | undefined {
+  const findDeclaration = getTestDeclarationLookup(context);
+  const dependencies = getDependenciesSanitizePaths(context);
+  const fallback = skippedTestDetectors.find(detector =>
+    detector.dependencies.some(dependency => dependencies.has(dependency)),
+  );
+  const useNodeTest = !fallback && getPackageJsonManifestsSanitizePaths(context).length > 0;
+  if (!findDeclaration && !fallback && !useNodeTest) {
+    return undefined;
+  }
+
+  return call => {
+    const declaration = findDeclaration?.(call);
+    if (declaration || fallback) {
+      const skipped = declaration ? declaration.modifier === 'skip' : fallback?.isSkippedTest(call);
+      return skipped ? [{ node: call.callee, hasReason: false, commentTarget: call }] : undefined;
+    }
+    return useNodeTest ? NodeTest.getSkippedTests(context, call) : undefined;
   };
 }
 

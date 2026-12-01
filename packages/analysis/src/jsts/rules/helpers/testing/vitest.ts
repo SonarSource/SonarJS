@@ -20,6 +20,13 @@ import { getFullyQualifiedName } from '../module.js';
 import { getFullyQualifiedNameTS } from '../module-ts.js';
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
 import ts from 'typescript';
+import { isMethodInvocation } from '../ast.js';
+
+const SKIP_FUNCTIONS = ['it', 'test', 'describe', 'suite'];
+
+export function isSkippedTest(node: estree.CallExpression): boolean {
+  return SKIP_FUNCTIONS.some(name => isMethodInvocation(node, name, 'skip', 0));
+}
 
 export function isAssertion(context: Rule.RuleContext, node: estree.Node): boolean {
   const fullyQualifiedName = extractFQNforCallExpression(context, node);

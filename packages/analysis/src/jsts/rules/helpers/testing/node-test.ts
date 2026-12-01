@@ -30,11 +30,85 @@
  */
 import type { Rule } from 'eslint';
 import type estree from 'estree';
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
+import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
 import ts from 'typescript';
-import { getVariableFromScope, isFunctionNode, isIdentifier } from '../ast.js';
+import {
+  getProperty,
+  getValueOfExpression,
+  getVariableFromScope,
+  isFunctionNode,
+  isIdentifier,
+  isLiteral,
+  isMethodInvocation,
+  resolveFunction,
+} from '../ast.js';
 import { getFullyQualifiedName } from '../module.js';
 import { importsModuleTS } from '../module-ts.js';
+import type { SkippedTest } from './test-frameworks.js';
+
+export function getSkippedTests(
+  context: Rule.RuleContext,
+  call: estree.CallExpression,
+): SkippedTest[] | undefined {
+  if (getFullyQualifiedName(context, call.callee) !== 'test') {
+    return undefined;
+  }
+
+  if (call.arguments.length === 2) {
+    return getContextSkips(context, call.arguments[1]);
+  }
+  if (call.arguments.length === 3) {
+    const options = getValueOfExpression(context, call.arguments[1], 'ObjectExpression');
+    const skipProperty = options && getProperty(options, 'skip', context);
+    const skipValue = skipProperty && getValueOfExpression(context, skipProperty.value, 'Literal');
+    if (
+      skipProperty &&
+      skipValue &&
+      (skipValue.value === true || typeof skipValue.value === 'string')
+    ) {
+      return [
+        { node: skipProperty, hasReason: skipValue.value !== true && skipValue.value !== '' },
+      ];
+    }
+  }
+  return undefined;
+}
+
+function getContextSkips(
+  context: Rule.RuleContext,
+  callback: estree.Node,
+): SkippedTest[] | undefined {
+  const fn = resolveFunction(context, callback);
+  const parameter = fn?.params[0];
+  if (!fn || !isIdentifier(parameter)) {
+    return undefined;
+  }
+
+  const variables = context.sourceCode.scopeManager.getDeclaredVariables(fn);
+  const variable = variables.find(v => v.name === parameter.name);
+  if (!variable) {
+    return undefined;
+  }
+
+  const skips: SkippedTest[] = [];
+  for (const reference of variable.references) {
+    const identifier = reference.identifier as TSESTree.Identifier;
+    const call = identifier.parent?.parent;
+    if (call?.type !== 'CallExpression') {
+      continue;
+    }
+    const skipCall = call as estree.CallExpression;
+    if (!isMethodInvocation(skipCall, identifier.name, 'skip', 0)) {
+      continue;
+    }
+    const [reason] = skipCall.arguments;
+    skips.push({
+      node: skipCall.callee,
+      hasReason: reason !== undefined && !(isLiteral(reason) && reason.value === ''),
+    });
+  }
+  return skips;
+}
 
 const TEST_MODULE = 'node:test';
 
