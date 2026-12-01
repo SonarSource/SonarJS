@@ -70,6 +70,7 @@ import {
 import { parseInlineNPMImport } from '../rules/helpers/dependency-manifests/resolvers/npm-import.js';
 import { isTestCaseFile } from '../../common/rule-file-type.js';
 import { isVendorFile } from '../../common/vendor-file-pattern.js';
+import ts from 'typescript';
 
 interface InitializeParams {
   rules?: RuleConfig[];
@@ -297,6 +298,8 @@ export class Linter {
         sonarRuntime: true,
         workDir: Linter.rulesWorkdir,
         ...lintOptions.additionalSettings,
+        // Use the same compiler as the parser services, not a second copy loaded by the hook.
+        sonarjs: { typescript: ts },
       },
       files: [`**/*${path.posix.extname(normalizePath(filePath))}`],
     };

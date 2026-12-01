@@ -16,6 +16,101 @@ The `EslintHook` interface is the modern way to define custom rules in SonarJS. 
 - **Are activated through quality profiles** - by default, run only when enabled in the active quality profile
 - **Provide full control** over analysis modes, file types, and configurations
 
+## Collect typed data from JavaScript dependencies
+
+A data-collection hook gathers information for its owning plugin instead of raising Sonar issues.
+For example, it can collect calls to external libraries. A hook may need deeper type inference when
+those libraries ship JavaScript implementations in `node_modules`.
+
+For cross-plugin collection, register the hook directly with `EslintHookRegistrar` and package it
+in a `Bundle`. Pass a scan-scoped output directory via `configurations()` so the hook can write
+versioned artifacts for a later sensor in the owning plugin. That plugin owns output isolation,
+atomic writes, source-coordinate validation, and diagnostics for missing or incomplete files.
+No quality-profile activation or custom SonarJS result protocol is needed.
+
+### Request a minimum inference depth
+
+Override `requestedMaxNodeModuleJsDepth()` on the Java hook:
+
+```java
+@Override
+public int requestedMaxNodeModuleJsDepth() {
+  return 4;
+}
+```
+
+Requests must be integers from `0` through `9` inclusive. SonarJS uses the largest positive request
+from eligible hooks, but never lowers the value in the project's `tsconfig`.
+
+| Hook request    | Project depth | Result                                                                                       |
+| --------------- | ------------- | -------------------------------------------------------------------------------------------- |
+| `4`             | `1`           | Raises the inference limit to `4`.                                                           |
+| `0` (default)   | Any           | Leaves the project setting unchanged.                                                        |
+| Outside `0`–`9` | Any           | Logs a warning with the hook key and ignores that request. Other valid requests still apply. |
+| `4`             | `12`          | Keeps the project depth of `12`.                                                             |
+
+This raises the maximum depth TypeScript may use for inference from JavaScript in `node_modules`.
+It does not force traversal to that depth, affect declaration-file resolution, or set a general
+recursion limit for TypeScript types.
+
+### When a hook's request applies
+
+Only enabled hooks contribute. Eligibility follows the modes in which the hook can run:
+
+| Analysis mode             | Files                   | Hook must support |
+| ------------------------- | ----------------------- | ----------------- |
+| `DEFAULT` (full analysis) | All analyzed files      | `DEFAULT`         |
+| `SKIP_UNCHANGED`          | Changed and added files | `DEFAULT`         |
+| `SKIP_UNCHANGED`          | Unchanged files         | `SKIP_UNCHANGED`  |
+
+SonarJS computes one request for the analysis, not a separate depth per file. The request does not
+apply to SonarLint and does not override `sonar.javascript.disableTypeChecking=true`.
+
+### Use parser services in a typed hook
+
+Use ESTree to visit nodes and get source locations, including for Vue components. Use
+`context.sourceCode.parserServices` to map ESTree nodes to TypeScript nodes and query their types.
+Get the host TypeScript module from `context.settings.sonarjs.typescript`. It is the same compiler
+that owns the parser services. Treat the shared compiler and program as read-only: changing them
+can affect other rules and hooks.
+
+For example, inside an ESTree `CallExpression` visitor, a hook that also needs to verify the mapped
+TypeScript node kind can use:
+
+```typescript
+import type TypeScript from 'typescript';
+
+// Inside the ESTree visitor:
+const services = context.sourceCode.parserServices;
+const settings = context.settings.sonarjs as { typescript?: typeof TypeScript } | undefined;
+const ts = settings?.typescript;
+const tsNode = services?.esTreeNodeToTSNodeMap?.get(node);
+if (
+  typeof ts?.isCallExpression === 'function' &&
+  services?.program &&
+  tsNode &&
+  ts.isCallExpression(tsNode)
+) {
+  const signature = services.program.getTypeChecker().getResolvedSignature(tsNode);
+  // Use the signature and the ESTree node's location to collect evidence.
+}
+```
+
+Use type-only imports for annotations rather than bundling another compiler or relying on
+`require('typescript')` to find SonarJS's compiler. If the compiler setting, a required compiler
+method, or typed services are unavailable, record that evidence is unavailable rather than
+reporting that no external calls were found.
+
+### Implementation notes
+
+Java validates the operational limit, chosen from memory tests, and sends the maximum request once
+in `ProjectConfiguration`. The gRPC boundary checks only the value's shape. The request isn't part
+of `EslintRule`, `JsTsRule`, or Node's `RuleConfig`.
+
+Configured, orphan/merged, and restored scanner programs apply the request when constructing the
+program. Cached compiler options and recorded program selections retain the baseline options, so
+replay uses only the current analysis's request.
+
 ## Components
 
 A complete custom rules integration requires:
