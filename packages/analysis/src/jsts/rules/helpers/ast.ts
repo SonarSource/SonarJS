@@ -263,18 +263,6 @@ export function isStaticMethodCall(
   );
 }
 
-export function isFunctionInvocation(
-  callExpression: estree.CallExpression,
-  functionName: string,
-  minArgs: number,
-): boolean {
-  return (
-    callExpression.callee.type === 'Identifier' &&
-    isIdentifier(callExpression.callee, functionName) &&
-    callExpression.arguments.length >= minArgs
-  );
-}
-
 export function isFunctionCall(
   node: estree.Node,
 ): node is estree.CallExpression & { callee: estree.Identifier } {

@@ -16,9 +16,45 @@
  */
 import { test } from '../../../../tests/jsts/tools/testers/comment-based/checker.js';
 import { rule } from './rule.js';
-import { describe } from 'node:test';
+import { describe, it } from 'node:test';
+import { join } from 'node:path';
+import { DefaultParserRuleTester } from '../../../../tests/jsts/tools/testers/rule-tester.js';
 import * as meta from './generated-meta.js';
 
 describe('Rule S6426', () => {
   test(meta, rule, import.meta.dirname);
+
+  it('recognizes exclusive AVA tests and preserves their other modifiers', () => {
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    new DefaultParserRuleTester().run('AVA exclusive tests', rule, {
+      valid: [
+        { code: "import check from 'ava'; check.serial.only('no dependency', () => {});" },
+        { filename, code: "import test from 'ava'; other.serial.only('unrelated', () => {});" },
+        { filename, code: "import check from 'ava'; check.serial('not focused', () => {});" },
+      ],
+      invalid: [
+        ['check.only', 'check'],
+        ['check.serial.only', 'check.serial'],
+        ['check.serial.failing.only', 'check.serial.failing'],
+      ].map(([call, replacement]) => ({
+        filename,
+        code: "import check from 'ava'; " + call + "('focused', ctx => ctx.pass());",
+        errors: [
+          {
+            messageId: 'issue',
+            suggestions: [
+              {
+                messageId: 'quickfix',
+                output:
+                  "import check from 'ava'; " + replacement + "('focused', ctx => ctx.pass());",
+              },
+            ],
+          },
+        ],
+      })),
+    });
+  });
 });

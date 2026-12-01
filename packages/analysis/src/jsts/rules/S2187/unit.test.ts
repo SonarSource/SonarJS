@@ -14,11 +14,63 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import { DefaultParserRuleTester } from '../../../../tests/jsts/tools/testers/rule-tester.js';
+import {
+  DefaultParserRuleTester,
+  NoTypeCheckingRuleTester,
+} from '../../../../tests/jsts/tools/testers/rule-tester.js';
+import { join } from 'node:path';
 import { rule } from './rule.js';
 import { describe, it } from 'node:test';
 
 describe('S2187', () => {
+  it('recognizes AVA test declarations', () => {
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    new DefaultParserRuleTester().run('AVA declarations', rule, {
+      valid: [
+        "import test from 'ava'; test.serial('serial', t => t.pass());",
+        "import check from 'ava'; check.serial.failing.only('known failure', t => t.fail());",
+        "const check = require('ava'); check.serial.skip('skipped', () => {});",
+        "import check from 'ava'; check.serial.todo('later');",
+        "import check from 'ava'; check(check.macro(t => t.pass()));",
+      ].map(code => ({ code, filename })),
+      invalid: [
+        "import test from 'ava'; test.serial.before(t => t.log('setup'));",
+        "import test from 'ava'; test.macro(t => t.pass());",
+        "import test from 'ava'; test.serial();",
+        "import test from 'ava'; function helper(test) { test.serial('unrelated', () => {}); }",
+      ].map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
+  it('resolves AVA TypeScript aliases and requires a declared dependency', () => {
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    new NoTypeCheckingRuleTester().run('AVA import binding and dependency', rule, {
+      valid: [
+        "import anyTest, { type TestFn } from 'ava'; const check = anyTest as TestFn<{ value: number }>;",
+        "const check = require('ava') as import('ava').TestFn<{ value: number }>;",
+        "const anyTest = require('ava'); const check = anyTest as import('ava').TestFn<{ value: number }>;",
+      ].map(setup => ({ filename, code: setup + "check.serial('adds', t => t.pass());" })),
+      invalid: [
+        {
+          filename: 'no-ava-dependency.spec.js',
+          code: "import test from 'ava'; test.serial('no dependency', t => t.pass());",
+          errors: [{ messageId: 'missingTest' }],
+        },
+        {
+          filename,
+          code: "test.serial('no import', t => t.pass());",
+          errors: [{ messageId: 'missingTest' }],
+        },
+      ],
+    });
+  });
+
   it('S2187', () => {
     const ruleTester = new DefaultParserRuleTester();
     ruleTester.run('Test files should contain at least one test case', rule, {

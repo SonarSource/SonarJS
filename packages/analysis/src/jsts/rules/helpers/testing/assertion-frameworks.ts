@@ -17,8 +17,9 @@
 import type { Rule } from 'eslint';
 import type estree from 'estree';
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
-import ts from 'typescript';
+import type ts from 'typescript';
 import * as Angular from './angular.js';
+import * as Ava from './ava.js';
 import * as AwsCdk from './assertions-aws-cdk.js';
 import * as Chai from './chai.js';
 import * as Cypress from './cypress.js';
@@ -35,12 +36,18 @@ import * as Sinon from './sinon.js';
 import * as Supertest from './supertest.js';
 import * as Uvu from './uvu.js';
 import * as Vitest from './vitest.js';
+import type { FrameworkTestCase } from './test-frameworks.js';
 
-type AssertionDetector = (context: Rule.RuleContext, node: estree.Node) => boolean;
+type AssertionDetector = (
+  context: Rule.RuleContext,
+  node: estree.Node,
+  testCase?: FrameworkTestCase,
+) => boolean;
 type TypeScriptAssertionDetector = (
   services: ParserServicesWithTypeInformation,
   node: ts.Node,
   context: Rule.RuleContext,
+  testCase?: FrameworkTestCase,
 ) => boolean;
 
 type AssertionFrameworkDefinition = {
@@ -48,6 +55,11 @@ type AssertionFrameworkDefinition = {
   dependencies: string[];
   isAssertion: AssertionDetector;
   isTSAssertion?: TypeScriptAssertionDetector;
+  getAsyncAssertionNode?: (
+    context: Rule.RuleContext,
+    node: estree.CallExpression,
+    callback: estree.Function,
+  ) => estree.Node | null;
 };
 
 /**
@@ -64,6 +76,15 @@ type AssertionFrameworkDefinition = {
  * dependency is enough and no import appears in the file.
  */
 const assertionFrameworks = {
+  ava: {
+    // AVA needs both a declared dependency and an imported test binding. The shared test
+    // declaration lookup verifies them before providing a callback to the detector.
+    imports: [],
+    dependencies: [],
+    isAssertion: Ava.isAssertion,
+    isTSAssertion: Ava.isTSAssertion,
+    getAsyncAssertionNode: Ava.getAsyncAssertionNode,
+  },
   angular: {
     imports: ['@angular/common/http/testing'],
     dependencies: [],
@@ -237,8 +258,24 @@ export function isAssertionEvidence(
   context: Rule.RuleContext,
   node: estree.Node,
   profile: AssertionEvidenceProfile,
+  testCase?: FrameworkTestCase,
 ): boolean {
-  return getFrameworkEntries(profile).some(({ framework }) => framework.isAssertion(context, node));
+  return getFrameworkEntries(profile).some(({ framework }) =>
+    framework.isAssertion(context, node, testCase),
+  );
+}
+
+/** Finds a promise-returning assertion on a registered test's callback context. */
+export function getTestAsyncAssertionNode(
+  context: Rule.RuleContext,
+  node: estree.CallExpression,
+  testCase: FrameworkTestCase,
+): estree.Node | null {
+  const catalog: Partial<Record<FrameworkTestCase['framework'], AssertionFrameworkDefinition>> =
+    assertionFrameworks;
+  return (
+    catalog[testCase.framework]?.getAsyncAssertionNode?.(context, node, testCase.callback) ?? null
+  );
 }
 
 /**
@@ -252,10 +289,11 @@ export function isTypeScriptAssertionEvidence(
   services: ParserServicesWithTypeInformation,
   node: ts.Node,
   profile: AssertionEvidenceProfile,
+  testCase?: FrameworkTestCase,
 ): boolean {
   return getFrameworkEntries(profile).some(
     ({ framework, extension }) =>
-      framework.isTSAssertion?.(services, node, context) ||
+      framework.isTSAssertion?.(services, node, context, testCase) ||
       extension.isTSAssertionFallback?.(context, services, node),
   );
 }
@@ -310,7 +348,7 @@ function hasAssertionFrameworkSource<T>(
  */
 const frameworkEntriesCache = new WeakMap<object, unknown[]>();
 
-function getFrameworkEntries<T>(profile: AssertionFrameworkProfile<T>) {
+function getFrameworkEntries<T>(profile: AssertionFrameworkProfile<T>): FrameworkEntry<T>[] {
   const cached = frameworkEntriesCache.get(profile);
   if (cached !== undefined) {
     return cached as FrameworkEntry<T>[];

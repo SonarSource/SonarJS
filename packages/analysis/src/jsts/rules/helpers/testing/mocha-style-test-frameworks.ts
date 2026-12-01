@@ -21,6 +21,7 @@ import {
   getUniqueWriteReference,
   getVariableFromScope,
   isIdentifier,
+  isMethodInvocation,
   isStaticTemplateLiteral,
   isStringLiteral,
 } from '../ast.js';
@@ -44,6 +45,27 @@ const PLAYWRIGHT_TEST_FQN = '@playwright.test.test';
 export const PLAYWRIGHT_TEST_MODIFIERS = new Set(['only', 'fail']);
 export const PLAYWRIGHT_DESCRIBE_MODIFIERS = new Set(['parallel', 'serial']);
 export const PLAYWRIGHT_DESCRIBE_FOCUS_MODIFIER = 'only';
+
+const JEST_SKIP_FUNCTIONS = ['test', 'it', 'describe'];
+const MOCHA_SKIP_FUNCTIONS = ['it', 'describe', 'context', 'specify'];
+
+export function isJasmineSkippedTest(node: estree.CallExpression): boolean {
+  return isIdentifier(node.callee, 'xit', 'xdescribe', 'xcontext');
+}
+
+export function isJestSkippedTest(node: estree.CallExpression): boolean {
+  return (
+    JEST_SKIP_FUNCTIONS.some(name => isMethodInvocation(node, name, 'skip', 0)) ||
+    isIdentifier(node.callee, 'xtest', 'xit', 'xdescribe')
+  );
+}
+
+export function isMochaSkippedTest(node: estree.CallExpression): boolean {
+  return (
+    MOCHA_SKIP_FUNCTIONS.some(name => isMethodInvocation(node, name, 'skip', 0)) ||
+    isIdentifier(node.callee, 'xit', 'xdescribe', 'xcontext', 'xspecify')
+  );
+}
 
 type ParameterizedTestFramework = 'bun' | 'jest' | 'vitest';
 

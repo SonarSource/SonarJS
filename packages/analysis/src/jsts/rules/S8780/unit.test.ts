@@ -17,8 +17,42 @@
 import { rule } from './rule.js';
 import { NoTypeCheckingRuleTester } from '../../../../tests/jsts/tools/testers/rule-tester.js';
 import { describe, it } from 'node:test';
+import { join } from 'node:path';
 
 describe('S8780', () => {
+  it('recognizes unhandled async assertions on the AVA context', () => {
+    const filename = join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/ava/test.spec.ts',
+    );
+    new NoTypeCheckingRuleTester().run('AVA async assertions', rule, {
+      valid: [
+        { code: "import test from 'ava'; test('no dependency', t => { t.throwsAsync(job()); });" },
+        ...[
+          "check('awaits', async ctx => { await ctx.throwsAsync(job()); });",
+          "check('returns', ctx => { return ctx.notThrowsAsync(job()); });",
+          "check('implicit return', ctx => ctx.notThrowsAsync(job()));",
+          "check('other object', ctx => { other.throwsAsync(job()); });",
+          "check('shadowed context', ctx => { { const ctx = other; ctx.throwsAsync(job()); } });",
+          "check.skip('skipped', ctx => { ctx.throwsAsync(job()); });",
+          "check('skipped assertion', ctx => { ctx.throwsAsync.skip(job()); });",
+        ].map(code => ({ filename, code: "import check from 'ava'; " + code })),
+      ],
+      invalid: [
+        "check.serial('unhandled throw', ctx => { ctx.throwsAsync(job()); });",
+        "check('unhandled no-throw', async ctx => { ctx.notThrowsAsync(job()); });",
+        "check('alias', ctx => { const checks = ctx; checks.throwsAsync(job()); });",
+        "check('destructuring', ({ throwsAsync: rejects }) => { rejects(job()); });",
+        "check('cast', ctx => { (ctx.notThrowsAsync as typeof ctx.notThrowsAsync)(job()); });",
+        "const verify = ctx => { ctx.notThrowsAsync(job()); }; check('first', verify); check('second', verify);",
+      ].map(code => ({
+        filename,
+        code: "import check from 'ava'; " + code,
+        errors: [{ messageId: 'awaitOrReturn' }],
+      })),
+    });
+  });
+
   it('S8780', () => {
     const ruleTester = new NoTypeCheckingRuleTester();
     ruleTester.run('Async test assertions should be awaited or returned', rule, {
