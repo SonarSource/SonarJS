@@ -54,6 +54,10 @@ describe('S7739', () => {
           filename: join(dirname, 'filename.ts'),
         },
         {
+          code: `import * as yup from 'yup'; const schema = yup.string().when('field', { is: true, then: 2, ...extra, then: ((s) => s) as Branch });`,
+          filename: join(dirname, 'filename.ts'),
+        },
+        {
           code: `import * as yup from 'yup'; const schema = yup.string().when('field', { is: true, then: 2, ...extra, then(s) { return s; } });`,
           filename: join(dirname, 'filename.ts'),
         },

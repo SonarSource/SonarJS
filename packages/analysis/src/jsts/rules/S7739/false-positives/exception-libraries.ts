@@ -16,6 +16,7 @@
  */
 import type { Rule } from 'eslint';
 import type { Node, Property } from 'estree';
+import { unwrapTypeScriptExpression } from '../../helpers/ast.js';
 import { getFullyQualifiedName } from '../../helpers/module.js';
 import { getDependenciesSanitizePaths } from '../../helpers/dependency-manifests/dependencies.js';
 import { collectPropertyNames, getAncestorsWithParent, hasDataThenOverride } from '../helpers.js';
@@ -73,16 +74,14 @@ function isValidationThenProperty(context: Rule.RuleContext, property: Property)
   if (property.kind !== 'init') {
     return false;
   }
-  if (
-    property.value.type === 'ArrowFunctionExpression' ||
-    property.value.type === 'FunctionExpression'
-  ) {
+  const value = unwrapTypeScriptExpression(property.value);
+  if (value.type === 'ArrowFunctionExpression' || value.type === 'FunctionExpression') {
     return true;
   }
-  if (property.value.type !== 'CallExpression') {
+  if (value.type !== 'CallExpression') {
     return false;
   }
-  const fqn = getFullyQualifiedName(context, property.value);
+  const fqn = getFullyQualifiedName(context, value);
   return fqn != null && isExceptionLibraryFqn(fqn);
 }
 

@@ -15,11 +15,11 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import type { TSESTree } from '@typescript-eslint/utils';
-import type { Node, Property } from 'estree';
+import type { Node, ObjectExpression, Property } from 'estree';
 import type { Rule } from 'eslint';
 import { getPropertyName } from '@eslint-community/eslint-utils';
 import { ancestorsChain, getNodeParent } from '../helpers/ancestor.js';
-import { isLiteral } from '../helpers/ast.js';
+import { isLiteral, unwrapTypeScriptExpression } from '../helpers/ast.js';
 
 const NO_BOUNDARY_TYPES = new Set<string>();
 
@@ -70,43 +70,91 @@ export function hasDataThenOverride(
     return false;
   }
   const object = getNodeParent(property);
-  if (object?.type !== 'ObjectExpression') {
-    return false;
-  }
+  return (
+    object?.type === 'ObjectExpression' &&
+    hasCallableThenOverride(context, object.properties, isAcceptedThen)
+  );
+}
 
+type ThenOverride = 'none' | 'setter' | 'callable';
+
+function hasCallableThenOverride(
+  context: Rule.RuleContext,
+  members: ObjectExpression['properties'],
+  isAcceptedThen: ((property: Property) => boolean) | undefined,
+): boolean {
   // Scan backward to the last `then` value recognized by the exception.
-  let hasLaterOverride = false;
-  for (let index = object.properties.length - 1; index >= 0; index--) {
-    const member = object.properties[index];
+  let laterOverride: ThenOverride = 'none';
+  for (let index = members.length - 1; index >= 0; index--) {
+    const member = members[index];
     if (member.type === 'SpreadElement') {
-      hasLaterOverride = true;
+      laterOverride = trackSpreadOverride(context, member.argument, laterOverride);
       continue;
     }
     const name = getPropertyName(member, context.sourceCode.getScope(member));
-    if (name == null) {
-      hasLaterOverride = true;
+    if (name != null && name !== 'then') {
       continue;
     }
-    if (name !== 'then') {
-      continue;
+    if (name === 'then' && isNonCallableDataProperty(member)) {
+      return laterOverride === 'callable';
     }
-    if (isNonCallableDataProperty(member)) {
-      return hasLaterOverride;
-    }
-    if (isAcceptedThen?.(member)) {
+    if (name === 'then' && isAcceptedThen?.(member)) {
       return false;
     }
-    hasLaterOverride = true;
+    const override = trackPropertyOverride(member.kind, name === 'then', laterOverride);
+    if (override === 'blocked') {
+      return false;
+    }
+    laterOverride = override;
   }
   return false;
 }
 
+function trackPropertyOverride(
+  kind: Property['kind'],
+  isKnownThen: boolean,
+  laterOverride: ThenOverride,
+): ThenOverride | 'blocked' {
+  if (laterOverride === 'callable' || kind === 'get') {
+    return 'callable';
+  }
+  if (kind === 'set') {
+    return isKnownThen ? 'setter' : laterOverride;
+  }
+  if (laterOverride === 'none') {
+    return 'callable';
+  }
+  // A later setter can preserve a getter, but a known data property erases it.
+  return isKnownThen ? 'blocked' : laterOverride;
+}
+
+function trackSpreadOverride(
+  context: Rule.RuleContext,
+  argument: Node,
+  laterOverride: ThenOverride,
+): ThenOverride {
+  if (laterOverride !== 'none') {
+    return laterOverride;
+  }
+  const value = unwrapTypeScriptExpression(argument);
+  if (value.type !== 'ObjectExpression') {
+    return 'callable';
+  }
+  const mayContainThen = value.properties.some(member => {
+    if (member.type === 'SpreadElement') {
+      return true;
+    }
+    const name = getPropertyName(member, context.sourceCode.getScope(member));
+    return name == null || name === 'then';
+  });
+  return mayContainThen ? 'callable' : 'none';
+}
+
 function isNonCallableDataProperty(property: Property): boolean {
+  const value = unwrapTypeScriptExpression(property.value);
   return (
     property.kind === 'init' &&
     !property.method &&
-    (isLiteral(property.value) ||
-      property.value.type === 'ObjectExpression' ||
-      property.value.type === 'ArrayExpression')
+    (isLiteral(value) || value.type === 'ObjectExpression' || value.type === 'ArrayExpression')
   );
 }

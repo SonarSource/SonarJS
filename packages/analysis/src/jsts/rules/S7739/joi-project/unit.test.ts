@@ -54,6 +54,10 @@ describe('S7739', () => {
           filename: join(dirname, 'filename.ts'),
         },
         {
+          code: `import Joi from 'joi'; const schema = Joi.string().when('field', { is: true, then: 2, ...extra, then: Joi.string() as Schema });`,
+          filename: join(dirname, 'filename.ts'),
+        },
+        {
           code: `import Joi from 'joi'; const schema = Joi.string().when('field', { is: true, then: 2, ...extra, then(s) { return s; } });`,
           filename: join(dirname, 'filename.ts'),
         },
