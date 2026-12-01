@@ -435,6 +435,37 @@ describe('S7739', () => {
         `,
           filename: testFilePath,
         },
+        {
+          code: `const schema = { if: {}, ...extra, then: {} };`,
+          filename: testFilePath,
+        },
+        {
+          code: `const schema = { if: {}, then: {}, ...extra, then: 2 };`,
+          filename: testFilePath,
+        },
+        ...[
+          `const schema = { if: {}, then: {}, ...{ description: 'details' } };`,
+          `const key = 'description'; const schema = { if: {}, then: {}, ...{ [key]: 'details' } };`,
+          `const schema = { if: {}, then: {}, set then(value) {} };`,
+          `const schema = { if: {}, then: {}, ...extra, set then(value) {} };`,
+          `const schema = { if: {}, then: {}, get then() { return callback; }, then: callback, set then(value) {} };`,
+        ].map(code => ({ code, filename: testFilePath })),
+        {
+          code: `const schema = { if: {}, then: {}, [key]: callback, ['then']: {} };`,
+          filename: testFilePath,
+        },
+        {
+          code: `const KEY = 'then'; const schema = { if: {}, then: {}, ...extra, [KEY]: {} };`,
+          filename: testFilePath,
+        },
+        {
+          code: `const KEY = 'other'; const schema = { if: {}, then: {}, [KEY]: callback };`,
+          filename: testFilePath,
+        },
+        {
+          code: `const schema = { if: {}, then: {}, then() {}, catch() {} };`,
+          filename: testFilePath,
+        },
         // JSON Schema {if, then, else} conditional construct
         {
           code: `
@@ -627,6 +658,13 @@ describe('S7739', () => {
       ],
       invalid: [
         ...[
+          `const schema = { if: {}, then: {}, ...extra };`,
+          `const schema = { if: {}, then: {}, ...{ [key]: callback } };`,
+          `const schema = { if: {}, then: {}, [key]: callback };`,
+          `const schema = { if: {}, ['then']: {}, ...extra };`,
+          `const schema = { if: {}, then: {}, ...extra, other: 1 };`,
+          `const schema = { if: {}, then: {}, ...extra, inner: { if: {}, then: {} } };`,
+          `const schema = { if: {}, then: {}, nested: { then: callback } };`,
           `const options = { then: 2, other: 3 };`,
           `const options = { ['then']: 2 };`,
           `const key = 'then'; const options = { [key]: 2 };`,
@@ -645,6 +683,50 @@ describe('S7739', () => {
           filename: testFilePath,
           errors: [{ messageId: NO_THENABLE_OBJECT_ERROR }],
         })),
+        {
+          code: `const schema = { if: {}, then: {}, get then() { return callback; }, set then(value) {} };`,
+          filename: testFilePath,
+          errors: [
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+          ],
+        },
+        ...[
+          `const schema = { if: {}, then: {}, ...{ then: callback } };`,
+          `const schema = { if: {}, then: {}, set then(value) {}, ...extra };`,
+        ].map(code => ({
+          code,
+          filename: testFilePath,
+          errors: [
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+          ],
+        })),
+        {
+          code: `const KEY = 'then'; const schema = { if: {}, then: {}, [KEY]: callback };`,
+          filename: testFilePath,
+          errors: [
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+          ],
+        },
+        {
+          code: `const schema = { if: {}, then: {}, then: callback };`,
+          filename: testFilePath,
+          errors: [
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+          ],
+        },
+        {
+          code: `const KEY = 'then'; const schema = { if: {}, [KEY]: {}, then: callback };`,
+          filename: testFilePath,
+          errors: [
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+            { messageId: NO_THENABLE_OBJECT_ERROR },
+          ],
+        },
         {
           code: `
           function Promise() {
@@ -1329,6 +1411,10 @@ describe('S7739', () => {
     tsRuleTester.run('S7739 in TypeScript', rule, {
       valid: [
         {
+          code: `const schema = { if: {}, then: {}, ...extra, then: {} as const };`,
+          filename: tsTestFilePath,
+        },
+        {
           code: `import { dialects } from '@cucumber/gherkin'; const indentation = { Feature: 0, given: 2, when: 2, then: 2 };`,
           filename: tsTestFilePath,
         },
@@ -1403,6 +1489,7 @@ describe('S7739', () => {
       ],
       invalid: [
         ...[
+          `const schema = { if: {}, then: {} as const, ...extra };`,
           `import { dialects } from '@cucumber/gherkin'; const indentation = Object.freeze({ Feature: 0, given: 2, when: 2, then: 2 });`,
           `import { dialects } from '@cucumber/gherkin'; const indentation = makeMap({ Feature: 0, given: 2, when: 2, then: 2 });`,
           `export const INDENTATION_DEFAULTS = { Feature: 0, given: 2, when: 2, then: 2 };`,
