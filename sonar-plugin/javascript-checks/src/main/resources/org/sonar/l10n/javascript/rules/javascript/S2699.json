@@ -26,7 +26,8 @@
     "node",
     "type-dependent",
     "editable-source",
-    "bun"
+    "bun",
+    "ava"
   ],
   "extra": {
     "replacementRules": [],

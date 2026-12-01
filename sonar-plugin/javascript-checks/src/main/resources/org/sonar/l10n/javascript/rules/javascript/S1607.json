@@ -22,7 +22,8 @@
     "playwright",
     "node",
     "karma",
-    "editable-source"
+    "editable-source",
+    "ava"
   ],
   "extra": {
     "replacementRules": [],

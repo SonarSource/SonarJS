@@ -24,7 +24,8 @@
     "tests",
     "unused",
     "confusing",
-    "editable-source"
+    "editable-source",
+    "ava"
   ],
   "extra": {
     "replacementRules": [],
