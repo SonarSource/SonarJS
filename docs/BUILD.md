@@ -14,6 +14,64 @@ and `clean` deletes them. Only use `mvn clean install` when you explicitly want 
 assets from scratch. If that clean rebuild should also pick up the latest RSPEC data, run
 `npm run rspec:refresh` first.
 
+## Node.js compatibility
+
+The root [`package.json`](../package.json) field `engines.node` defines the Node.js versions
+that SonarJS supports for analysis. Use one `^major.minor.patch` range per supported major,
+in ascending order, with `||` between ranges. The bridge uses the first entry as its overall
+minimum. GitHub Actions uses each entry as a version to install.
+
+### Generated metadata
+
+Maven runs [`tools/sync-nodejs-versions.mjs`](../tools/sync-nodejs-versions.mjs) for the bridge and
+plugin modules. The script generates two files from `engines.node`.
+
+| Module                                 | Generated resource under `src/main/resources`              | Property                                                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sonar-plugin/bridge`                  | `org/sonar/plugins/javascript/bridge/node-info.properties` | `node.supported.versions` lists the minimum version of each supported major, in range order and separated by commas.                       |
+| `sonar-plugin/sonar-javascript-plugin` | `node-info.properties`                                     | `node.min.version` gives the lowest version in the full range. Maven copies this value to `NodeJs-Min-Version` in the plugin JAR manifest. |
+
+For example, `^22.12.0 || ^24.0.0 || ^26.0.0` produces `node.supported.versions=22.12.0,24.0.0,26.0.0`
+and `node.min.version=22.12.0`.
+
+### Checks in the scanner and SonarQube for IDE
+
+1. **Before the IDE loads the analyzer**, SonarLint Core reads `NodeJs-Min-Version` from
+   `META-INF/MANIFEST.MF` in the analyzer JAR. It checks the version of the Node.js executable
+   selected by the client or detected on the host. If Node.js is missing or below the manifest
+   minimum, Core skips loading SonarJS. This check uses one minimum across all majors.
+   [Manifest reader](https://github.com/SonarSource/sonarlint-core/blob/master/backend/plugin-commons/src/main/java/org/sonarsource/sonarlint/core/plugin/commons/loading/SonarPluginManifest.java) ·
+   [Requirements checker](https://github.com/SonarSource/sonarlint-core/blob/master/backend/plugin-commons/src/main/java/org/sonarsource/sonarlint/core/plugin/commons/loading/SonarPluginRequirementsChecker.java)
+2. **When the scanner or IDE starts the bridge**, SonarJS reads the packaged
+   `org/sonar/plugins/javascript/bridge/node-info.properties`. The launcher rejects a Node.js
+   executable below the first listed version. Once the bridge starts, SonarJS warns if the actual
+   major is absent from the list or if its version is below the minimum for that major. For example,
+   with the range above, Node.js `23.0.0` passes both overall minimum checks and triggers the bridge
+   warning if the bridge starts.
+   [Bridge launcher](../sonar-plugin/bridge/src/main/java/org/sonar/plugins/javascript/bridge/BridgeServerImpl.java) ·
+   [Support check](../sonar-plugin/bridge/src/main/java/org/sonar/plugins/javascript/bridge/NodeDeprecationWarning.java)
+
+SonarLint Core passes the selected executable to SonarJS through `sonar.nodejs.executable`. The IDE
+uses the compatibility metadata in the SonarJS JAR it loads. To check an analyzer build in VS Code,
+install the JAR and bridge bundle from the same build.
+[Analysis settings](https://github.com/SonarSource/sonarlint-core/blob/master/backend/analysis-engine/src/main/java/org/sonarsource/sonarlint/core/analysis/api/AnalysisSchedulerConfiguration.java) ·
+[VS Code test procedure](vscode-sonarlint-master-build.md)
+
+### Changing the supported versions
+
+1. Edit `engines.node` and refresh the root lockfile. Maven regenerates both properties files.
+   Build without `-Dskip-nodejs` so the JAR contains the updated resource and manifest entry.
+2. Check the built JAR for the ordered `node.supported.versions` list and the overall
+   `NodeJs-Min-Version`. When the lowest supported major or its minimum changes, both the bridge
+   startup check and the IDE loading check change. When only a higher major changes, the bridge
+   warning can change while the manifest minimum stays the same.
+3. Check that GitHub Actions creates one Ubuntu QA job per supported minimum in each matrix.
+   The `setup` job derives the matrix directly from `engines.node`.
+   [Node.js QA coverage](CI.md#nodejs-qa-coverage)
+4. In SonarQube for IDE, test the updated analyzer with a supported Node.js version and confirm
+   that analysis runs. If the overall minimum changed, also check that the IDE skips SonarJS
+   when you select a Node.js version just below that minimum.
+
 ## Common commands
 
 Full reactor build using the tracked local rule JSON:
