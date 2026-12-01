@@ -15,7 +15,8 @@
     "jasmine",
     "bun",
     "node",
-    "playwright"
+    "playwright",
+    "ava"
   ],
   "defaultSeverity": "Critical",
   "ruleSpecification": "RSPEC-8780",
