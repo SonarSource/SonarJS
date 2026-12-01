@@ -53,6 +53,14 @@ export const rule: Rule.RuleModule = {
 };
 ```
 
+File classification and rule applicability must be handled centrally by the analysis pipeline
+and linter for every rule. Do not classify test, vendor, generated or other file categories
+inside a rule, whether through filenames, paths, content markers or classification helpers.
+Declare requirements through RSPEC `scope` and supported metadata such as `requiredTestCaseFile`,
+`skipOnVendorFile` and `skipOnGeneratedSource`. If a new category is needed, add central
+classification and linter filtering, including cache and inline-configuration coverage. See
+[`docs/file-classification.md`](../docs/file-classification.md) for the rule authoring contract.
+
 ## Testing
 
 ### RuleTesters

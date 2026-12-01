@@ -19,7 +19,7 @@ import { describe, it, beforeEach } from 'node:test';
 import { expect } from 'expect';
 import ts from 'typescript';
 import path from 'node:path';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import fs, { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { IncrementalCompilerHost } from '../../../src/jsts/program/compilerHost.js';
 import {
@@ -164,7 +164,8 @@ describe('IncrementalCompilerHost', () => {
   });
 
   describe('readFile', () => {
-    it('should read from global cache first', () => {
+    it('should read from global cache without querying disk', ({ mock }) => {
+      const read = mock.method(ts.sys, 'readFile');
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
       const cache = getSourceFileContentCache();
       const content = 'cached content';
@@ -175,25 +176,38 @@ describe('IncrementalCompilerHost', () => {
 
       expect(result).toBe(content);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'readFile-cache')).toBe(true);
+      expect(read.mock.calls).toHaveLength(0);
     });
 
-    it('should read from files context when not in cache', () => {
+    it('should read from files context when not in cache without querying disk', ({ mock }) => {
+      const read = mock.method(ts.sys, 'readFile');
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
       const content = 'context content';
 
       setSourceFilesContext({
         [normalizeToAbsolutePath('/project/src/index.ts')]: { fileContent: content },
       });
+      getSourceFileContentCache().delete(normalizeToAbsolutePath('/project/src/index.ts'));
 
       const result = host.readFile(normalizeToAbsolutePath('/project/src/index.ts'));
 
       expect(result).toBe(content);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'readFile-context')).toBe(true);
+      expect(read.mock.calls).toHaveLength(0);
     });
+
+    for (const content of ['const value = 1;', '']) {
+      it(`should read an uncached file only once: ${JSON.stringify(content)}`, ({ mock }) => {
+        const read = mock.method(ts.sys, 'readFile', () => content);
+        const host = new IncrementalCompilerHost(compilerOptions, baseDir);
+        const file = normalizeToAbsolutePath('/project/src/index.ts');
+
+        expect(host.readFile(file)).toBe(content);
+        expect(host.readFile(file)).toBe(content);
+        expect(getSourceFileContentCache().get(file)).toBe(content);
+        expect(read.mock.calls.map(call => call.arguments)).toEqual([[file]]);
+      });
+    }
 
     it('should cache content read from context', () => {
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
@@ -211,7 +225,8 @@ describe('IncrementalCompilerHost', () => {
   });
 
   describe('fileExists', () => {
-    it('should return true for files in global cache', () => {
+    it('should return true for files in global cache without querying disk', ({ mock }) => {
+      const exists = mock.method(ts.sys, 'fileExists');
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
       const cache = getSourceFileContentCache();
 
@@ -219,24 +234,26 @@ describe('IncrementalCompilerHost', () => {
 
       expect(host.fileExists(normalizeToAbsolutePath('/project/src/index.ts'))).toBe(true);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'fileExists-cache')).toBe(true);
+      expect(exists.mock.calls).toHaveLength(0);
     });
 
-    it('should return true for files in context', () => {
+    it('should return true for files in context without loaded content or disk access', ({
+      mock,
+    }) => {
+      const exists = mock.method(ts.sys, 'fileExists');
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
 
       setSourceFilesContext({
-        [normalizeToAbsolutePath('/project/src/index.ts')]: { fileContent: 'content' },
+        [normalizeToAbsolutePath('/project/src/index.ts')]: {},
       });
 
       expect(host.fileExists(normalizeToAbsolutePath('/project/src/index.ts'))).toBe(true);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'fileExists-context')).toBe(true);
+      expect(exists.mock.calls).toHaveLength(0);
     });
 
-    it('should query node_modules lookups outside baseDir', () => {
+    it('should query node_modules lookups outside baseDir', ({ mock }) => {
+      const exists = mock.method(ts.sys, 'fileExists', () => false);
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
       const outsideNodeModulesFile = normalizeToAbsolutePath(
         '/external/node_modules/pkg/index.d.ts',
@@ -244,8 +261,7 @@ describe('IncrementalCompilerHost', () => {
 
       expect(host.fileExists(outsideNodeModulesFile)).toBe(false);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'fileExists-disk')).toBe(true);
+      expect(exists.mock.calls.map(call => call.arguments)).toEqual([[outsideNodeModulesFile]]);
     });
   });
 
@@ -253,17 +269,25 @@ describe('IncrementalCompilerHost', () => {
     const extensions = ['.ts', '.d.ts'];
     const includes = ['**/*'];
 
-    it('should query disk for node_modules lookups outside baseDir by default', () => {
+    it('should query disk for node_modules lookups outside baseDir by default', ({ mock }) => {
+      const read = mock.method(fs, 'readdirSync', () => []);
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
 
-      host.readDirectory('/external/node_modules/pkg', extensions, undefined, includes);
+      const files = host.readDirectory(
+        '/external/node_modules/pkg',
+        extensions,
+        undefined,
+        includes,
+      );
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'readDirectory-node_modules-skip')).toBe(false);
-      expect(calls.some(c => c.op === 'readDirectory-disk')).toBe(true);
+      expect(files).toEqual([]);
+      expect(read.mock.calls.map(call => call.arguments[0])).toEqual([
+        '/external/node_modules/pkg',
+      ]);
     });
 
-    it('should skip node_modules lookups outside baseDir', () => {
+    it('should skip node_modules lookups outside baseDir', ({ mock }) => {
+      const read = mock.method(fs, 'readdirSync', () => []);
       const host = new IncrementalCompilerHost(compilerOptions, baseDir, true);
 
       const files = host.readDirectory(
@@ -274,24 +298,193 @@ describe('IncrementalCompilerHost', () => {
       );
 
       expect(files).toEqual([]);
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'readDirectory-node_modules-skip')).toBe(true);
-      expect(calls.some(c => c.op === 'readDirectory-disk')).toBe(false);
+      expect(read.mock.calls).toHaveLength(0);
     });
 
-    it('should not skip node_modules lookups under baseDir', () => {
-      const host = new IncrementalCompilerHost(compilerOptions, baseDir);
+    it('should not skip node_modules lookups under baseDir', ({ mock }) => {
+      const read = mock.method(fs, 'readdirSync', () => []);
+      const host = new IncrementalCompilerHost(compilerOptions, baseDir, true);
       const nodeModulesUnderBaseDir = joinPaths(baseDir, 'node_modules');
 
       host.readDirectory(nodeModulesUnderBaseDir, extensions, undefined, includes);
 
-      const calls = host.getTrackedFsCalls();
-      expect(calls.some(c => c.op === 'readDirectory-node_modules-skip')).toBe(false);
-      expect(calls.some(c => c.op === 'readDirectory-disk')).toBe(true);
+      expect(read.mock.calls.map(call => call.arguments[0])).toEqual([nodeModulesUnderBaseDir]);
     });
   });
 
   describe('getSourceFile', () => {
+    for (const [declarationPath, importPath] of [
+      ['types/value.d.ts', './types/value'],
+      ['node_modules/local/index.d.ts', 'local'],
+    ]) {
+      it(`resolves archived ${importPath} declarations without a parent directory stat`, () => {
+        const temporary = mkdtempSync(path.join(os.tmpdir(), 'host-archived-import-'));
+        const directory = normalizeToAbsolutePath(path.join(temporary, 'project'));
+        const file = normalizeToAbsolutePath(path.join(directory, 'consumer.ts'));
+        const declaration = normalizeToAbsolutePath(path.join(directory, declarationPath));
+        const archivePath = path.join(temporary, 'fs.pb.gz');
+        const options: ts.CompilerOptions = {
+          noLib: true,
+          types: [],
+          module: ts.ModuleKind.CommonJS,
+          moduleResolution: ts.ModuleResolutionKind.Node10,
+        };
+        const editedContent = `import { value } from '${importPath}'; const text: string = value;`;
+        mkdirSync(path.dirname(declaration), { recursive: true });
+        writeFileSync(file, 'export {};');
+        writeFileSync(declaration, 'export declare const value: number;');
+        try {
+          setSourceFilesContext({});
+          const recording = installFsCache().beginAnalysis({
+            archivePath,
+            rootDir: directory,
+            mode: 'record',
+            caseSensitivePaths: isFileSystemCaseSensitive(),
+          });
+          try {
+            const host = new IncrementalCompilerHost(options, directory);
+            const rootNames = importPath === 'local' ? [file] : [file, declaration];
+            const program = ts.createProgram({ rootNames, options, host });
+            expect(host.getSourceFile(declaration, ts.ScriptTarget.ESNext)).toBeDefined();
+            expect(program.getSemanticDiagnostics()).toEqual([]);
+          } finally {
+            expect(recording.end()).toBe(true);
+          }
+
+          const archive = new FsCacheArchive({
+            archivePath,
+            rootDir: directory,
+            mode: 'replay',
+            caseSensitivePaths: isFileSystemCaseSensitive(),
+          });
+          archive.load();
+          expect(archive.get(declarationPath, 'readFile:utf8')?.ok).toBe(true);
+          expect(
+            archive.get(path.posix.dirname(declarationPath), 'stat:number:soft'),
+          ).toBeUndefined();
+
+          clearSourceFileContentCache();
+          setSourceFilesContext({ [file]: { fileContent: editedContent } });
+          const nativeProgram = ts.createProgram({
+            rootNames: [file],
+            options,
+            host: new IncrementalCompilerHost(options, directory),
+          });
+          const expectedDiagnostics = nativeProgram
+            .getSemanticDiagnostics()
+            .map(({ code }) => code);
+          expect(expectedDiagnostics).toEqual([2322]);
+
+          rmSync(directory, { recursive: true, force: true });
+          clearSourceFileContentCache();
+          setSourceFilesContext({ [file]: { fileContent: editedContent } });
+          const replay = installFsCache().beginAnalysis({
+            archivePath,
+            rootDir: directory,
+            mode: 'replay',
+            caseSensitivePaths: isFileSystemCaseSensitive(),
+          });
+          try {
+            const program = ts.createProgram({
+              rootNames: [file],
+              options,
+              host: new IncrementalCompilerHost(options, directory),
+            });
+            expect(program.getSemanticDiagnostics().map(({ code }) => code)).toEqual(
+              expectedDiagnostics,
+            );
+            expect(program.getSourceFile(declaration)).toBeDefined();
+          } finally {
+            expect(replay.end()).toBe(true);
+          }
+        } finally {
+          clearSourceFileContentCache();
+          rmSync(temporary, { recursive: true, force: true });
+        }
+      });
+    }
+
+    it('shares ASTs between real programs only when module-detection settings match', () => {
+      const directory = normalizeToAbsolutePath(
+        mkdtempSync(path.join(os.tmpdir(), 'host-modules-')),
+      );
+      const file = path.join(directory, 'script.ts');
+      writeFileSync(file, 'const value = 1;');
+      setSourceFilesContext({});
+      try {
+        const cases: [ts.CompilerOptions, boolean][] = [
+          [{ moduleDetection: ts.ModuleDetectionKind.Legacy }, false],
+          [{ moduleDetection: ts.ModuleDetectionKind.Auto }, false],
+          [{ moduleDetection: ts.ModuleDetectionKind.Force }, true],
+          [{ module: ts.ModuleKind.ESNext }, false],
+          [{ module: ts.ModuleKind.NodeNext }, true],
+        ];
+        const sources = cases.map(([settings, isModule]) => {
+          const options = { ...settings, noLib: true, types: [] };
+          const create = () =>
+            ts
+              .createProgram({
+                rootNames: [file],
+                options,
+                host: new IncrementalCompilerHost(options, directory),
+              })
+              .getSourceFile(file)!;
+          const first = create();
+          expect(ts.isExternalModule(first)).toBe(isModule);
+          expect(create()).toBe(first);
+          return first;
+        });
+        expect(new Set(sources).size).toBe(cases.length);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+
+    it('preserves source-file module format and conditional exports under NodeNext', () => {
+      const directory = normalizeToAbsolutePath(
+        mkdtempSync(path.join(os.tmpdir(), 'host-nodenext-')),
+      );
+      try {
+        const packageDir = path.join(directory, 'node_modules', 'conditional');
+        mkdirSync(packageDir, { recursive: true });
+        writeFileSync(
+          path.join(packageDir, 'package.json'),
+          JSON.stringify({
+            name: 'conditional',
+            exports: { import: './esm.ts', require: './cjs.ts' },
+          }),
+        );
+        for (const branch of ['esm', 'cjs'])
+          writeFileSync(path.join(packageDir, branch + '.ts'), 'export const value = 1;');
+        const options = {
+          module: ts.ModuleKind.NodeNext,
+          moduleResolution: ts.ModuleResolutionKind.NodeNext,
+          noLib: true,
+          types: [],
+        };
+        for (const [extension, branch, format] of [
+          ['mts', 'esm', ts.ModuleKind.ESNext],
+          ['cts', 'cjs', ts.ModuleKind.CommonJS],
+        ] as const) {
+          const file = path.join(directory, 'consumer.' + extension);
+          writeFileSync(file, "import { value } from 'conditional'; value;");
+          const host = new IncrementalCompilerHost(options, directory);
+          const program = ts.createProgram({ rootNames: [file], options, host });
+          expect(program.getSourceFile(file)?.impliedNodeFormat).toBe(format);
+          expect(
+            program.getSourceFile(host.realpath(path.join(packageDir, branch + '.ts'))),
+          ).toBeDefined();
+          expect(
+            program.getSourceFile(
+              path.join(packageDir, (branch === 'esm' ? 'cjs' : 'esm') + '.ts'),
+            ),
+          ).toBeUndefined();
+        }
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+
     it('should return cached source file when available', () => {
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
       const content = 'const x = 1;';
@@ -388,36 +581,6 @@ describe('IncrementalCompilerHost', () => {
     });
   });
 
-  describe('FS call tracking', () => {
-    it('should track filesystem calls', () => {
-      const host = new IncrementalCompilerHost(compilerOptions, baseDir);
-      const cache = getSourceFileContentCache();
-
-      cache.set(normalizeToAbsolutePath('/project/src/index.ts'), 'content');
-
-      host.readFile(normalizeToAbsolutePath('/project/src/index.ts'));
-      host.fileExists(normalizeToAbsolutePath('/project/src/index.ts'));
-
-      const calls = host.getTrackedFsCalls();
-      expect(calls.length).toBeGreaterThanOrEqual(2);
-      expect(calls.every(c => c.timestamp > 0)).toBe(true);
-    });
-
-    it('should clear tracking', () => {
-      const host = new IncrementalCompilerHost(compilerOptions, baseDir);
-      const cache = getSourceFileContentCache();
-
-      cache.set(normalizeToAbsolutePath('/project/src/index.ts'), 'content');
-      host.readFile(normalizeToAbsolutePath('/project/src/index.ts'));
-
-      expect(host.getTrackedFsCalls().length).toBeGreaterThan(0);
-
-      host.clearTracking();
-
-      expect(host.getTrackedFsCalls()).toHaveLength(0);
-    });
-  });
-
   describe('delegated methods', () => {
     it('should return default lib file name', () => {
       const host = new IncrementalCompilerHost(compilerOptions, baseDir);
@@ -476,6 +639,34 @@ describe('IncrementalCompilerHost', () => {
     const componentFile = path.join(fixtureDir, 'Component.tsx') as ReturnType<
       typeof normalizeToAbsolutePath
     >;
+
+    it('isolates shared TSX sources between programs with different jsxImportSource values', () => {
+      setSourceFilesContext({});
+      const createProgram = (jsxImportSource?: string) => {
+        const options: ts.CompilerOptions = {
+          target: ts.ScriptTarget.ESNext,
+          jsx: ts.JsxEmit.ReactJSX,
+          jsxImportSource,
+        };
+        const program = ts.createProgram({
+          rootNames: [componentFile],
+          options,
+          host: new IncrementalCompilerHost(options, fixtureDir),
+        });
+        program.getTypeChecker();
+        return program;
+      };
+
+      const reactProgram = createProgram();
+      const preactProgram = createProgram('preact');
+      const preactSource = preactProgram.getSourceFile(componentFile);
+      expect(() => {
+        // @ts-ignore: TypeChecker#getSuggestionDiagnostics is not publicly exposed
+        preactProgram.getTypeChecker().getSuggestionDiagnostics(preactSource);
+      }).not.toThrow();
+      expect(preactSource).not.toBe(reactProgram.getSourceFile(componentFile));
+      expect(createProgram('preact').getSourceFile(componentFile)).toBe(preactSource);
+    });
 
     it('should not serve a stale SourceFile to a jsx:react-jsx program when Component.tsx was first read from disk by a jsx:preserve program', () => {
       // Read the actual file content so the "same content" invariant holds.

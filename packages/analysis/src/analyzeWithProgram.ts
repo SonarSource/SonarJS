@@ -21,12 +21,13 @@ import { error, info } from '../../shared/src/helpers/logging.js';
 import { reportMissingExtendedTsConfig } from './common/analysis-warnings.js';
 import { sourceFileStore, tsConfigStore } from './file-stores/index.js';
 import ts from 'typescript';
+import fs from 'node:fs';
 import type { ProgressReport } from './common/progress-report.js';
 import type { WsIncrementalResult } from './incremental-result.js';
 import { isAnalysisCancelled } from './analyzeProject.js';
 import { isJsTsFile, type JsTsConfigFields } from './common/configuration.js';
 import merge from 'lodash.merge';
-import type { NormalizedAbsolutePath } from '../../shared/src/helpers/files.js';
+import { decodeFileContent, type NormalizedAbsolutePath } from '../../shared/src/helpers/files.js';
 import { IncrementalCompilerHost } from './jsts/program/compilerHost.js';
 import {
   createProgramOptions,
@@ -56,6 +57,7 @@ type ProgramAnalysisContext = {
   files: AnalyzableFiles;
   results: ProjectAnalysisOutput;
   pendingFiles: Set<NormalizedAbsolutePath>;
+  pendingProgramFiles: Set<NormalizedAbsolutePath>;
   progressReport: ProgressReport;
   baseDir: NormalizedAbsolutePath;
   canAccessFileSystem: boolean;
@@ -63,6 +65,7 @@ type ProgramAnalysisContext = {
   telemetry: ProjectAnalysisTelemetryCollector;
   programSelection?: ProgramSelectionArchive;
   incrementalResultsChannel?: (result: WsIncrementalResult) => void;
+  orphanProgramRoots?: NormalizedAbsolutePath[];
 };
 
 /** Files that cannot use the recorded program-selection outcome during replay. */
@@ -93,6 +96,7 @@ export function filesWithoutRecordedProgramOutcome(
  * @param canAccessFileSystem whether the analyzer can access the file system
  * @param jsTsConfigFields configuration fields for JS/TS analysis
  * @param incrementalResultsChannel if provided, a function to send results incrementally after each analyzed file
+ * @param orphanProgramRoots submitted roots to retain when resuming a partial analysis
  */
 export async function analyzeWithProgram(
   files: AnalyzableFiles,
@@ -104,15 +108,23 @@ export async function analyzeWithProgram(
   jsTsConfigFields: JsTsConfigFields,
   programSelection?: ProgramSelectionArchive,
   incrementalResultsChannel?: (result: WsIncrementalResult) => void,
+  orphanProgramRoots?: NormalizedAbsolutePath[],
 ) {
   const telemetry = getProjectAnalysisTelemetryCollector();
   const foundProgramOptions: ProgramOptions[] = [];
   const processedTSConfigs: Set<NormalizedAbsolutePath> = new FileSystemSet();
   const tsconfigs = tsConfigStore.getTsConfigs();
+  const pendingProgramFiles = new FileSystemSet(
+    (programSelection?.isRecord()
+      ? Object.values(files).map(file => file.filePath)
+      : [...pendingFiles]
+    ).filter(file => isJsTsFile(file, jsTsConfigFields.shouldIgnoreParams)),
+  );
   const analysisContext: ProgramAnalysisContext = {
     files,
     results,
     pendingFiles,
+    pendingProgramFiles,
     progressReport,
     baseDir,
     canAccessFileSystem,
@@ -120,6 +132,7 @@ export async function analyzeWithProgram(
     telemetry,
     programSelection,
     incrementalResultsChannel,
+    orphanProgramRoots,
   };
 
   if (programSelection?.isReplay()) {
@@ -156,6 +169,7 @@ async function analyzeFilesFromDiscoveredPrograms(
     files,
     results,
     pendingFiles,
+    pendingProgramFiles,
     progressReport,
     baseDir,
     canAccessFileSystem,
@@ -163,15 +177,18 @@ async function analyzeFilesFromDiscoveredPrograms(
     telemetry,
     programSelection,
     incrementalResultsChannel,
+    orphanProgramRoots,
   } = context;
 
   // Process tsconfigs, discovering project references as we go. When a tsconfig has project
   // references, addDiscoveredTsConfig() extends this live iterable.
+  // Await each program: it claims pending files in config order and updates the options
+  // used for orphan programs. Running programs concurrently would change those selections.
   for (const tsConfig of tsconfigs) {
     if (isAnalysisCancelled()) {
       return;
     }
-    if (!pendingFiles.size) {
+    if (!pendingProgramFiles.size) {
       break;
     }
     if (processedTSConfigs.has(tsConfig)) {
@@ -183,6 +200,7 @@ async function analyzeFilesFromDiscoveredPrograms(
       tsConfig,
       results,
       pendingFiles,
+      pendingProgramFiles,
       foundProgramOptions,
       processedTSConfigs,
       progressReport,
@@ -200,6 +218,7 @@ async function analyzeFilesFromDiscoveredPrograms(
       files,
       results,
       pendingFiles,
+      pendingProgramFiles,
       foundProgramOptions,
       progressReport,
       baseDir,
@@ -207,6 +226,7 @@ async function analyzeFilesFromDiscoveredPrograms(
       telemetry,
       programSelection,
       incrementalResultsChannel,
+      orphanProgramRoots,
     );
   } else if (pendingFiles.size) {
     info(
@@ -219,6 +239,7 @@ async function analyzeFilesFromEntryPoint(
   files: AnalyzableFiles,
   results: ProjectAnalysisOutput,
   pendingFiles: Set<NormalizedAbsolutePath>,
+  pendingProgramFiles: Set<NormalizedAbsolutePath>,
   foundProgramOptions: ProgramOptions[],
   progressReport: ProgressReport,
   baseDir: NormalizedAbsolutePath,
@@ -229,9 +250,9 @@ async function analyzeFilesFromEntryPoint(
   entryPoints?: NormalizedAbsolutePath[],
 ) {
   const { jsSuffixes, tsSuffixes } = jsTsConfigFields.shouldIgnoreParams;
-  const rootNames: NormalizedAbsolutePath[] = (entryPoints ?? Array.from(pendingFiles)).filter(
-    file => isJsTsFile(file, { jsSuffixes, tsSuffixes }),
-  );
+  const rootNames: NormalizedAbsolutePath[] = (
+    entryPoints ?? Array.from(pendingProgramFiles)
+  ).filter(file => isJsTsFile(file, { jsSuffixes, tsSuffixes }));
   if (rootNames.length === 0) {
     return;
   }
@@ -241,28 +262,39 @@ async function analyzeFilesFromEntryPoint(
     groupRootNames: NormalizedAbsolutePath[],
     label: string,
   ): Promise<void> => {
+    // Completed roots can supply globals without an import from a pending file.
+    const filesToAnalyze = groupRootNames.filter(file => pendingFiles.has(file));
+    if (filesToAnalyze.length === 0 && !programSelection?.isRecord()) {
+      return;
+    }
     programOptions.rootNames = groupRootNames;
     telemetry.recordCompilerOptions(programOptions.options);
 
     info(
-      `Analyzing ${groupRootNames.length} file(s) using ${label} [lib: ${programOptions.options.lib?.join(', ')}]`,
+      `Analyzing ${filesToAnalyze.length} file(s) using ${label} [lib: ${programOptions.options.lib?.join(', ')}]`,
     );
-    programOptions.host = new IncrementalCompilerHost(
+    const host = new IncrementalCompilerHost(
       programOptions.options,
       baseDir,
       jsTsConfigFields.skipNodeModuleLookupOutsideBaseDir,
     );
 
     telemetry.recordProgramCreationAttempt();
-    const tsProgram = createStandardProgram(programOptions);
+    const tsProgram = createStandardProgram({ ...programOptions, host });
     const detectedEsYear = esLibToYear(programOptions.options.lib);
     const targetEsYear = tsTargetToEsYear(programOptions.options.target);
     telemetry.recordEcmaScriptVersion(detectedEsYear ?? undefined);
     programSelection?.recordOrphanGroup(groupRootNames, programOptions.options);
+    for (const file of groupRootNames) {
+      pendingProgramFiles.delete(file);
+    }
 
-    for (const fileName of groupRootNames) {
+    for (const fileName of filesToAnalyze) {
       if (isAnalysisCancelled()) {
         return;
+      }
+      if (!pendingFiles.has(fileName)) {
+        continue;
       }
 
       await analyzeFile(
@@ -327,6 +359,7 @@ async function analyzeFilesFromTsConfig(
   tsconfig: NormalizedAbsolutePath,
   results: ProjectAnalysisOutput,
   pendingFiles: Set<NormalizedAbsolutePath>,
+  pendingProgramFiles: Set<NormalizedAbsolutePath>,
   foundProgramOptions: ProgramOptions[],
   processedTSConfigs: Set<NormalizedAbsolutePath>,
   progressReport: ProgressReport,
@@ -367,24 +400,30 @@ async function analyzeFilesFromTsConfig(
   info(
     `Creating TypeScript(${ts.version}) program with configuration file ${tsconfig} [lib: ${programOptions.options.lib?.join(', ')}]`,
   );
-  programOptions.host = new IncrementalCompilerHost(
+  const host = new IncrementalCompilerHost(
     programOptions.options,
     baseDir,
     jsTsConfigFields.skipNodeModuleLookupOutsideBaseDir,
   );
-  const tsProgram = createStandardProgram(programOptions);
+  const tsProgram = createStandardProgram({ ...programOptions, host });
   const detectedEsYear = esLibToYear(programOptions.options.lib);
   const targetEsYear = tsTargetToEsYear(programOptions.options.target);
   telemetry.recordEcmaScriptVersion(detectedEsYear ?? undefined);
 
   // TypeScript normalizes file paths internally, so we can safely cast them
-  const filesToAnalyze = tsProgram
+  const programFiles = tsProgram
     .getSourceFiles()
     .map(sf => sourceFileStore.getFile(sf.fileName as NormalizedAbsolutePath)?.filePath)
     .filter(
       (fileName): fileName is NormalizedAbsolutePath =>
-        fileName !== undefined && pendingFiles.has(fileName),
+        fileName !== undefined && pendingProgramFiles.has(fileName),
     );
+
+  for (const fileName of programFiles) {
+    programSelection?.recordConfigured(fileName, tsconfig, programOptions.options);
+    pendingProgramFiles.delete(fileName);
+  }
+  const filesToAnalyze = programFiles.filter(file => pendingFiles.has(file));
 
   for (const reference of sanitizeProgramReferences(tsProgram)) {
     if (!processedTSConfigs.has(reference)) {
@@ -407,7 +446,6 @@ async function analyzeFilesFromTsConfig(
       return;
     }
 
-    programSelection?.recordConfigured(fileName, tsconfig, programOptions.options);
     await analyzeFile(
       fileName,
       files[fileName],
@@ -499,7 +537,9 @@ function restoreSelectedProgram(
   const programOptions = isConfigured(selection.program)
     ? createProgramOptions(
         selection.program.tsconfig,
-        undefined,
+        // Read outside TypeScript's config-error conversion so a missing observation
+        // retains its replay error and triggers source-only recovery.
+        decodeFileContent(fs.readFileSync(selection.program.tsconfig)),
         canAccessFileSystem,
         jsTsConfigFields.ecmaScriptVersion,
         baseDir,
@@ -513,12 +553,12 @@ function restoreSelectedProgram(
     programOptions.options = selection.program.compilerOptions;
   }
   telemetry.recordCompilerOptions(programOptions.options);
-  programOptions.host = new IncrementalCompilerHost(
+  const host = new IncrementalCompilerHost(
     programOptions.options,
     baseDir,
     jsTsConfigFields.skipNodeModuleLookupOutsideBaseDir,
   );
-  const tsProgram = createStandardProgram(programOptions);
+  const tsProgram = createStandardProgram({ ...programOptions, host });
   const detectedEsYear = esLibToYear(programOptions.options.lib) ?? undefined;
   const targetEsYear = tsTargetToEsYear(programOptions.options.target) ?? undefined;
   telemetry.recordEcmaScriptVersion(detectedEsYear);

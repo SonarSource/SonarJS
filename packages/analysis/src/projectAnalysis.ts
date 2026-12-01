@@ -24,10 +24,12 @@ import type { ProjectAnalysisTelemetry } from './telemetry.js';
 import type { ParsingError } from './contracts/project-analysis.js';
 import type { FileType } from './contracts/file.js';
 import type { ProgramSelectionArchive } from './program-selection/archive.js';
+import type { Configuration } from './common/configuration.js';
 
 export type ProjectAnalysisMeta = {
   warnings: string[];
   telemetry?: ProjectAnalysisTelemetry;
+  contextRecorded?: boolean;
 };
 
 // Brand for the FileResults container - ensures type-safe iteration
@@ -64,6 +66,7 @@ export type AnalyzableFile = File & {
   fileType: FileType;
   ruleFileType: FileType;
   fileStatus: FileStatus;
+  skipAnalysis?: boolean;
 };
 
 // Brand for the AnalyzableFiles container - ensures type-safe iteration
@@ -122,4 +125,11 @@ export type ProjectAnalysisInput = {
   bundles: NormalizedAbsolutePath[];
   rulesWorkdir?: NormalizedAbsolutePath;
   programSelection?: ProgramSelectionArchive;
+  onContextFailure?: (error: Error) => Promise<ProjectAnalysisRecovery>;
+};
+
+/** Restoring a context can change the filesystem namespace, while pending work stays in this run. */
+export type ProjectAnalysisRecovery = {
+  configuration: Configuration;
+  relocateFile: (file: NormalizedAbsolutePath) => NormalizedAbsolutePath;
 };

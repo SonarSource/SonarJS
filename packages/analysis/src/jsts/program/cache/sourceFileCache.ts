@@ -14,99 +14,116 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import { FileSystemMap } from '../../../common/filesystem.js';
+import { fileContentStore } from '../../../common/file-content-store.js';
+import { SourceFilesContext } from '../../../common/source-files-context.js';
 import { debug } from '../../../../../shared/src/helpers/logging.js';
 import type ts from 'typescript';
 
+type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: ts.SourceFile }>;
 /**
- * Global cache for source file contents
- * Lazily populated when CompilerHost needs files
- */
-const sourceFileContentCache = new FileSystemMap<string, string>();
-
-/**
- * Global cache for parsed TypeScript SourceFile ASTs
+ * Parsed TypeScript SourceFile ASTs owned by each shared file-content entry
  *
- * This cache stores parsed ASTs keyed by (fileName, scriptTarget, jsx, importHelpers).
- * The contentHash is stored as a value to validate cache freshness.
+ * This cache stores parsed ASTs keyed by fileName, scalar parse options, jsx, jsxImportSource,
+ * importHelpers and scriptKind.
+ * Content freshness is checked on the cached value; module detection uses scalar compiler options.
  * Multiple programs can share the same parsed AST if they have the same options.
  *
- * IMPLEMENTATION NOTE: We key on scriptTarget, jsx, and importHelpers because all
- * three affect the structure of SourceFile.imports (the synthesized JSX runtime import
+ * IMPLEMENTATION NOTE: Parse options control Node module format and JSDoc/module detection.
+ * jsx, jsxImportSource and importHelpers also affect SourceFile.imports (the synthesized JSX runtime import
  * prepended by TypeScript when jsx=react-jsx, and tslib helpers when importHelpers=true).
  * Sharing a SourceFile between programs with different values for these options causes
  * internal TypeScript assertion failures (e.g. in getSuggestionDiagnostics).
  */
-const parsedSourceFileCache = new FileSystemMap<
-  string, // normalized file path
-  Map<string, { contentHash: string; sourceFile: ts.SourceFile }> // compound key → entry
->();
+const parsedSourcesKey = Symbol('parsed source files');
+
+type ParsedSourceFileOptions = Pick<
+  ts.CompilerOptions,
+  'moduleDetection' | 'module' | 'jsxImportSource'
+> & {
+  scriptKind?: ts.ScriptKind;
+};
 
 /**
  * Build a compound cache key from the options that affect SourceFile.imports structure.
  */
-function makeParsedSourceFileCacheKey(
-  scriptTarget: ts.ScriptTarget,
+function parsedSourceFileCacheIdentity(
+  languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions,
   jsx: ts.JsxEmit | undefined,
   importHelpers = false,
-): string {
-  return `${scriptTarget}:${jsx ?? -1}:${importHelpers ? 1 : 0}`;
+  compilerOptions?: ParsedSourceFileOptions,
+) {
+  const options =
+    typeof languageVersionOrOptions === 'number'
+      ? { languageVersion: languageVersionOrOptions }
+      : languageVersionOrOptions;
+  return `${options.languageVersion}:${options.impliedNodeFormat ?? -1}:${options.jsDocParsingMode ?? -1}:${jsx ?? -1}:${importHelpers ? 1 : 0}:${compilerOptions?.moduleDetection ?? -1}:${compilerOptions?.module ?? -1}:${compilerOptions?.scriptKind ?? -1}:${compilerOptions?.jsxImportSource ?? ''}`;
 }
 
-/**
- * Current files context for lazy loading
- */
-let currentFilesByPath = new FileSystemMap<string, { fileContent?: string }>();
-let currentFilesContext: Record<string, { fileContent?: string }> | null = null;
+let currentContext: SourceFilesContext | undefined;
+let sourceFilesContextVersion = 0;
 
-/**
- * Set the current files context for lazy loading
- */
-export function setSourceFilesContext(files: Record<string, { fileContent?: string }>): void {
-  currentFilesContext = files;
-  currentFilesByPath = new FileSystemMap(Object.entries(files));
+/** Reuse the source store's index in production; standalone callers can supply a record. */
+export function setSourceFilesContext(
+  files: SourceFilesContext | Record<string, { fileContent?: string }>,
+): void {
+  if (files instanceof SourceFilesContext) {
+    currentContext = files;
+  } else {
+    currentContext = new SourceFilesContext();
+    currentContext.setFiles(files);
+  }
+  sourceFilesContextVersion++;
 }
 
-/**
- * Get the source file content cache (for CompilerHost access)
- */
-export function getSourceFileContentCache(): Map<string, string> {
-  return sourceFileContentCache;
+export function hasProvidedSourceDirectory(directory: string): boolean {
+  return currentContext?.hasDirectory(directory) ?? false;
 }
 
-/**
- * Get the current files context (for CompilerHost access)
- */
+export function getSourceFilesContextVersion(): number {
+  return sourceFilesContextVersion;
+}
+
+export function getSourceFileContentCache(): typeof fileContentStore {
+  return fileContentStore;
+}
+
 export function getCurrentFilesContext(): Record<string, { fileContent?: string }> | null {
-  return currentFilesContext;
+  return currentContext?.files ?? null;
 }
 
 export function getProvidedSourceFile(file: string): { fileContent?: string } | undefined {
-  return currentFilesByPath.get(file);
+  return currentContext?.getFile(file);
 }
 
 /**
  * Get a cached parsed SourceFile for a given file and compiler options
  * @param fileName Normalized file path
- * @param scriptTarget TypeScript ScriptTarget (e.g., ES5, ES2020, ESNext)
+ * @param languageVersionOrOptions TypeScript target and semantic source-file parsing options
  * @param contentHash Hash/version of the file content
  * @param jsx The jsx compiler option (affects SourceFile.imports structure)
  * @param importHelpers The importHelpers compiler option (affects SourceFile.imports structure)
+ * @param compilerOptions Module settings, JSX import source and the representation script kind
  * @returns Cached SourceFile if available and content matches, undefined otherwise
  */
 export function getCachedSourceFile(
   fileName: string,
-  scriptTarget: ts.ScriptTarget,
+  languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions,
   contentHash: string,
   jsx?: ts.JsxEmit,
   importHelpers = false,
+  compilerOptions?: ParsedSourceFileOptions,
 ): ts.SourceFile | undefined {
-  const fileCache = parsedSourceFileCache.get(fileName);
+  const fileCache = fileContentStore.getData<ParsedSourceFiles>(fileName, parsedSourcesKey);
   if (!fileCache) {
     return undefined;
   }
 
-  const key = makeParsedSourceFileCacheKey(scriptTarget, jsx, importHelpers);
+  const key = parsedSourceFileCacheIdentity(
+    languageVersionOrOptions,
+    jsx,
+    importHelpers,
+    compilerOptions,
+  );
   const cached = fileCache.get(key);
   // If hash doesn't match, return undefined (cache miss). The caller will parse
   // the file and call setCachedSourceFile, which overwrites the stale entry.
@@ -121,27 +138,36 @@ export function getCachedSourceFile(
 /**
  * Store a parsed SourceFile in the global cache
  * @param fileName Normalized file path
- * @param scriptTarget TypeScript ScriptTarget used to parse the file
+ * @param languageVersionOrOptions TypeScript target and semantic source-file parsing options
  * @param contentHash Hash/version of the file content
  * @param sourceFile The parsed TypeScript SourceFile
  * @param jsx The jsx compiler option (affects SourceFile.imports structure)
  * @param importHelpers The importHelpers compiler option (affects SourceFile.imports structure)
+ * @param compilerOptions Module settings, JSX import source and the representation script kind
  */
 export function setCachedSourceFile(
   fileName: string,
-  scriptTarget: ts.ScriptTarget,
+  languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions,
   contentHash: string,
   sourceFile: ts.SourceFile,
   jsx?: ts.JsxEmit,
   importHelpers = false,
+  compilerOptions?: ParsedSourceFileOptions,
 ): void {
-  let fileCache = parsedSourceFileCache.get(fileName);
+  let fileCache = fileContentStore.getData<ParsedSourceFiles>(fileName, parsedSourcesKey);
   if (!fileCache) {
     fileCache = new Map();
-    parsedSourceFileCache.set(fileName, fileCache);
+    fileContentStore.setData(fileName, parsedSourcesKey, fileCache);
   }
 
-  const key = makeParsedSourceFileCacheKey(scriptTarget, jsx, importHelpers);
+  const key = parsedSourceFileCacheIdentity(
+    languageVersionOrOptions,
+    jsx,
+    importHelpers,
+    compilerOptions,
+  );
+  // TypeScript creates fresh module-indicator callbacks for equivalent programs. Key on
+  // their compiler options, including module (which changes the default moduleDetection).
   fileCache.set(key, { contentHash, sourceFile });
 }
 
@@ -151,16 +177,15 @@ export function setCachedSourceFile(
  * @param fileName Normalized file path
  */
 export function invalidateParsedSourceFile(fileName: string): void {
-  parsedSourceFileCache.delete(fileName);
+  fileContentStore.deleteData(fileName, parsedSourcesKey);
 }
 
 /**
  * Clear the source file content cache and parsed SourceFile cache
  */
 export function clearSourceFileContentCache(): void {
-  sourceFileContentCache.clear();
-  parsedSourceFileCache.clear();
-  currentFilesContext = null;
-  currentFilesByPath.clear();
+  fileContentStore.clear();
+  currentContext = undefined;
+  sourceFilesContextVersion++;
   debug('Cleared source file content cache and parsed SourceFile cache');
 }

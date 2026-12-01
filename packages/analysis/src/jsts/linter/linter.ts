@@ -68,6 +68,8 @@ import {
   getCurrentFileModuleReferences,
 } from '../rules/helpers/module.js';
 import { parseInlineNPMImport } from '../rules/helpers/dependency-manifests/resolvers/npm-import.js';
+import { isTestCaseFile } from '../../common/rule-file-type.js';
+import { isVendorFile } from '../../common/vendor-file-pattern.js';
 
 interface InitializeParams {
   rules?: RuleConfig[];
@@ -78,7 +80,7 @@ interface InitializeParams {
   isGeneratedSourceFile?: (filePath: NormalizedAbsolutePath) => boolean;
   bundles?: NormalizedAbsolutePath[];
   rulesWorkdir?: NormalizedAbsolutePath;
-  /** Union of jsSuffixes and tsSuffixes; exposed to rules via context.settings.testFileExtensions */
+  /** Union of jsSuffixes and tsSuffixes; used to classify test-case files during rule selection */
   testFileExtensions?: string[];
 }
 
@@ -135,7 +137,7 @@ export class Linter {
   private static baseDir: NormalizedAbsolutePath;
   private static detectGeneratedCode = true;
   private static isGeneratedSourceFile = (_filePath: NormalizedAbsolutePath) => false;
-  /** Union of jsSuffixes and tsSuffixes, surfaced to rules through ESLint settings. */
+  /** Union of jsSuffixes and tsSuffixes, used to classify test-case files during rule selection. */
   private static testFileExtensions: string[] = [];
 
   /** Linter is a static class and cannot be instantiated */
@@ -294,13 +296,16 @@ export class Linter {
         predefinedGlobals: getPredefinedGlobals(detectedEsYear),
         sonarRuntime: true,
         workDir: Linter.rulesWorkdir,
-        testFileExtensions: Linter.testFileExtensions,
         ...lintOptions.additionalSettings,
       },
       files: [`**/*${path.posix.extname(normalizePath(filePath))}`],
     };
 
-    const messages = Linter.linter.verify(sourceCode, config, createOptions(filePath, rules));
+    const messages = Linter.linter.verify(
+      sourceCode,
+      config,
+      createOptions(filePath, rules, baseRules),
+    );
     const suppressedMessages = (
       Linter.linter as ESLintLinter & {
         getSuppressedMessages(): SuppressedLintMessage[];
@@ -366,13 +371,17 @@ export class Linter {
     const baseContext = {
       extensionName: extname(normalizePath(filePath)),
       fileType,
+      classification: {
+        isVendorFile: isVendorFile(normalizedFilePath),
+        isTestCaseFile: isTestCaseFile(normalizedFilePath, Linter.testFileExtensions),
+        isGeneratedSource,
+      },
       fileLanguage,
       analysisMode,
       detectedEsYear,
       targetEsYear,
       detectedModuleType,
       detectGeneratedCode: Linter.detectGeneratedCode,
-      isGeneratedSource,
     };
     const linterConfigKey = createLinterConfigKey(filePath, Linter.baseDir, baseContext);
     let baseRules = Linter.dependencyIndependentRulesCache.get(linterConfigKey);
@@ -512,13 +521,13 @@ function createLinterConfigKey(
   context: Pick<
     RuleFilterContext,
     | 'fileType'
+    | 'classification'
     | 'fileLanguage'
     | 'analysisMode'
     | 'detectedEsYear'
     | 'targetEsYear'
     | 'detectedModuleType'
     | 'detectGeneratedCode'
-    | 'isGeneratedSource'
   >,
 ): string {
   // depending on the path, some rules may be enabled or disabled based on the dependencies found
@@ -527,6 +536,6 @@ function createLinterConfigKey(
     dirnamePath(normalizedPath),
     baseDir,
   );
-  const linterConfigKey = `${context.fileType}-${context.fileLanguage}-${context.analysisMode}-${extname(normalizedPath)}-${dependencyManifestDirName}`;
-  return `${linterConfigKey}:${context.detectedEsYear ?? 'esnext'}:${context.targetEsYear ?? 'target-unknown'}:${context.detectedModuleType ?? 'unknown'}:${context.detectGeneratedCode === false ? 'generated-off' : 'generated-on'}:${context.isGeneratedSource === true ? 'generated' : 'regular'}`;
+  const linterConfigKey = `${context.fileType}-${context.classification.isTestCaseFile ? 'test-case' : 'no-test-case'}-${context.fileLanguage}-${context.analysisMode}-${extname(normalizedPath)}-${dependencyManifestDirName}`;
+  return `${linterConfigKey}:${context.detectedEsYear ?? 'esnext'}:${context.targetEsYear ?? 'target-unknown'}:${context.detectedModuleType ?? 'unknown'}:${context.detectGeneratedCode === false ? 'generated-off' : 'generated-on'}:${context.classification.isGeneratedSource === true ? 'generated' : 'regular'}:${context.classification.isVendorFile ? 'vendor' : 'non-vendor'}`;
 }

@@ -18,6 +18,7 @@
 import {
   analyzeProject,
   cancelAnalysis,
+  isAnalysisCancelled,
   withAnalysisCancellation,
 } from '../../analysis/src/analyzeProject.js';
 import { logHeapStatistics } from './analyze-project-memory.js';
@@ -35,14 +36,19 @@ import {
 } from './analyze-project-normalize.js';
 import {
   FS_CACHE_INSTALLATION,
+  isFsCacheReplayError,
   type FsCacheInstallation,
   type FsCacheSession,
 } from '../../shared/src/fs-cache/hook.js';
 import { ProgramSelectionArchive } from '../../analysis/src/program-selection/archive.js';
 import { filesWithoutRecordedProgramOutcome } from '../../analysis/src/analyzeWithProgram.js';
-import { getJsTsConfigFields } from '../../analysis/src/common/configuration.js';
+import { getJsTsConfigFields, isJsTsFile } from '../../analysis/src/common/configuration.js';
 import { isFileSystemCaseSensitive } from '../../analysis/src/common/filesystem.js';
 import { sourceFileStore } from '../../analysis/src/file-stores/index.js';
+import type {
+  ProjectAnalysisInput,
+  ProjectAnalysisRecovery,
+} from '../../analysis/src/projectAnalysis.js';
 import {
   normalizeToAbsolutePath,
   type NormalizedAbsolutePath,
@@ -142,14 +148,24 @@ function beginAnalysisMetadata(
 function endAnalysisSessions(
   programSelection: ProgramSelectionArchive | undefined,
   filesystemCacheSession: FsCacheSession | undefined,
-): void {
+): boolean {
+  let persisted = true;
   try {
     programSelection?.end();
   } catch (error) {
+    persisted = false;
     warn(`Could not persist SonarJS analysis metadata: ${error}`);
   } finally {
-    filesystemCacheSession?.end();
+    try {
+      if (filesystemCacheSession?.end() === false) {
+        persisted = false;
+      }
+    } catch (error) {
+      persisted = false;
+      warn(`Could not persist SonarJS filesystem context: ${error}`);
+    }
   }
+  return persisted;
 }
 
 export type WorkerData = {
@@ -160,7 +176,31 @@ type AnalysisSessions = {
   filesystemCacheSession?: FsCacheSession;
   programSelection?: ProgramSelectionArchive;
   paths?: ReplayProjectPaths;
+  fallbackWarning?: string;
 };
+
+function requireReplayPaths(sessions: AnalysisSessions): ReplayProjectPaths {
+  if (!sessions.paths) {
+    throw new InvalidAnalyzeProjectRequestError('Replay project paths are not initialized');
+  }
+  return sessions.paths;
+}
+
+function fallBackToSourceOnly(sessions: AnalysisSessions, reason: string): void {
+  endAnalysisSessions(sessions.programSelection, sessions.filesystemCacheSession);
+  sessions.programSelection = undefined;
+  sessions.filesystemCacheSession = undefined;
+  requireReplayPaths(sessions).restoreSourceOnlyRequest();
+  sessions.fallbackWarning = `${reason}; falling back to source-only analysis. Type information and dependency context may be incomplete.`;
+  warn(sessions.fallbackWarning);
+}
+
+function fallBackAfterReplayError(sessions: AnalysisSessions, failure: unknown): void {
+  if (sessions.filesystemCacheSession?.mode !== 'replay' || !isFsCacheReplayError(failure)) {
+    throw failure;
+  }
+  fallBackToSourceOnly(sessions, `Could not replay SonarJS context: ${failure.message}`);
+}
 
 function beginAnalysisSessions(
   request: AnalyzeProjectProtoRequest,
@@ -176,11 +216,10 @@ function beginAnalysisSessions(
       const programSelection = sessions.programSelection;
       const recordedBaseDir = programSelection?.replayBaseDir();
       if (!programSelection || !recordedBaseDir || !path.isAbsolute(recordedBaseDir)) {
-        warn(
-          'Unsupported SonarJS context: no compatible recorded project base directory; falling back to source-only analysis',
+        fallBackToSourceOnly(
+          sessions,
+          'Unsupported SonarJS context: no compatible recorded project base directory',
         );
-        sessions.programSelection = undefined;
-        sessions.paths.restoreSourceOnlyRequest();
         return;
       }
       sessions.filesystemCacheSession = beginFilesystemCacheAnalysis(
@@ -205,6 +244,32 @@ function beginAnalysisSessions(
 }
 
 async function normalizeProjectInput(
+  request: AnalyzeProjectProtoRequest,
+  cacheMode: CacheMode | undefined,
+  sessions: AnalysisSessions,
+) {
+  try {
+    return await normalizeProjectInputOnce(request, cacheMode, sessions);
+  } catch (error) {
+    if (cacheMode === 'record' && !(error instanceof InvalidAnalyzeProjectRequestError)) {
+      endAnalysisSessions(sessions.programSelection, sessions.filesystemCacheSession);
+      sessions.programSelection = undefined;
+      sessions.filesystemCacheSession = undefined;
+      sessions.fallbackWarning = `Analysis preparation failed with context recording enabled: ${error}; retrying once without context recording`;
+      warn(sessions.fallbackWarning);
+      // No rules have run yet. Retry only the ordinary analysis inputs; Java already
+      // handled cache hits. Keep RECORD's explicit input scope for an all-cached request.
+      request.files = Object.fromEntries(
+        Object.entries(request.files ?? {}).filter(([, file]) => !file.skipAnalysis),
+      );
+    } else {
+      fallBackAfterReplayError(sessions, error);
+    }
+    return normalizeProjectInputOnce(request, cacheMode, sessions);
+  }
+}
+
+async function normalizeProjectInputOnce(
   request: AnalyzeProjectProtoRequest,
   cacheMode: CacheMode | undefined,
   sessions: AnalysisSessions,
@@ -234,13 +299,10 @@ async function normalizeProjectInput(
   if (unsupportedFiles.length === 0) {
     return input;
   }
-  warn(
-    `Unsupported SonarJS context for ${unsupportedFiles.join(', ')}: no portable TypeScript program outcome; falling back to source-only analysis`,
+  fallBackToSourceOnly(
+    sessions,
+    `Unsupported SonarJS context for ${unsupportedFiles.join(', ')}: no portable TypeScript program outcome`,
   );
-  endAnalysisSessions(sessions.programSelection, sessions.filesystemCacheSession);
-  sessions.programSelection = undefined;
-  sessions.filesystemCacheSession = undefined;
-  sessions.paths.restoreSourceOnlyRequest();
   // Reinitialize the stores without the replay archive or recorded CI settings.
   // This follows the same tsconfig/orphan-program path as a request with no context.
   const fallback = await normalizeAnalyzeProjectRequest(request);
@@ -248,10 +310,44 @@ async function normalizeProjectInput(
   return fallback;
 }
 
+async function restoreProjectInput(
+  request: AnalyzeProjectProtoRequest,
+  cacheMode: CacheMode | undefined,
+  sessions: AnalysisSessions,
+  input: Awaited<ReturnType<typeof normalizeAnalyzeProjectRequest>>,
+  failure: Error,
+): Promise<ProjectAnalysisRecovery> {
+  const paths = requireReplayPaths(sessions);
+  // Capture namespace translation before ending replay changes filesystem case semantics.
+  const relocatedFiles = new Map(
+    (Object.keys(sourceFileStore.getFiles()) as NormalizedAbsolutePath[]).map(file => [
+      file,
+      paths.sourceOnlyPath(file),
+    ]),
+  );
+  fallBackAfterReplayError(sessions, failure);
+  const restored = await normalizeProjectInput(request, cacheMode, sessions);
+  // Retain old mappings too: already produced issues can refer to files in the CI namespace.
+  for (const [file, original] of restored.pathMap) {
+    input.pathMap.set(file, original);
+  }
+  return {
+    configuration: restored.configuration,
+    relocateFile(file) {
+      const relocated = relocatedFiles.get(file);
+      if (!relocated) {
+        throw new InvalidAnalyzeProjectRequestError(`No restored path for ${file}`);
+      }
+      return relocated;
+    },
+  };
+}
+
 async function analyzeNormalizedProject(
   input: Awaited<ReturnType<typeof normalizeAnalyzeProjectRequest>>,
   programSelection: ProgramSelectionArchive | undefined,
   incrementalResultsChannel?: (result: AnalyzeProjectIncrementalEvent) => void,
+  onContextFailure?: ProjectAnalysisInput['onContextFailure'],
 ) {
   const wrappedIncrementalResultsChannel = incrementalResultsChannel
     ? (event: AnalyzeProjectIncrementalEvent['event']) =>
@@ -267,11 +363,28 @@ async function analyzeNormalizedProject(
       bundles: input.bundles,
       rulesWorkdir: input.rulesWorkdir,
       programSelection,
+      onContextFailure,
     },
     input.configuration,
     wrappedIncrementalResultsChannel,
   );
   return { output, pathMap: input.pathMap };
+}
+
+function recordFilteredFiles(
+  request: AnalyzeProjectProtoRequest,
+  input: Awaited<ReturnType<typeof normalizeAnalyzeProjectRequest>>,
+  programSelection: ProgramSelectionArchive,
+): void {
+  const suffixes = getJsTsConfigFields(input.configuration).shouldIgnoreParams;
+  for (const file of Object.keys(request.files ?? {})) {
+    const normalized = normalizeToAbsolutePath(file, input.configuration.baseDir);
+    // Filtering is an explicit no-program outcome too. It must not suppress the
+    // complete project context or silently drop supplied source contents.
+    if (!input.pathMap.has(normalized) && isJsTsFile(normalized, suffixes)) {
+      programSelection.recordNoProgram(normalized);
+    }
+  }
 }
 
 async function handleProjectAnalysis(
@@ -290,25 +403,92 @@ async function handleProjectAnalysis(
     );
   }
   const sessions: AnalysisSessions = {};
+  let completed = false;
+  let cancelled = false;
+  let result: AnalyzeProjectResponse | undefined;
   try {
-    beginAnalysisSessions(request, cacheMode, sessions);
-    return await withAnalysisCancellation(async () => {
+    try {
+      beginAnalysisSessions(request, cacheMode, sessions);
+    } catch (error) {
+      if (cacheMode !== 'record' || error instanceof InvalidAnalyzeProjectRequestError) {
+        throw error;
+      }
+      warn(`Could not initialize SonarJS context recording; continuing without context: ${error}`);
+      endAnalysisSessions(sessions.programSelection, sessions.filesystemCacheSession);
+      sessions.programSelection = undefined;
+      sessions.filesystemCacheSession = undefined;
+    }
+    result = await withAnalysisCancellation(async () => {
+      let fileFailed = false;
       logHeapStatistics(workerData?.debugMemory);
+      let deliveryFailed = false;
+      const publishEvent = incrementalResultsChannel
+        ? (event: AnalyzeProjectIncrementalEvent) => {
+            // Publish the final metadata only after both context artifacts have been persisted.
+            if (event.event.messageType === 'meta') {
+              return;
+            }
+            if (event.event.messageType === 'fileResult' && 'error' in event.event) {
+              fileFailed = true;
+            }
+            try {
+              incrementalResultsChannel(event);
+            } catch (error) {
+              deliveryFailed = true;
+              throw error;
+            }
+          }
+        : undefined;
       const input = await normalizeProjectInput(request, cacheMode, sessions);
+      if (cacheMode === 'record' && sessions.programSelection) {
+        recordFilteredFiles(request, input, sessions.programSelection);
+      }
+      const onContextFailure =
+        sessions.filesystemCacheSession?.mode === 'replay'
+          ? (failure: Error) => {
+              if (deliveryFailed) {
+                throw failure;
+              }
+              return restoreProjectInput(request, cacheMode, sessions, input, failure);
+            }
+          : undefined;
       const result = await analyzeNormalizedProject(
         input,
         sessions.programSelection,
-        incrementalResultsChannel,
+        publishEvent,
+        onContextFailure,
       );
+      if (
+        sessions.fallbackWarning &&
+        !result.output.meta.warnings.includes(sessions.fallbackWarning)
+      ) {
+        result.output.meta.warnings.push(sessions.fallbackWarning);
+      }
+      cancelled = isAnalysisCancelled();
+      completed =
+        !cancelled &&
+        !fileFailed &&
+        !Object.values(result.output.files).some(file => 'error' in file);
       logHeapStatistics(workerData?.debugMemory);
-      return {
-        type: 'success',
-        result,
-      };
+      return result;
     });
   } finally {
-    endAnalysisSessions(sessions.programSelection, sessions.filesystemCacheSession);
+    const persisted = endAnalysisSessions(
+      sessions.programSelection,
+      sessions.filesystemCacheSession,
+    );
+    if (result && cacheMode === 'record') {
+      result.output.meta.contextRecorded =
+        completed && persisted && !!sessions.programSelection && !!sessions.filesystemCacheSession;
+    }
   }
+  if (!cancelled) {
+    incrementalResultsChannel?.({
+      event: { ...result.output.meta, messageType: 'meta' },
+      pathMap: result.pathMap,
+    });
+  }
+  return { type: 'success', result };
 }
 
 export async function handleAnalyzeProjectRequest(

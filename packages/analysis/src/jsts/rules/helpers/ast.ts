@@ -173,17 +173,44 @@ export function isArrayExpression(node: estree.Node | undefined): node is estree
   return node?.type === 'ArrayExpression';
 }
 
+export function isTypeScriptExpressionWrapper(
+  node: TSESTree.Node,
+): node is TSESTree.Node & { expression: TSESTree.Expression } {
+  return (
+    node.type === 'TSNonNullExpression' ||
+    node.type === 'TSAsExpression' ||
+    node.type === 'TSSatisfiesExpression' ||
+    node.type === 'TSTypeAssertion'
+  );
+}
+
 export function unwrapTypeScriptExpression<T extends Node>(node: T): T {
   let unwrapped = node as unknown as TSESTree.Node;
-  while (
-    unwrapped.type === 'TSNonNullExpression' ||
-    unwrapped.type === 'TSAsExpression' ||
-    unwrapped.type === 'TSSatisfiesExpression' ||
-    unwrapped.type === 'TSTypeAssertion'
-  ) {
+  while (isTypeScriptExpressionWrapper(unwrapped)) {
     unwrapped = unwrapped.expression;
   }
   return unwrapped as unknown as T;
+}
+
+/**
+ * Returns whether an expression belongs to an optional chain, without crossing
+ * a chain boundary created by parentheses.
+ */
+export function isInOptionalChain(node: TSESTree.Node): boolean {
+  let current = unwrapTypeScriptExpression(node);
+  while (current.type === 'MemberExpression' || current.type === 'CallExpression') {
+    if (current.optional) {
+      return true;
+    }
+    if (current.type === 'MemberExpression') {
+      current = unwrapTypeScriptExpression(current.object);
+    } else if (current.callee.type !== 'Super') {
+      current = unwrapTypeScriptExpression(current.callee);
+    } else {
+      return false;
+    }
+  }
+  return false;
 }
 
 export function isRequireModule(node: estree.CallExpression, ...moduleNames: string[]) {
@@ -729,6 +756,64 @@ export function resolveFunction(
   } else {
     return null;
   }
+}
+
+/**
+ * Resolve a call target only when it names one local function definition.
+ * Accept a function declaration with no writes to its binding.
+ * Accept a function expression or arrow with one initializer write.
+ * Reject imported functions, aliases, and reassigned helpers.
+ */
+export function resolveLocalHelper(
+  context: Rule.RuleContext,
+  identifier: estree.Identifier,
+): estree.Function | undefined {
+  const variable = getVariableFromName(context, identifier.name, identifier);
+  if (variable?.defs.length !== 1) {
+    return undefined;
+  }
+  const definition = variable.defs[0];
+  if (
+    definition.type === 'FunctionName' &&
+    definition.node.type === 'FunctionDeclaration' &&
+    !variable.references.some(reference => reference.isWrite())
+  ) {
+    return definition.node;
+  }
+  if (definition.type === 'Variable') {
+    const initializer = (definition.node as estree.VariableDeclarator).init;
+    if (
+      (initializer?.type === 'FunctionExpression' ||
+        initializer?.type === 'ArrowFunctionExpression') &&
+      getUniqueWriteReference(variable) === initializer
+    ) {
+      return initializer;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Accept an expression body or one return statement. More complex control flow needs type information.
+ */
+export function getReturnedExpression(factory: estree.Function): estree.Expression | undefined;
+export function getReturnedExpression(
+  factory: TSESTree.FunctionLike,
+): TSESTree.Expression | undefined;
+export function getReturnedExpression(
+  factory: estree.Function | TSESTree.FunctionLike,
+): estree.Expression | TSESTree.Expression | undefined {
+  const body = factory.body;
+  if (!body) {
+    return undefined;
+  }
+  if (body.type !== 'BlockStatement') {
+    return body as estree.Expression | TSESTree.Expression;
+  }
+  const [statement] = body.body;
+  return body.body.length === 1 && statement.type === 'ReturnStatement'
+    ? (statement.argument ?? undefined)
+    : undefined;
 }
 
 export function checkSensitiveCall(

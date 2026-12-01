@@ -14,7 +14,9 @@
   ],
   "project": ["packages/**/*.ts", "tools/**/*.ts"],
   "ignoreDependencies": [
-    "nyc",
+    "ajv",
+    "ajv-formats",
+    "ajv-formats-draft2019",
     "@istanbuljs/esm-loader-hook",
     "esbuild",
     "esbuild-plugin-copy",

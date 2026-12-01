@@ -168,11 +168,159 @@ describe('Linter', () => {
           'error',
           {
             format: '^[_a-z][a-zA-Z0-9]*$',
+            ignoreCallArgumentKeys: false,
           },
         ],
       }),
     );
   });
+
+  it('should restrict S2187 to test-case files among TEST files', async () => {
+    await Linter.initialize({
+      baseDir: normalizeToAbsolutePath(import.meta.dirname),
+      rules: ['S2187', 'S2925'].map(key => ({
+        key,
+        configurations: [],
+        fileTypeTargets: ['TEST'],
+        language: 'js',
+        analysisModes: ['DEFAULT'],
+      })),
+      testFileExtensions: ['.js', '.dummy'],
+    });
+    const activeRules = (relativePath: string) =>
+      Object.keys(
+        Linter.getRulesForFile(
+          normalizeToAbsolutePath(path.join(import.meta.dirname, relativePath)),
+          'TEST',
+          'DEFAULT',
+          'js',
+        ),
+      );
+
+    // Same directory and extension, alternating to make sure the cached configuration is not reused
+    expect(activeRules('__tests__/login.test.js')).toEqual(['sonarjs/S2187', 'sonarjs/S2925']);
+    expect(activeRules('__tests__/helpers.js')).toEqual(['sonarjs/S2925']);
+    expect(activeRules('__tests__/logout.spec.js')).toEqual(['sonarjs/S2187', 'sonarjs/S2925']);
+
+    for (const testCaseFile of ['foo.cy.js', 'foo.test.dummy']) {
+      expect(activeRules(testCaseFile)).toEqual(['sonarjs/S2187', 'sonarjs/S2925']);
+    }
+    for (const testRelatedFile of [
+      '__mocks__/api.js',
+      'api.mock.js',
+      'login.e2e.js',
+      'tests/login.js',
+      'foo.test.ts',
+    ]) {
+      expect(activeRules(testRelatedFile)).toEqual(['sonarjs/S2925']);
+    }
+  });
+
+  for (const vendorFirst of [false, true]) {
+    it(`should cache vendor and non-vendor rule selection separately (vendor first: ${vendorFirst})`, async () => {
+      await Linter.initialize({
+        baseDir: normalizeToAbsolutePath(import.meta.dirname),
+        rules: ['S3504', 'S1116'].map(key => ({
+          key,
+          configurations: [],
+          fileTypeTargets: ['MAIN'],
+          language: 'js',
+          analysisModes: ['DEFAULT'],
+        })),
+      });
+      const activeRules = (relativePath: string) =>
+        Object.keys(
+          Linter.getRulesForFile(
+            normalizeToAbsolutePath(path.join(import.meta.dirname, relativePath)),
+            'MAIN',
+            'DEFAULT',
+            'js',
+          ),
+        );
+      // Both classes share the same dependency directory and extension.
+      const paths = vendorFirst
+        ? ['src/jquery.js', 'src/app.js', 'src/jquery.js']
+        : ['src/app.js', 'src/jquery.js', 'src/other.js'];
+      for (const file of paths) {
+        expect(activeRules(file)).toEqual(
+          file === 'src/jquery.js' ? ['sonarjs/S1116'] : ['sonarjs/S3504', 'sonarjs/S1116'],
+        );
+      }
+      expect(activeRules('vendor/legacy.js')).toEqual(['sonarjs/S1116']);
+      expect(activeRules('lib/legacy.js')).toEqual(['sonarjs/S3504', 'sonarjs/S1116']);
+    });
+  }
+
+  for (const language of ['js', 'ts'] as const) {
+    it(`should suppress only S3504 when linting vendor ${language} files`, async () => {
+      await Linter.initialize({
+        baseDir: normalizeToAbsolutePath(import.meta.dirname),
+        rules: ['S3504', 'S1116'].map(key => ({
+          key,
+          configurations: [],
+          fileTypeTargets: ['MAIN'],
+          language,
+          analysisModes: ['DEFAULT'],
+        })),
+      });
+      for (const [relativePath, expectedRules] of [
+        [`vendor/legacy.${language}`, ['S1116']],
+        [`src/legacy.${language}`, ['S3504', 'S1116']],
+      ] as const) {
+        const filePath = normalizeToAbsolutePath(path.join(import.meta.dirname, relativePath));
+        const parsed = build(
+          await jsTsInput({ filePath, fileContent: 'var value = 1;;', language }),
+        );
+        const { issues } = Linter.lint(parsed, filePath, 'MAIN', 'CHANGED', 'DEFAULT', language);
+        expect(issues.map(issue => issue.ruleId).sort()).toEqual([...expectedRules].sort());
+      }
+    });
+  }
+
+  for (const language of ['js', 'ts'] as const) {
+    for (const directive of [
+      'no-var: "error"',
+      'sonarjs/S3504: "error"',
+      'no-var: "error", sonarjs/S3504: "error"',
+    ]) {
+      it(`should preserve vendor exclusions with inline ${directive} in ${language}`, async () => {
+        await Linter.initialize({
+          baseDir: normalizeToAbsolutePath(import.meta.dirname),
+          rules: ['S3504', 'S1116'].map(key => ({
+            key,
+            configurations: [],
+            fileTypeTargets: ['MAIN'],
+            language,
+            analysisModes: ['DEFAULT'],
+          })),
+        });
+        for (const [relativePath, expectedRules] of [
+          [`vendor/legacy.${language}`, ['S1116']],
+          ['src/jquery.js', ['S1116']],
+          [`src/legacy.${language}`, ['S3504', 'S1116']],
+        ] as const) {
+          const filePath = normalizeToAbsolutePath(path.join(import.meta.dirname, relativePath));
+          const parsed = build(
+            await jsTsInput({
+              filePath,
+              fileContent: `/* eslint ${directive} */\nvar value = 1;;`,
+              language,
+            }),
+          );
+          const { issues, suppressedIssues } = Linter.lint(
+            parsed,
+            filePath,
+            'MAIN',
+            'CHANGED',
+            'DEFAULT',
+            language,
+          );
+          expect(issues.map(issue => issue.ruleId).sort()).toEqual([...expectedRules].sort());
+          expect(suppressedIssues).toEqual([]);
+        }
+      });
+    }
+  }
 
   it('should not invoke generated-source detector when generated-code detection is disabled', async ({
     mock,
@@ -1042,6 +1190,7 @@ describe('Linter', () => {
         'error',
         {
           format: '^[_a-z][a-zA-Z0-9]*$',
+          ignoreCallArgumentKeys: false,
         },
       ],
     });
@@ -1335,7 +1484,7 @@ describe('Linter', () => {
         rules: [rule],
       });
 
-      const { issues } = Linter.lint(parseResult, filePath);
+      const { issues } = Linter.lint(parseResult, filePath, 'MAIN', 'CHANGED', 'DEFAULT', parser);
 
       expect(issues).toEqual([expect.objectContaining({ ruleId: rule.key })]);
     }
@@ -1864,7 +2013,7 @@ describe('Linter', () => {
     expect(issues).toEqual([expect.objectContaining({ ruleId: 'S878', line: 7 })]);
   });
 
-  it('should take into account comment-based eslint configurations', async () => {
+  it('should not enable rules outside the quality profile through inline configuration', async () => {
     const filePath = normalizeToAbsolutePath(
       path.join(import.meta.dirname, 'fixtures', 'wrapper', 'eslint-config.js'),
     );
@@ -1876,15 +2025,7 @@ describe('Linter', () => {
     });
     const { issues } = Linter.lint(parseResult, filePath);
 
-    expect(issues).toEqual([
-      expect.objectContaining({
-        ruleId: 'S107',
-        line: 2,
-        column: 0,
-        endLine: 2,
-        endColumn: 12,
-      }),
-    ]);
+    expect(issues).toEqual([]);
   });
 
   it('should not report on globals provided by environments configuration', async () => {

@@ -18,7 +18,8 @@
     "jest",
     "vitest",
     "cypress",
-    "playwright"
+    "playwright",
+    "ava"
   ],
   "defaultSeverity": "Major",
   "ruleSpecification": "RSPEC-6426",

@@ -65,6 +65,8 @@ describe('ProgramSelectionArchive', () => {
       expect(replay.hasSelection(lower)).toBe(false);
       expect(replay.hasNoProgram(lower)).toBe(true);
       expect(replay.hasNoProgram(upper)).toBe(false);
+      setArchivedFileSystemCaseSensitivity(false);
+      expect(() => replay.hasSelection(upper)).toThrow('Duplicate program outcome');
     } finally {
       fs.rmSync(temporary, { recursive: true, force: true });
     }
@@ -271,6 +273,10 @@ describe('ProgramSelectionArchive', () => {
         jsTsExclusions: { values: ['**/generated/**'] },
         detectBundles: false,
         environments: { values: ['browser'] },
+        cssSuffixes: { values: [] },
+        scssSuffixes: { values: ['.custom-scss'] },
+        sassSuffixes: { values: [] },
+        lessSuffixes: { values: ['.custom-less'] },
       },
     });
     recorder.end();
@@ -293,6 +299,12 @@ describe('ProgramSelectionArchive', () => {
       detectBundles: false,
       environments: { values: ['browser'] },
       sources: [root],
+    });
+    expect(replay.restoredConfiguration()).toMatchObject({
+      cssSuffixes: { values: [] },
+      scssSuffixes: { values: ['.custom-scss'] },
+      sassSuffixes: { values: [] },
+      lessSuffixes: { values: ['.custom-less'] },
     });
     expect(replay.restoredConfiguration()?.ecmaScriptVersion).toBeNull();
     expect(replay.restoredConfiguration()).not.toHaveProperty('canAccessFileSystem');

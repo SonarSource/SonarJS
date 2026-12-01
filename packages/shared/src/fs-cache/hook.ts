@@ -38,6 +38,8 @@ import {
 } from './archive.js';
 
 const MISSING = Symbol('missing filesystem cache observation');
+const CACHE_MISS_CODE = 'ERR_SONARJS_FS_CACHE_MISS';
+const UNSUPPORTED_OPERATION_CODE = 'ERR_SONARJS_FS_CACHE_UNSUPPORTED_OPERATION';
 export const FS_CACHE_INSTALLATION = Symbol.for('sonarjs.filesystemCache.installation');
 const CACHED_FILE_HANDLE = Symbol('cached filesystem file handle');
 const FS_PROMISES_MODULE = 'fs/promises';
@@ -71,6 +73,11 @@ export function hasArchivedFileContent(fileName: string): boolean {
   }
   const key = activeArchive.keyFor(fileName);
   return key !== undefined && activeArchive.get(key, 'readFile')?.ok === true;
+}
+
+/** File contents also establish the directories needed to resolve archived imports. */
+export function hasArchivedDirectory(directory: string): boolean {
+  return activeArchive?.mode === 'replay' && activeArchive.hasDirectoryWithFileContent(directory);
 }
 
 type FsError = Error & {
@@ -143,7 +150,7 @@ type ArchiveFacade = Pick<
   | 'recordCacheMiss'
   | 'set'
 > & { readonly mode: FsCacheArchive['mode'] | undefined };
-export type FsCacheSession = { end(): void; mode?: FsCacheArchive['mode'] };
+export type FsCacheSession = { end(): boolean; mode?: FsCacheArchive['mode'] };
 export type FsCacheInstallation = {
   beginAnalysis(options: ArchiveOptions): FsCacheSession;
   getStatistics(): { hits: number; misses: number; paths: number };
@@ -294,12 +301,21 @@ function restoreError(snapshot: FsCacheErrorSnapshot, input: fs.PathLike | numbe
   return error;
 }
 
+/** Failures specific to replay, rather than recorded filesystem errors or analyzer bugs. */
+export function isFsCacheReplayError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    (error.code === CACHE_MISS_CODE || error.code === UNSUPPORTED_OPERATION_CODE)
+  );
+}
+
 function cacheMiss(operation: string, input: fs.PathLike | number): FsError {
   const error = new Error(
     `Filesystem cache has no ${operation} observation for '${pathDisplay(input)}'`,
   ) as FsError;
   error.name = 'FsCacheMissError';
-  error.code = 'ERR_SONARJS_FS_CACHE_MISS';
+  error.code = CACHE_MISS_CODE;
   error.path = pathDisplay(input);
   error.syscall = operation.split(':', 1)[0];
   return error;
@@ -348,6 +364,9 @@ function createExecutor(archive: ArchiveFacade) {
     operation: string,
     decode: (value: TStored) => TResult = value => value as unknown as TResult,
   ): TResult | typeof MISSING {
+    if (archive.mode !== 'replay') {
+      return MISSING;
+    }
     const key =
       typeof input === 'number' || (typeof input === 'object' && 'fd' in input)
         ? undefined
@@ -801,7 +820,7 @@ function unsupportedFilesystemOperation(moduleName: string, name: PropertyKey): 
     `Filesystem cache does not support ${moduleName}.${String(name)} from Node ${process.version}`,
   ) as FsError;
   error.name = 'UnsupportedFsOperationError';
-  error.code = 'ERR_SONARJS_FS_CACHE_UNSUPPORTED_OPERATION';
+  error.code = UNSUPPORTED_OPERATION_CODE;
   return error;
 }
 
@@ -1566,32 +1585,29 @@ function createOpenPatches(archive: ArchiveFacade, fileDescriptors: FileDescript
     if (key === undefined || archive.mode !== 'record') {
       return;
     }
-    if (archive.get(key, 'readFile') === undefined) {
-      try {
-        archive.set(key, 'readFile', success(readDescriptorContent(fd)));
-      } catch (error) {
-        archive.set(key, 'readFile', failure(error));
-      }
+    try {
+      archive.set(key, 'readFile', success(readDescriptorContent(fd)));
+    } catch (error) {
+      archive.set(key, 'readFile', failure(error));
     }
     try {
       const numberOperation = statOperation('fstat');
-      if (archive.get(key, numberOperation) === undefined) {
-        archive.set(key, numberOperation, success(snapshotStat(originalFs.fstatSync(fd))));
-      }
+      archive.set(key, numberOperation, success(snapshotStat(originalFs.fstatSync(fd))));
       const bigintOperation = statOperation('fstat', { bigint: true });
-      if (archive.get(key, bigintOperation) === undefined) {
-        archive.set(
-          key,
-          bigintOperation,
-          success(snapshotStat(originalFs.fstatSync(fd, { bigint: true }))),
-        );
-      }
+      archive.set(
+        key,
+        bigintOperation,
+        success(snapshotStat(originalFs.fstatSync(fd, { bigint: true }))),
+      );
     } catch {
       // The original open already succeeded; auxiliary capture must not alter its result.
     }
   }
 
   function replayOpen(input: fs.PathLike, operation: string): ReplayOpenResult {
+    if (archive.mode !== 'replay') {
+      return { found: false };
+    }
     const key = archive.keyFor(input);
     if (key === undefined) {
       if (archive.blocksNativeRead(input)) {
@@ -2177,11 +2193,12 @@ export function installFsCache(): FsCacheInstallation {
         setOsCaseSensitivity();
       }
       let ended = false;
+      let succeeded = true;
       return {
         mode: archive.mode,
         end() {
           if (ended) {
-            return;
+            return succeeded;
           }
           if (activeArchive !== archive) {
             throw new Error('The active filesystem cache analysis changed unexpectedly');
@@ -2190,14 +2207,22 @@ export function installFsCache(): FsCacheInstallation {
             try {
               archive.flush();
             } catch (error: unknown) {
+              succeeded = false;
               reportFlushFailure(archive, error);
             }
           } finally {
-            patches.reset();
-            activeArchive = undefined;
-            setOsCaseSensitivity();
-            ended = true;
+            try {
+              patches.reset();
+            } catch (error: unknown) {
+              succeeded = false;
+              reportFlushFailure(archive, error);
+            } finally {
+              activeArchive = undefined;
+              setOsCaseSensitivity();
+              ended = true;
+            }
           }
+          return succeeded;
         },
       };
     },

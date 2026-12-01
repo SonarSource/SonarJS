@@ -34,7 +34,10 @@ import { getProgramCacheManager } from '../src/jsts/program/cache/programCache.j
 import { getSourceFileContentCache } from '../src/jsts/program/cache/sourceFileCache.js';
 import { Linter } from '../src/jsts/linter/linter.js';
 import { getCurrentFileModuleReferences } from '../src/jsts/rules/helpers/module.js';
-import { clearProgramOptionsCache } from '../src/jsts/program/cache/programOptionsCache.js';
+import {
+  getCachedProgramOptions,
+  clearProgramOptionsCache,
+} from '../src/jsts/program/cache/programOptionsCache.js';
 import { sanitizeInputFiles, type ProjectAnalysisFileInput } from '../src/common/input-sanitize.js';
 import {
   createConfigurationFromInput,
@@ -99,6 +102,30 @@ describe('SonarQube project analysis', () => {
     });
   });
 
+  for (const [directory, fileName] of [
+    ['basic', 'main.ts'],
+    ['no-tsconfig', 'orphan.ts'],
+  ] as const) {
+    it(`should not report missing type information when type checking is disabled (${directory})`, async context => {
+      const log = context.mock.method(console, 'log', () => {});
+      const baseDir = join(fixtures, directory);
+      const filePath = join(baseDir, fileName);
+      const configuration = await initForTest(
+        { baseDir, skipAst: false, disableTypeChecking: true },
+        { [filePath]: { filePath, fileContent: 'const value = 1;', fileType: 'MAIN' } },
+      );
+
+      const result = await analyzeProject({ rules: [], bundles: [] }, configuration);
+      const fileResult = result.files[normalizeToAbsolutePath(filePath)];
+
+      assert(fileResult && !('error' in fileResult) && 'ast' in fileResult && fileResult.ast);
+      expect(deserializeProtobuf(fileResult.ast).program?.body).toHaveLength(1);
+      const messages = log.mock.calls.map(call => String(call.arguments[0])).join('\n');
+      expect(messages).not.toContain('not part of any tsconfig.json');
+      expect(messages).not.toContain('JS/TS file analyzed without type-checking');
+    });
+  }
+
   it('should analyze files using tsconfig', async () => {
     const baseDir = join(fixtures, 'basic');
     const filePath = join(baseDir, 'main.ts');
@@ -155,6 +182,9 @@ describe('SonarQube project analysis', () => {
 
     // The last SourceCode contains parser services that reference the whole TypeScript Program.
     // It must not remain live while the next SQAA request loads another archive and program.
+    const cachedOptions = getCachedProgramOptions(join(baseDir, 'tsconfig.json'));
+    expect(cachedOptions).toBeDefined();
+    expect(cachedOptions).not.toHaveProperty('host');
     expect(moduleReferences?.size).toBe(0);
     expect(getSourceFileContentCache().size).toBe(0);
     expect(
@@ -306,7 +336,7 @@ describe('SonarQube project analysis', () => {
     expect(restored.files).toEqual(recorded.files);
   });
 
-  it('should replay Vue files from orphan entry-point groups even when TypeScript omits them', async () => {
+  it('should replay Vue files from orphan entry-point groups', async () => {
     const baseDir = normalizeToAbsolutePath(join(fixtures, 'program-selection-vue'));
     const filePath = normalizeToAbsolutePath(join(baseDir, 'prop-mutation.vue'));
     const archivePath = path.join(
@@ -467,6 +497,57 @@ describe('SonarQube project analysis', () => {
         }),
       );
     }
+  });
+
+  it('should select rules by central test classification with a partial sonar.tests', async () => {
+    const baseDir = join(fixtures, 'basic');
+    const classificationRules: RuleConfig[] = [
+      ...['S2068', 'S6418', 'S9382'].map(key => ({ key, fileTypeTargets: ['MAIN' as const] })),
+      ...['S2187', 'S2925'].map(key => ({ key, fileTypeTargets: ['TEST' as const] })),
+    ].map(({ key, fileTypeTargets }) => ({
+      key,
+      configurations: [],
+      fileTypeTargets,
+      language: 'js',
+      analysisModes: ['DEFAULT'],
+    }));
+    const fileContent = `
+      const dbPassword = 'xK9#mP2$vL5nQ8wR';
+      const secret = 'aB3dE6fH9jK2mN5pQ8sT1vW4yZ7cX0gLuRoIeYtq';
+      async function run(items) {
+        for (const item of items) {
+          await item();
+        }
+      }
+      cy.wait(1000);
+    `;
+    const files = {
+      testCase: join(baseDir, 'src/component.test.js'),
+      testHelper: join(baseDir, 'src/__tests__/helpers.js'),
+      explicitTest: join(baseDir, 'tests/login.js'),
+      production: join(baseDir, 'src/component.js'),
+    };
+    const configuration = await initForTest(
+      { baseDir, tests: ['tests'], disableTypeChecking: true },
+      Object.fromEntries(
+        Object.values(files).map(filePath => [
+          filePath,
+          { filePath, fileType: 'MAIN' as const, fileContent },
+        ]),
+      ),
+    );
+
+    const result = await analyzeProject({ rules: classificationRules, bundles: [] }, configuration);
+    const ruleIds = (filePath: string) => {
+      const fileResult = result.files[normalizeToAbsolutePath(filePath)];
+      assert(fileResult && 'issues' in fileResult);
+      return [...new Set(fileResult.issues.map(issue => issue.ruleId))].sort();
+    };
+
+    expect(ruleIds(files.testCase)).toEqual(['S2187', 'S2925']);
+    expect(ruleIds(files.testHelper)).toEqual(['S2925']);
+    expect(ruleIds(files.explicitTest)).toEqual(['S2925']);
+    expect(ruleIds(files.production)).toEqual(['S2068', 'S6418', 'S9382']);
   });
 
   it('should analyze files from referenced tsconfigs', async () => {
@@ -1124,6 +1205,87 @@ describe('SonarQube project analysis', () => {
 
     // YAML file should be analyzed
     expect(result.files[normalizeToAbsolutePath(yamlFile)]).toBeDefined();
+  });
+
+  for (const dialect of ['css', 'scss', 'sass', 'less'] as const) {
+    it(`uses the general suffix list for discovery when ${dialect} suffixes are empty`, async () => {
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-css-dialect-'));
+      try {
+        for (const extension of ['css', 'scss', 'sass', 'less']) {
+          fs.writeFileSync(
+            path.join(baseDir, `theme.${extension}`),
+            extension === 'sass' ? 'a\n  color: #ggg' : 'a { color: #ggg; }',
+          );
+        }
+        const configuration = await initForTest({ baseDir, [`${dialect}Suffixes`]: [] });
+        const result = await analyzeProject(
+          {
+            rules: [],
+            cssRules: [{ key: 'color-no-invalid-hex', configurations: [] }],
+            bundles: [],
+          },
+          configuration,
+        );
+        expect(Object.keys(result.files)).toHaveLength(dialect === 'css' ? 0 : 4);
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it('discovers and analyzes custom stylesheet dialects with metrics and CSS-only rules', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'custom-css-dialects-'));
+    try {
+      const files = {
+        'plain.txt': 'a { color: #ggg; }\n@import "other";',
+        'scss.custom-scss': '$name: foo; .#{$name} { color: #ggg; }',
+        'sass.custom-sass': 'a\n  color: #ggg\n  background: blue',
+        'less.custom-less': '.mixin(@a; @b) { color: #ggg; }',
+        'plain.css.template': 'a { color: #ggg; }\n@import "other";',
+        'theme.SASS.TPL': 'a\n  color: #ggg\n  background: blue',
+        'theme.module.css': 'a\n  color: #ggg\n  background: blue',
+        'theme.scss.tpl': '$name: foo; .#{$name} { color: #ggg; }',
+        'theme.less.tpl': '.mixin(@a; @b) { color: #ggg; }',
+      };
+      for (const [file, code] of Object.entries(files))
+        fs.writeFileSync(path.join(baseDir, file), code);
+      const configuration = await initForTest({
+        baseDir,
+        cssSuffixes: [
+          '.txt',
+          '.css',
+          '.css.template',
+          '.custom-scss',
+          '.scss.tpl',
+          '.custom-sass',
+          '.sass.tpl',
+          '.custom-less',
+          '.less.tpl',
+        ],
+        scssSuffixes: ['.custom-scss', '.scss.tpl'],
+        sassSuffixes: ['.custom-sass', '.sass.tpl', '.module.css'],
+        lessSuffixes: ['.custom-less', '.less.tpl'],
+      });
+      const cssRules = ['color-no-invalid-hex', 'no-invalid-position-at-import-rule'].map(key => ({
+        key,
+        configurations: [],
+      }));
+      const result = await analyzeProject({ rules: [], cssRules, bundles: [] }, configuration);
+      expect(Object.keys(result.files)).toHaveLength(Object.keys(files).length);
+      for (const file of Object.keys(files)) {
+        const output = result.files[normalizeToAbsolutePath(path.join(baseDir, file))];
+        assert(output && !('error' in output) && 'metrics' in output && 'highlights' in output);
+        expect(output.metrics?.ncloc?.length).toBeGreaterThan(0);
+        expect(output.highlights?.length).toBeGreaterThan(0);
+        expect(output.issues.map(issue => issue.ruleId).sort()).toEqual(
+          file.startsWith('plain.')
+            ? ['color-no-invalid-hex', 'no-invalid-position-at-import-rule']
+            : ['color-no-invalid-hex'],
+        );
+      }
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true });
+    }
   });
 
   it('should route CSS files to CSS analyzer and return issues', async () => {

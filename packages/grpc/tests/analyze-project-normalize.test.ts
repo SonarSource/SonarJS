@@ -15,7 +15,7 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import { afterEach, describe, it } from 'node:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from 'expect';
@@ -23,7 +23,7 @@ import {
   InvalidAnalyzeProjectRequestError,
   normalizeAnalyzeProjectRequest,
 } from '../src/analyze-project-normalize.js';
-import { createConfiguration } from '../../analysis/src/common/configuration.js';
+import { createConfiguration, isAnalyzableFile } from '../../analysis/src/common/configuration.js';
 import {
   dependencyManifestStore,
   generatedSourceStore,
@@ -35,6 +35,8 @@ import {
   type NormalizedAbsolutePath,
 } from '../../shared/src/helpers/files.js';
 import { sonarjs } from '../src/proto/analyze-project.js';
+import { createOrGetCachedProgramForFile } from '../../analysis/src/jsts/program/factory.js';
+import { createProgramOptions } from '../../analysis/src/jsts/program/tsconfig/options.js';
 
 const { AnalysisMode, FileStatus, FileType, JsTsLanguage } = sonarjs.analyzeproject.v1;
 
@@ -62,6 +64,29 @@ function stringList(values: string[]) {
 }
 
 describe('normalizeAnalyzeProjectRequest', () => {
+  for (const dialect of ['css', 'scss', 'sass', 'less'] as const) {
+    it(`preserves omitted, empty, and replaced ${dialect} suffix lists over the wire`, async () => {
+      const baseDir = await createBaseDir();
+      for (const suffixes of [undefined, [], ['.custom']]) {
+        const request = sonarjs.analyzeproject.v1.AnalyzeProjectRequest.decode(
+          sonarjs.analyzeproject.v1.AnalyzeProjectRequest.encode({
+            configuration: {
+              baseDir,
+              canAccessFileSystem: false,
+              [`${dialect}Suffixes`]: suffixes === undefined ? undefined : stringList(suffixes),
+            },
+          }).finish(),
+        );
+        const { configuration } = await normalizeAnalyzeProjectRequest(request);
+        const defaults = dialect === 'css' ? ['.css', '.less', '.scss', '.sass'] : [`.${dialect}`];
+        expect(configuration[`${dialect}Suffixes`]).toEqual(suffixes ?? defaults);
+        expect(
+          isAnalyzableFile(normalizeToAbsolutePath(`input.${dialect}`, baseDir), configuration),
+        ).toBe(dialect !== 'css' || suffixes === undefined);
+      }
+    });
+  }
+
   it('should normalize explicit files, paths, rules and protobuf values', async () => {
     const baseDir = await createBaseDir();
     const mainFile = join(baseDir, 'src', 'main.ts');
@@ -82,6 +107,9 @@ describe('normalizeAnalyzeProjectRequest', () => {
         tsSuffixes: stringList(['.ts']),
         jsSuffixes: stringList(['.js']),
         cssSuffixes: stringList(['.css']),
+        scssSuffixes: stringList(['.custom-scss']),
+        sassSuffixes: stringList(['.custom-sass']),
+        lessSuffixes: stringList(['.custom-less']),
         htmlSuffixes: stringList(['.html']),
         yamlSuffixes: stringList(['.yaml']),
         cssAdditionalSuffixes: stringList(['.scss']),
@@ -163,6 +191,10 @@ describe('normalizeAnalyzeProjectRequest', () => {
     expect(normalized.rulesWorkdir).toBe(normalizeToAbsolutePath('rules', baseDir));
     expect(normalized.pathMap.size).toBe(2);
     expect(normalized.configuration.maxFileSize).toBe(0x100000000 + 1);
+    expect(normalized.configuration.scssSuffixes).toEqual(['.custom-scss']);
+    expect(normalized.configuration.sassSuffixes).toEqual(['.custom-sass']);
+    expect(normalized.configuration.lessSuffixes).toEqual(['.custom-less']);
+    expect(normalized.configuration.cssSuffixes).toEqual(['.css']);
     expect(normalized.configuration.fsEvents).toEqual([
       normalizeToAbsolutePath(join(baseDir, 'src', 'created.ts'), baseDir),
     ]);
@@ -305,6 +337,61 @@ describe('normalizeAnalyzeProjectRequest', () => {
 
     expect(normalized.pathMap.size).toBe(0);
     expect(normalized.configuration.canAccessFileSystem).toBe(false);
+  });
+
+  it('should reuse the IDE program after a request whose files are filtered out', async () => {
+    const baseDir = await createBaseDir();
+    const sourceFile = normalizeToAbsolutePath('src/main.ts', baseDir);
+    const tsConfig = join(baseDir, 'tsconfig.json');
+    const content = 'export const value = 1;';
+    await writeFile(sourceFile, content);
+    await writeFile(
+      tsConfig,
+      JSON.stringify({ files: ['src/main.ts'], compilerOptions: { noLib: true } }),
+    );
+    const configuration = { baseDir, sonarlint: true, canAccessFileSystem: true };
+    const request = {
+      configuration,
+      files: { [sourceFile]: { fileContent: content } },
+    };
+    const getProgram = () =>
+      createOrGetCachedProgramForFile(baseDir, sourceFile, () =>
+        createProgramOptions(tsConfig, undefined, true),
+      );
+
+    await normalizeAnalyzeProjectRequest(request);
+    const originalProgram = getProgram();
+    expect(originalProgram).toBeDefined();
+
+    const filtered = await normalizeAnalyzeProjectRequest({
+      configuration,
+      files: { [join(baseDir, 'src/jquery.min.js')]: { fileContent: 'console.log(1);' } },
+    });
+    expect(filtered.pathMap.size).toBe(0);
+    expect(Object.keys(sourceFileStore.getFiles())).toHaveLength(0);
+
+    await normalizeAnalyzeProjectRequest(request);
+    expect(getProgram()).toBe(originalProgram);
+  });
+
+  it('should not discover source inputs for an empty recording request', async () => {
+    const baseDir = await createBaseDir();
+    await writeFile(join(baseDir, 'src/main.ts'), 'export const value = 1;');
+    await writeFile(join(baseDir, 'tsconfig.json'), '{}');
+
+    const normalized = await normalizeAnalyzeProjectRequest({
+      configuration: { baseDir, canAccessFileSystem: true },
+      files: {},
+      filesystemCache: {
+        mode: sonarjs.analyzeproject.v1.FilesystemCacheMode.FILESYSTEM_CACHE_MODE_RECORD,
+      },
+    });
+
+    expect(normalized.pathMap.size).toBe(0);
+    expect(Object.keys(sourceFileStore.getFiles())).toHaveLength(0);
+    expect(tsConfigStore.getTsConfigs()).toEqual([
+      normalizeToAbsolutePath('tsconfig.json', baseDir),
+    ]);
   });
 
   it('should preserve detectGeneratedCode from protobuf configuration', async () => {
