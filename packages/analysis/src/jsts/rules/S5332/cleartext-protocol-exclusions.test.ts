@@ -47,6 +47,11 @@ describe('S5332 shared URL exclusions', () => {
     assert.equal(isSafeWithoutTls('http://@public.invalid/api'), false);
   });
 
+  // ACOMMONS-288: Commons does not exempt this malformed URL; preserve current SonarJS behavior.
+  it('excludes malformed loopback URLs with empty user information', () => {
+    assert.equal(isSafeWithoutTls('http://@127.0.0.1/a[0]'), true);
+  });
+
   it('allows brackets in single-label URL paths, queries and fragments', () => {
     assert.equal(isSafeWithoutTls('http://my-service/a[0]'), true);
     assert.equal(isSafeWithoutTls('http://my-service:8080/a[0]'), true);
