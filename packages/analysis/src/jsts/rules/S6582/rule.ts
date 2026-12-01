@@ -135,28 +135,16 @@ function isGuardAbsorbedByCallArgumentFallback(node: Rule.Node): boolean {
   return false;
 }
 
-function typeCanBeFalsy(type: ts.Type, checker: ts.TypeChecker): boolean {
-  if (type.isNumberLiteral()) {
-    return type.value === 0;
+function hasNullishFallback(node: Rule.Node): boolean {
+  let current = node;
+  while (current.parent?.type === 'LogicalExpression') {
+    const parent = current.parent;
+    if (parent.operator === '??' && parent.left === current) {
+      return true;
+    }
+    current = parent;
   }
-  if (type.isStringLiteral()) {
-    return type.value === '';
-  }
-  if (type.flags & ts.TypeFlags.BigIntLiteral) {
-    return (type as ts.BigIntLiteralType).value.base10Value === '0';
-  }
-  if (type.flags & ts.TypeFlags.BooleanLiteral) {
-    return checker.typeToString(type) === 'false';
-  }
-  return (
-    (type.flags &
-      (ts.TypeFlags.Number |
-        ts.TypeFlags.String |
-        ts.TypeFlags.BigInt |
-        ts.TypeFlags.Boolean |
-        ts.TypeFlags.EnumLike)) !==
-    0
-  );
+  return false;
 }
 
 function createTypeLookupHelpers(
@@ -212,6 +200,36 @@ function createGuardHelpers(
   checker: ts.TypeChecker,
   getTypeOfNode: (node: Rule.Node) => ts.Type | null,
 ) {
+  const falsyValues = [
+    checker.getFalseType(),
+    checker.getStringLiteralType(''),
+    checker.getNumberLiteralType(0),
+    checker.getBigIntLiteralType({ negative: false, base10Value: '0' }),
+  ];
+
+  function canBeNonNullishFalsy(type: ts.Type): boolean {
+    if (type.isUnion()) {
+      return type.types.some(canBeNonNullishFalsy);
+    }
+    if (type.isIntersection()) {
+      // A primitive brand has no effect on truthiness at runtime.
+      const primitive = type.types.find(
+        part =>
+          (part.flags &
+            (ts.TypeFlags.StringLike |
+              ts.TypeFlags.NumberLike |
+              ts.TypeFlags.BigIntLike |
+              ts.TypeFlags.BooleanLike)) !==
+          0,
+      );
+      if (primitive) {
+        return canBeNonNullishFalsy(primitive);
+      }
+    }
+    // A structural type can accept a falsy primitive, such as 0 for { toFixed(): string }.
+    return falsyValues.some(value => checker.isTypeAssignableTo(value, type));
+  }
+
   function guardCanIntroduceUndefined(guard: Rule.Node): boolean {
     if (guard.type === 'LogicalExpression' && guard.operator === '&&') {
       return (
@@ -246,84 +264,35 @@ function createGuardHelpers(
     return types.some(part => (part.flags & ts.TypeFlags.Null) !== 0);
   }
 
-  function hasGuardTypeWithinFallback(
-    node: Rule.Node,
-    predicate: (type: ts.Type) => boolean,
-    fallbackOperator: '||' | '??',
-  ): boolean {
-    if (node.type !== 'LogicalExpression') {
+  function hasPotentiallyUnsafeGuard(node: Rule.Node): boolean {
+    if (node.type !== 'LogicalExpression' || node.operator !== '&&') {
       return false;
     }
+    const nullishFallback = hasNullishFallback(node);
 
-    let current: Rule.Node = node;
-    let hasOrFallback = false;
-    while (
-      current.parent?.type === 'LogicalExpression' &&
-      (current.parent.left === current || current.parent.right === current)
-    ) {
-      const parent: Rule.Node = current.parent;
-      if (
-        parent.type === 'LogicalExpression' &&
-        parent.operator === fallbackOperator &&
-        parent.left === current
-      ) {
-        hasOrFallback = true;
-        break;
+    function hasUnsafeOperand(expression: Rule.Node, isGuard: boolean): boolean {
+      if (expression.type === 'LogicalExpression' && expression.operator === '&&') {
+        return (
+          hasUnsafeOperand(expression.left as Rule.Node, true) ||
+          hasUnsafeOperand(expression.right as Rule.Node, isGuard)
+        );
       }
-      current = parent;
-    }
-    if (!hasOrFallback) {
-      return false;
-    }
-
-    function containsMatchingGuard(expression: Rule.Node): boolean {
-      if (expression.type !== 'LogicalExpression') {
+      // A failed comparison returns false, which survives a nullish fallback.
+      if (
+        !isGuard ||
+        (!nullishFallback &&
+          (expression.type === 'BinaryExpression' || expression.type === 'UnaryExpression'))
+      ) {
         return false;
       }
-      if (
-        expression.operator === '&&' &&
-        (fallbackOperator === '??' ||
-          (expression.left.type !== 'LogicalExpression' &&
-            expression.left.type !== 'BinaryExpression' &&
-            expression.left.type !== 'UnaryExpression'))
-      ) {
-        const rawGuardType = getTypeOfNode(expression.left as Rule.Node);
-        if (rawGuardType == null) {
-          return fallbackOperator === '??';
-        }
-        const guardType: ts.Type = checker.getBaseConstraintOfType(rawGuardType) ?? rawGuardType;
-        const types: ts.Type[] = guardType.isUnion() ? guardType.types : [guardType];
-        if (types.some(predicate)) {
-          return true;
-        }
+      const rawType = getTypeOfNode(expression);
+      if (rawType == null) {
+        return nullishFallback;
       }
-      return (
-        containsMatchingGuard(expression.left as Rule.Node) ||
-        containsMatchingGuard(expression.right as Rule.Node)
-      );
+      return canBeNonNullishFalsy(checker.getBaseConstraintOfType(rawType) ?? rawType);
     }
 
-    return containsMatchingGuard(node);
-  }
-
-  function hasPotentiallyUnsafeGuard(node: Rule.Node): boolean {
-    if (node.type === 'LogicalExpression' && node.operator === '&&') {
-      const rawType = getTypeOfNode(node.left as Rule.Node);
-      if (rawType != null) {
-        const type: ts.Type = checker.getBaseConstraintOfType(rawType) ?? rawType;
-        if ((type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) {
-          return true;
-        }
-      }
-    }
-    const isUnsafe =
-      (type: ts.Type) =>
-        typeCanBeFalsy(type, checker) ||
-        (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
-    return (
-      hasGuardTypeWithinFallback(node, isUnsafe, '||') ||
-      hasGuardTypeWithinFallback(node, isUnsafe, '??')
-    );
+    return hasUnsafeOperand(node, false);
   }
   return { guardCanIntroduceUndefined, hasPotentiallyUnsafeGuard };
 }
@@ -590,14 +559,14 @@ export const rule: Rule.RuleModule = {
         return;
       }
 
-      // Unknown values and falsy fallbacks can change behavior. Keep reports without fixes.
-      if (guardHelpers.hasPotentiallyUnsafeGuard(node)) {
-        const { fix: _fix, suggest: _suggest, ...rest } = descriptor;
-        ctx.report(rest);
+      if (isKnownFalsePositive(node)) {
         return;
       }
 
-      if (isKnownFalsePositive(node)) {
+      // Optional chaining can change how a truthiness guard handles falsy values.
+      if (guardHelpers.hasPotentiallyUnsafeGuard(node)) {
+        const { fix: _fix, suggest: _suggest, ...rest } = descriptor;
+        ctx.report(rest);
         return;
       }
 

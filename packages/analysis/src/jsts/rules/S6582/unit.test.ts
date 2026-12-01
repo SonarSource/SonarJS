@@ -653,6 +653,10 @@ describe('S6582 effective strictness', () => {
             filename,
           },
           {
+            code: "function f(x: string | null): number | '' | null { return x && x.length; }",
+            filename,
+          },
+          {
             code: 'function f(x: { child: { p: number } | null }): number | null { return x && x.child && x.child.p; }',
             filename,
           },
@@ -670,6 +674,24 @@ describe('S6582 effective strictness', () => {
           },
         ],
         invalid: [
+          {
+            code: "function f(x: string): number | '' { return x && x.length; }",
+            filename,
+            output: null,
+            errors: [{ messageId: 'preferOptionalChain', suggestions: [] }],
+          },
+          {
+            code: "function f(x: { toFixed(): string } | null) { return (x && x.toFixed()) || ''; } f(0);",
+            filename,
+            output: null,
+            errors: [{ messageId: 'preferOptionalChain', suggestions: [] }],
+          },
+          {
+            code: "type Branded = number & { readonly brand: unique symbol }; function f(x: Branded | null) { return (x && x.toFixed()) ?? ''; }",
+            filename,
+            output: null,
+            errors: [{ messageId: 'preferOptionalChain', suggestions: [] }],
+          },
           {
             code: "function f(x: number | null): string { return (x && x.toFixed()) || ''; }",
             filename,
