@@ -146,7 +146,7 @@
     "minimatch": "11.0.9",
     "postcss": "8.5.33",
     "postcss-html": "2.0.1",
-    "postcss-less": "7.1.1",
+    "postcss-less": "8.0.0",
     "postcss-scss": "4.0.9",
     "postcss-selector-parser": "7.2.1",
     "postcss-value-parser": "4.2.0",
