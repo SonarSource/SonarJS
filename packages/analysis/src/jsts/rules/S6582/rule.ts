@@ -59,8 +59,7 @@ function findReportNode(
   const startIndex = ctx.sourceCode.getIndexFromLoc(loc.start);
   const endIndex = ctx.sourceCode.getIndexFromLoc(loc.end);
   let node = ctx.sourceCode.getNodeByRangeIndex(startIndex) as
-    | (Rule.Node & { range: [number, number] })
-    | null;
+    (Rule.Node & { range: [number, number] }) | null;
   if (!node) {
     ctx.report(descriptor);
     return null;
@@ -102,6 +101,401 @@ function allowsNullOrUndefined(type: ts.Type): boolean {
 // optional chaining silently inverts the original "either-side-null" guard.
 const DANGEROUS_OPERATORS = new Set(['!==', '!=', '<', '>', '<=', '>=']);
 
+function getContextualTypeSubject(node: Rule.Node) {
+  let current = node;
+  while (
+    current.parent?.type === 'LogicalExpression' &&
+    (current.parent.left === current || current.parent.right === current)
+  ) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function isGuardAbsorbedByCallArgumentFallback(node: Rule.Node): boolean {
+  const subject = getContextualTypeSubject(node);
+  const call = subject.parent;
+  if (call?.type !== 'CallExpression' || !call.arguments.includes(subject as never)) {
+    return false;
+  }
+
+  let current: Rule.Node = node;
+  while (current !== subject && current.parent?.type === 'LogicalExpression') {
+    const parent: Rule.Node = current.parent;
+    // The fallback consumes undefined from the proposed optional chain.
+    if (
+      parent.type === 'LogicalExpression' &&
+      parent.left === current &&
+      (parent.operator === '||' || parent.operator === '??')
+    ) {
+      return true;
+    }
+    current = parent;
+  }
+  return false;
+}
+
+function hasNullishFallback(node: Rule.Node): boolean {
+  let current = node;
+  while (current.parent?.type === 'LogicalExpression') {
+    const parent = current.parent;
+    if (parent.operator === '??' && parent.left === current) {
+      return true;
+    }
+    current = parent;
+  }
+  return false;
+}
+
+function createTypeLookupHelpers(
+  getTSNode: (node: Rule.Node) => ts.Node | undefined,
+  checker: ts.TypeChecker,
+) {
+  /**
+   * Returns the type imposed by the surrounding context on the reported expression.
+   *
+   * Pseudo code:
+   * let result: string | null;
+   * result = value && value.property;
+   *
+   * Here, `node` is `value && value.property`, and its contextual type is `string | null`
+   * because that is the type expected by the assignment target `result`.
+   */
+  function getContextualTypeOfNode(node: Rule.Node): ts.Type | null {
+    const tsNode = getTSNode(node);
+    if (!tsNode) {
+      return null;
+    }
+
+    return checker.getContextualType(tsNode as ts.Expression) ?? null;
+  }
+
+  function getTypeOfNode(node: Rule.Node): ts.Type | null {
+    const tsNode = getTSNode(node);
+    if (!tsNode) {
+      return null;
+    }
+
+    return checker.getTypeAtLocation(tsNode);
+  }
+
+  // Resolves the type as declared at the symbol's declaration site, bypassing
+  // narrowing that the surrounding null-guard chain applies at the use site.
+  function getDeclaredTypeOfObject(node: Rule.Node): ts.Type | null {
+    const tsNode = getTSNode(node);
+    if (!tsNode) {
+      return null;
+    }
+    const symbol = checker.getSymbolAtLocation(tsNode);
+    const declaration = symbol?.declarations?.[0];
+    if (symbol && declaration) {
+      return checker.getTypeOfSymbolAtLocation(symbol, declaration);
+    }
+    return checker.getTypeAtLocation(tsNode);
+  }
+  return { getContextualTypeOfNode, getTypeOfNode, getDeclaredTypeOfObject };
+}
+
+function createGuardHelpers(
+  checker: ts.TypeChecker,
+  getTypeOfNode: (node: Rule.Node) => ts.Type | null,
+) {
+  const falsyValues = [
+    checker.getFalseType(),
+    checker.getStringLiteralType(''),
+    checker.getNumberLiteralType(0),
+    checker.getBigIntLiteralType({ negative: false, base10Value: '0' }),
+  ];
+
+  function canBeNonNullishFalsy(type: ts.Type): boolean {
+    if (type.isUnion()) {
+      return type.types.some(canBeNonNullishFalsy);
+    }
+    if (type.isIntersection()) {
+      // A primitive brand has no effect on truthiness at runtime.
+      const primitive = type.types.find(
+        part =>
+          (part.flags &
+            (ts.TypeFlags.StringLike |
+              ts.TypeFlags.NumberLike |
+              ts.TypeFlags.BigIntLike |
+              ts.TypeFlags.BooleanLike)) !==
+          0,
+      );
+      if (primitive) {
+        return canBeNonNullishFalsy(primitive);
+      }
+    }
+    // A structural type can accept a falsy primitive, such as 0 for { toFixed(): string }.
+    return falsyValues.some(value => checker.isTypeAssignableTo(value, type));
+  }
+
+  function guardCanIntroduceUndefined(guard: Rule.Node): boolean {
+    if (guard.type === 'LogicalExpression' && guard.operator === '&&') {
+      return (
+        guardCanIntroduceUndefined(guard.left as Rule.Node) ||
+        guardCanIntroduceUndefined(guard.right as Rule.Node)
+      );
+    }
+    // A null check produces false, while its optional chain can produce undefined.
+    let subject = guard;
+    if (
+      guard.type === 'BinaryExpression' &&
+      ['!=', '!==', '==', '==='].includes(guard.operator)
+    ) {
+      subject =
+        guard.left.type === 'Literal' ||
+        (guard.left.type === 'Identifier' && guard.left.name === 'undefined')
+          ? (guard.right as Rule.Node)
+          : (guard.left as Rule.Node);
+      if (subject.type === 'UnaryExpression' && subject.operator === 'typeof') {
+        subject = subject.argument as Rule.Node;
+      }
+    }
+    const rawType = getTypeOfNode(subject);
+    if (rawType == null) {
+      return false;
+    }
+    const type: ts.Type = checker.getBaseConstraintOfType(rawType) ?? rawType;
+    if (subject !== guard) {
+      return allowsNullOrUndefined(type);
+    }
+    const types: ts.Type[] = type.isUnion() ? type.types : [type];
+    return types.some(part => (part.flags & ts.TypeFlags.Null) !== 0);
+  }
+
+  function hasPotentiallyUnsafeGuard(node: Rule.Node): boolean {
+    if (node.type !== 'LogicalExpression' || node.operator !== '&&') {
+      return false;
+    }
+    const nullishFallback = hasNullishFallback(node);
+
+    function hasUnsafeOperand(expression: Rule.Node, isGuard: boolean): boolean {
+      if (expression.type === 'LogicalExpression' && expression.operator === '&&') {
+        return (
+          hasUnsafeOperand(expression.left as Rule.Node, true) ||
+          hasUnsafeOperand(expression.right as Rule.Node, isGuard)
+        );
+      }
+      // A failed comparison returns false, which survives a nullish fallback.
+      if (
+        !isGuard ||
+        (!nullishFallback &&
+          (expression.type === 'BinaryExpression' || expression.type === 'UnaryExpression'))
+      ) {
+        return false;
+      }
+      const rawType = getTypeOfNode(expression);
+      if (rawType == null) {
+        return nullishFallback;
+      }
+      return canBeNonNullishFalsy(checker.getBaseConstraintOfType(rawType) ?? rawType);
+    }
+
+    return hasUnsafeOperand(node, false);
+  }
+  return { guardCanIntroduceUndefined, hasPotentiallyUnsafeGuard };
+}
+
+function createMultipleNullableSubjectsMatcher(
+  context: Rule.RuleContext,
+  getTypeOfNode: (node: Rule.Node) => ts.Type | null,
+  getDeclaredTypeOfObject: (node: Rule.Node) => ts.Type | null,
+) {
+  // Record subjects that are still nullable where their guard is evaluated.
+  function collectGuardedSubjects(node: Rule.Node, subjects: Set<string>): void {
+    let guardedNode: Rule.Node;
+    if (node.type === 'UnaryExpression' && node.operator === '!') {
+      guardedNode = node.argument as Rule.Node;
+    } else if (node.type === 'LogicalExpression') {
+      collectGuardedSubjects(node.left as Rule.Node, subjects);
+      collectGuardedSubjects(node.right as Rule.Node, subjects);
+      return;
+    } else {
+      guardedNode = node;
+    }
+
+    const type = getTypeOfNode(guardedNode);
+    if (type != null && allowsNullOrUndefined(type)) {
+      subjects.add(context.sourceCode.getText(guardedNode));
+    }
+  }
+
+  // Suppress when the comparison involves more than one null-guarded nullable subject.
+  // Optional chaining has no clean single-chain form for multi-subject comparisons:
+  // the partial fix (e.g. `!a || a.x !== b?.x`) is unreadable and misleads customers
+  // into writing the full fix (`a?.x !== b?.x`) which silently changes semantics.
+  function matchesMultipleNullableSubjectsFalsePositive(node: Rule.Node): boolean {
+    if (node.type !== 'LogicalExpression' || node.right.type !== 'BinaryExpression') {
+      return false;
+    }
+
+    const binary = node.right;
+    if (!DANGEROUS_OPERATORS.has(binary.operator)) {
+      return false;
+    }
+
+    if (binary.left.type !== 'MemberExpression' || binary.right.type !== 'MemberExpression') {
+      return false;
+    }
+
+    const leftObj = binary.left.object as Rule.Node;
+    const rightObj = binary.right.object as Rule.Node;
+
+    const leftText = context.sourceCode.getText(leftObj);
+    const rightText = context.sourceCode.getText(rightObj);
+    if (leftText === rightText) {
+      return false;
+    }
+
+    const leftType = getDeclaredTypeOfObject(leftObj);
+    const rightType = getDeclaredTypeOfObject(rightObj);
+    if (
+      leftType == null ||
+      rightType == null ||
+      !allowsNullOrUndefined(leftType) ||
+      !allowsNullOrUndefined(rightType)
+    ) {
+      return false;
+    }
+
+    const guardedSubjects = new Set<string>();
+    collectGuardedSubjects(node.left as Rule.Node, guardedSubjects);
+    return guardedSubjects.has(leftText) && guardedSubjects.has(rightText);
+  }
+  return matchesMultipleNullableSubjectsFalsePositive;
+}
+
+function createFalsePositiveMatcher(
+  getContextualTypeOfNode: (node: Rule.Node) => ts.Type | null,
+  getTypeOfNode: (node: Rule.Node) => ts.Type | null,
+  guardCanIntroduceUndefined: (node: Rule.Node) => boolean,
+  matchesMultipleNullableSubjectsFalsePositive: (node: Rule.Node) => boolean,
+) {
+  function hasTypeUnsafeContextualType(node: Rule.Node) {
+    const contextualType = getContextualTypeOfNode(getContextualTypeSubject(node));
+    return contextualType != null && !allowsUndefined(contextualType);
+  }
+
+  function matchesFunctionReturnFalsePositive(node: Rule.Node) {
+    return (
+      node.type === 'LogicalExpression' &&
+      node.operator === '&&' &&
+      node.parent?.type === 'ReturnStatement' &&
+      node.right.type !== 'BinaryExpression' &&
+      hasTypeUnsafeContextualType(node)
+    );
+  }
+
+  function matchesTypedVariableInitializerFalsePositive(node: Rule.Node) {
+    return (
+      node.type === 'LogicalExpression' &&
+      node.operator === '&&' &&
+      node.parent?.type === 'VariableDeclarator' &&
+      node.parent.init === node &&
+      node.right.type !== 'BinaryExpression' &&
+      hasTypeUnsafeContextualType(node)
+    );
+  }
+
+  function matchesObjectLiteralPropertyFalsePositive(node: Rule.Node) {
+    return (
+      node.type === 'LogicalExpression' &&
+      node.operator === '&&' &&
+      node.parent?.type === 'Property' &&
+      node.parent.value === node &&
+      node.right.type !== 'BinaryExpression' &&
+      hasTypeUnsafeContextualType(node)
+    );
+  }
+
+  function matchesCallArgumentFalsePositive(node: Rule.Node) {
+    const subject = getContextualTypeSubject(node);
+    const parent = subject.parent;
+    if (
+      node.type !== 'LogicalExpression' ||
+      node.operator !== '&&' ||
+      node.right.type === 'BinaryExpression' ||
+      parent?.type !== 'CallExpression' ||
+      !parent.arguments.includes(subject as never)
+    ) {
+      return false;
+    }
+
+    if (isGuardAbsorbedByCallArgumentFallback(node)) {
+      return false;
+    }
+
+    const contextualType = getContextualTypeOfNode(subject);
+    return contextualType != null && !allowsUndefined(contextualType);
+  }
+
+  function matchesAssignmentFalsePositive(node: Rule.Node) {
+    if (
+      node.type !== 'LogicalExpression' ||
+      node.operator !== '&&' ||
+      node.right.type === 'BinaryExpression' ||
+      node.parent?.type !== 'AssignmentExpression' ||
+      node.parent.right !== node ||
+      node.parent.operator !== '='
+    ) {
+      return false;
+    }
+
+    const parent = node.parent;
+    if (parent.left.type !== 'Identifier' && parent.left.type !== 'MemberExpression') {
+      // Keep the matcher narrowly scoped to ordinary typed assignment targets.
+      // Broader target coverage can be added once we have concrete FP examples.
+      return false;
+    }
+
+    const targetType = getTypeOfNode(parent.left as Rule.Node);
+    return targetType != null && !allowsUndefined(targetType);
+  }
+
+  /**
+   * Returns true when the upstream report is a known false positive that should be suppressed.
+   *
+   * We suppress only when the optional-chain rewrite would leak a type-unsafe `undefined`
+   * into the surrounding context. All other cases are reported by default.
+   */
+  function isKnownFalsePositive(node: Rule.Node): boolean {
+    if (matchesMultipleNullableSubjectsFalsePositive(node)) {
+      return true;
+    }
+    // Suppress only when the rewrite can introduce undefined.
+    if (
+      node.type !== 'LogicalExpression' ||
+      node.operator !== '&&' ||
+      !guardCanIntroduceUndefined(node.left as Rule.Node)
+    ) {
+      return false;
+    }
+    if (matchesFunctionReturnFalsePositive(node)) {
+      return true;
+    }
+
+    if (matchesTypedVariableInitializerFalsePositive(node)) {
+      return true;
+    }
+
+    if (matchesObjectLiteralPropertyFalsePositive(node)) {
+      return true;
+    }
+
+    if (matchesCallArgumentFalsePositive(node)) {
+      return true;
+    }
+
+    if (matchesAssignmentFalsePositive(node)) {
+      return true;
+    }
+
+    return false;
+  }
+  return isKnownFalsePositive;
+}
+
 /**
  * Sanitized rule 'prefer-optional-chain' from TypeScript ESLint.
  *
@@ -135,7 +529,6 @@ export const rule: Rule.RuleModule = {
 
     // Without strictNullChecks, null and undefined are implicitly assignable to every type.
     // Any reasoning about whether undefined is safe to introduce is meaningless in that mode.
-    // `strict: true` implies strictNullChecks but does not materialize it as an explicit property.
     const compilerOptions = services.program.getCompilerOptions();
     if (!compilerOptions.strictNullChecks && !compilerOptions.strict) {
       return preferOptionalChainRule.create(context);
@@ -143,226 +536,22 @@ export const rule: Rule.RuleModule = {
 
     const checker = services.program.getTypeChecker();
 
-    /**
-     * Returns the type imposed by the surrounding context on the reported expression.
-     *
-     * Pseudo code:
-     * let result: string | null;
-     * result = value && value.property;
-     *
-     * Here, `node` is `value && value.property`, and its contextual type is `string | null`
-     * because that is the type expected by the assignment target `result`.
-     */
-    function getContextualTypeOfNode(node: Rule.Node): ts.Type | null {
-      const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-      if (!tsNode) {
-        return null;
-      }
-
-      return checker.getContextualType(tsNode as ts.Expression) ?? null;
-    }
-
-    function getTypeOfNode(node: Rule.Node): ts.Type | null {
-      const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-      if (!tsNode) {
-        return null;
-      }
-
-      return checker.getTypeAtLocation(tsNode);
-    }
-
-    // Resolves the type as declared at the symbol's declaration site, bypassing
-    // narrowing that the surrounding null-guard chain applies at the use site.
-    function getDeclaredTypeOfObject(node: Rule.Node): ts.Type | null {
-      const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-      if (!tsNode) {
-        return null;
-      }
-      const symbol = checker.getSymbolAtLocation(tsNode);
-      const declaration = symbol?.declarations?.[0];
-      if (symbol && declaration) {
-        return checker.getTypeOfSymbolAtLocation(symbol, declaration);
-      }
-      return checker.getTypeAtLocation(tsNode);
-    }
-
-    function getContextualTypeSubject(node: Rule.Node) {
-      let current = node;
-      while (
-        current.parent?.type === 'LogicalExpression' &&
-        (current.parent.left === current || current.parent.right === current)
-      ) {
-        current = current.parent;
-      }
-      return current;
-    }
-
-    function hasTypeUnsafeContextualType(node: Rule.Node) {
-      const contextualType = getContextualTypeOfNode(getContextualTypeSubject(node));
-      return contextualType != null && !allowsUndefined(contextualType);
-    }
-
-    function matchesFunctionReturnFalsePositive(node: Rule.Node) {
-      return (
-        node.type === 'LogicalExpression' &&
-        node.operator === '&&' &&
-        node.parent?.type === 'ReturnStatement' &&
-        node.right.type !== 'BinaryExpression' &&
-        hasTypeUnsafeContextualType(node)
+    const esTreeNodeToTSNodeMap = services.esTreeNodeToTSNodeMap;
+    const getTSNode = (node: Rule.Node) => esTreeNodeToTSNodeMap.get(node);
+    const typeHelpers = createTypeLookupHelpers(getTSNode, checker);
+    const guardHelpers = createGuardHelpers(checker, typeHelpers.getTypeOfNode);
+    const matchesMultipleNullableSubjectsFalsePositive =
+      createMultipleNullableSubjectsMatcher(
+        context,
+        typeHelpers.getTypeOfNode,
+        typeHelpers.getDeclaredTypeOfObject,
       );
-    }
-
-    function matchesTypedVariableInitializerFalsePositive(node: Rule.Node) {
-      return (
-        node.type === 'LogicalExpression' &&
-        node.operator === '&&' &&
-        node.parent?.type === 'VariableDeclarator' &&
-        node.parent.init === node &&
-        node.right.type !== 'BinaryExpression' &&
-        hasTypeUnsafeContextualType(node)
-      );
-    }
-
-    function matchesObjectLiteralPropertyFalsePositive(node: Rule.Node) {
-      return (
-        node.type === 'LogicalExpression' &&
-        node.operator === '&&' &&
-        node.parent?.type === 'Property' &&
-        node.parent.value === node &&
-        node.right.type !== 'BinaryExpression' &&
-        hasTypeUnsafeContextualType(node)
-      );
-    }
-
-    function matchesCallArgumentFalsePositive(node: Rule.Node) {
-      const subject = getContextualTypeSubject(node);
-      const parent = subject.parent;
-      if (
-        node.type !== 'LogicalExpression' ||
-        node.operator !== '&&' ||
-        node.right.type === 'BinaryExpression' ||
-        parent?.type !== 'CallExpression' ||
-        !parent.arguments.includes(subject as never)
-      ) {
-        return false;
-      }
-
-      const contextualType = getContextualTypeOfNode(subject);
-      return contextualType != null && !allowsUndefined(contextualType);
-    }
-
-    function matchesAssignmentFalsePositive(node: Rule.Node) {
-      if (
-        node.type !== 'LogicalExpression' ||
-        node.operator !== '&&' ||
-        node.right.type === 'BinaryExpression' ||
-        node.parent?.type !== 'AssignmentExpression' ||
-        node.parent.right !== node ||
-        node.parent.operator !== '='
-      ) {
-        return false;
-      }
-
-      const parent = node.parent;
-      if (parent.left.type !== 'Identifier' && parent.left.type !== 'MemberExpression') {
-        // Keep the matcher narrowly scoped to ordinary typed assignment targets.
-        // Broader target coverage can be added once we have concrete FP examples.
-        return false;
-      }
-
-      const targetType = getTypeOfNode(parent.left as Rule.Node);
-      return targetType != null && !allowsUndefined(targetType);
-    }
-
-    // Records source text of null-guarded subjects: `!x` in || chains, bare `x` in && chains.
-    // Source text covers identifier, `this.prop`, and `ref.current`-style member subjects.
-    function collectGuardedSubjects(node: Rule.Node, subjects: Set<string>): void {
-      if (node.type === 'UnaryExpression' && node.operator === '!') {
-        subjects.add(context.sourceCode.getText(node.argument as Rule.Node));
-      } else if (node.type === 'LogicalExpression') {
-        collectGuardedSubjects(node.left as Rule.Node, subjects);
-        collectGuardedSubjects(node.right as Rule.Node, subjects);
-      } else {
-        subjects.add(context.sourceCode.getText(node));
-      }
-    }
-
-    // Suppress when the comparison involves more than one null-guarded nullable subject.
-    // Optional chaining has no clean single-chain form for multi-subject comparisons:
-    // the partial fix (e.g. `!a || a.x !== b?.x`) is unreadable and misleads customers
-    // into writing the full fix (`a?.x !== b?.x`) which silently changes semantics.
-    function matchesMultipleNullableSubjectsFalsePositive(node: Rule.Node): boolean {
-      if (node.type !== 'LogicalExpression' || node.right.type !== 'BinaryExpression') {
-        return false;
-      }
-
-      const binary = node.right;
-      if (!DANGEROUS_OPERATORS.has(binary.operator)) {
-        return false;
-      }
-
-      if (binary.left.type !== 'MemberExpression' || binary.right.type !== 'MemberExpression') {
-        return false;
-      }
-
-      const leftObj = binary.left.object as Rule.Node;
-      const rightObj = binary.right.object as Rule.Node;
-
-      const leftText = context.sourceCode.getText(leftObj);
-      const rightText = context.sourceCode.getText(rightObj);
-      if (leftText === rightText) {
-        return false;
-      }
-
-      const leftType = getDeclaredTypeOfObject(leftObj);
-      const rightType = getDeclaredTypeOfObject(rightObj);
-      if (
-        leftType == null ||
-        rightType == null ||
-        !allowsNullOrUndefined(leftType) ||
-        !allowsNullOrUndefined(rightType)
-      ) {
-        return false;
-      }
-
-      const guardedSubjects = new Set<string>();
-      collectGuardedSubjects(node.left as Rule.Node, guardedSubjects);
-      return guardedSubjects.has(leftText) && guardedSubjects.has(rightText);
-    }
-
-    /**
-     * Returns true when the upstream report is a known false positive that should be suppressed.
-     *
-     * We suppress only when the optional-chain rewrite would leak a type-unsafe `undefined`
-     * into the surrounding context. All other cases are reported by default.
-     */
-    function isKnownFalsePositive(node: Rule.Node): boolean {
-      if (matchesFunctionReturnFalsePositive(node)) {
-        return true;
-      }
-
-      if (matchesTypedVariableInitializerFalsePositive(node)) {
-        return true;
-      }
-
-      if (matchesObjectLiteralPropertyFalsePositive(node)) {
-        return true;
-      }
-
-      if (matchesCallArgumentFalsePositive(node)) {
-        return true;
-      }
-
-      if (matchesAssignmentFalsePositive(node)) {
-        return true;
-      }
-
-      if (matchesMultipleNullableSubjectsFalsePositive(node)) {
-        return true;
-      }
-
-      return false;
-    }
+    const isKnownFalsePositive = createFalsePositiveMatcher(
+      typeHelpers.getContextualTypeOfNode,
+      typeHelpers.getTypeOfNode,
+      guardHelpers.guardCanIntroduceUndefined,
+      matchesMultipleNullableSubjectsFalsePositive,
+    );
 
     return interceptReport(preferOptionalChainRule, (ctx, descriptor) => {
       const node = findReportNode(ctx, descriptor);
@@ -371,6 +560,13 @@ export const rule: Rule.RuleModule = {
       }
 
       if (isKnownFalsePositive(node)) {
+        return;
+      }
+
+      // Optional chaining can change how a truthiness guard handles falsy values.
+      if (guardHelpers.hasPotentiallyUnsafeGuard(node)) {
+        const { fix: _fix, suggest: _suggest, ...rest } = descriptor;
+        ctx.report(rest);
         return;
       }
 
