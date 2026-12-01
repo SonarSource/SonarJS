@@ -177,20 +177,20 @@
   ],
   "overrides": {
     "editorconfig": {
-      "minimatch": "11.0.1"
+      "minimatch": "$minimatch"
     },
     "nyc": {
-      "minimatch": "11.0.1"
+      "minimatch": "$minimatch"
     },
     "package-manifest-generator": {
       "glob": "13.0.7",
-      "minimatch": "11.0.1"
+      "minimatch": "$minimatch"
     },
     "sass-parser": {
       "sass": "1.108.2"
     },
     "test-exclude": {
-      "minimatch": "11.0.1"
+      "minimatch": "$minimatch"
     }
   }
 }
