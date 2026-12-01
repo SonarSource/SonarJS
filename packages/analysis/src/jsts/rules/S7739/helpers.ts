@@ -14,10 +14,9 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import type { TSESTree } from '@typescript-eslint/utils';
+import { ASTUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Node, ObjectExpression, Property } from 'estree';
 import type { Rule } from 'eslint';
-import { getPropertyName } from '@eslint-community/eslint-utils';
 import { ancestorsChain, getNodeParent } from '../helpers/ancestor.js';
 import { isLiteral, unwrapTypeScriptExpression } from '../helpers/ast.js';
 
@@ -91,7 +90,7 @@ function hasCallableThenOverride(
       laterOverride = trackSpreadOverride(context, member.argument, laterOverride);
       continue;
     }
-    const name = getPropertyName(member, context.sourceCode.getScope(member));
+    const name = getScopedPropertyName(context, member);
     if (name != null && name !== 'then') {
       continue;
     }
@@ -144,10 +143,15 @@ function trackSpreadOverride(
     if (member.type === 'SpreadElement') {
       return true;
     }
-    const name = getPropertyName(member, context.sourceCode.getScope(member));
+    const name = getScopedPropertyName(context, member);
     return name == null || name === 'then';
   });
   return mayContainThen ? 'callable' : 'none';
+}
+
+function getScopedPropertyName(context: Rule.RuleContext, property: Property): string | null {
+  const scope = context.sourceCode.getScope(property) as unknown as TSESLint.Scope.Scope;
+  return ASTUtils.getPropertyName(property as TSESTree.Property, scope);
 }
 
 function isNonCallableDataProperty(property: Property): boolean {
