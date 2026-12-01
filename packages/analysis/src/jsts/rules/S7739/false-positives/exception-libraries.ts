@@ -15,11 +15,10 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import type { Rule } from 'eslint';
-import type { Node } from 'estree';
+import type { Node, Property } from 'estree';
 import { getFullyQualifiedName } from '../../helpers/module.js';
 import { getDependenciesSanitizePaths } from '../../helpers/dependency-manifests/dependencies.js';
-import { collectPropertyNames, getAncestorsWithParent } from '../helpers.js';
-import { hasUnresolvedDataThenOverride } from './overridden-data-then.js';
+import { collectPropertyNames, getAncestorsWithParent, hasDataThenOverride } from '../helpers.js';
 
 /**
  * Validation libraries like Yup and Joi intentionally define a `.then()` method
@@ -44,12 +43,13 @@ const TRUSTED_REEXPORT_LIB_PREFIXES = ['strapi-utils.yup', '@strapi/utils.yup'];
  */
 export function isInsideExceptionLibraryCall(context: Rule.RuleContext, node: Node): boolean {
   const ancestors = context.sourceCode.getAncestors(node);
+  const isAcceptedThen = (property: Property) => isValidationThenProperty(context, property);
 
   for (const ancestor of ancestors) {
     if (ancestor.type === 'CallExpression') {
       const fqn = getFullyQualifiedName(context, ancestor);
       if (fqn && isExceptionLibraryFqn(fqn)) {
-        return !hasUnresolvedDataThenOverride(context, node, isExceptionLibraryFqn);
+        return !hasDataThenOverride(context, node, isAcceptedThen);
       }
     }
   }
@@ -59,10 +59,7 @@ export function isInsideExceptionLibraryCall(context: Rule.RuleContext, node: No
     return false;
   }
 
-  return (
-    isConditionalValidationConfig(node) &&
-    !hasUnresolvedDataThenOverride(context, node, isExceptionLibraryFqn)
-  );
+  return isConditionalValidationConfig(node) && !hasDataThenOverride(context, node, isAcceptedThen);
 }
 
 function isExceptionLibraryFqn(fqn: string): boolean {
@@ -70,6 +67,23 @@ function isExceptionLibraryFqn(fqn: string): boolean {
     EXCEPTION_LIBRARIES.some(lib => fqn === lib || fqn.startsWith(`${lib}.`)) ||
     TRUSTED_REEXPORT_LIB_PREFIXES.some(prefix => fqn === prefix || fqn.startsWith(`${prefix}.`))
   );
+}
+
+function isValidationThenProperty(context: Rule.RuleContext, property: Property): boolean {
+  if (property.kind !== 'init') {
+    return false;
+  }
+  if (
+    property.value.type === 'ArrowFunctionExpression' ||
+    property.value.type === 'FunctionExpression'
+  ) {
+    return true;
+  }
+  if (property.value.type !== 'CallExpression') {
+    return false;
+  }
+  const fqn = getFullyQualifiedName(context, property.value);
+  return fqn != null && isExceptionLibraryFqn(fqn);
 }
 
 /**

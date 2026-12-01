@@ -25,8 +25,7 @@ import {
 } from '../../helpers/ast.js';
 import { getNodeParent } from '../../helpers/ancestor.js';
 import { isGlobalShadowed } from '../../helpers/module.js';
-import { collectPropertyNames, getAncestorsWithParent } from '../helpers.js';
-import { hasPossiblyReplacedDataThen } from './overridden-data-then.js';
+import { collectPropertyNames, getAncestorsWithParent, hasDataThenOverride } from '../helpers.js';
 
 // Matches the contract names used by JSDoc `@implements` annotations and TypeScript
 // `implements` heritage clauses to declare an intentional thenable implementation.
@@ -606,9 +605,7 @@ function isJsonSchemaConditional(context: Rule.RuleContext, node: Node): boolean
   }
   const propertyNames = collectPropertyNames(objectExpr);
   return (
-    propertyNames.has('then') &&
-    propertyNames.has('if') &&
-    !hasPossiblyReplacedDataThen(context, node)
+    propertyNames.has('then') && propertyNames.has('if') && !hasDataThenOverride(context, node)
   );
 }
 

@@ -15,8 +15,11 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import type { TSESTree } from '@typescript-eslint/utils';
-import type { Node } from 'estree';
-import { ancestorsChain } from '../helpers/ancestor.js';
+import type { Node, Property } from 'estree';
+import type { Rule } from 'eslint';
+import { getPropertyName } from '@eslint-community/eslint-utils';
+import { ancestorsChain, getNodeParent } from '../helpers/ancestor.js';
+import { isLiteral } from '../helpers/ast.js';
 
 const NO_BOUNDARY_TYPES = new Set<string>();
 
@@ -55,4 +58,55 @@ export function collectPropertyNames(objectExpr: Node & { type: 'ObjectExpressio
     }
   }
   return propertyNames;
+}
+
+export function hasDataThenOverride(
+  context: Rule.RuleContext,
+  node: Node,
+  isAcceptedThen?: (property: Property) => boolean,
+): boolean {
+  const property = getNodeParent(node);
+  if (property?.type !== 'Property' || property.key !== node) {
+    return false;
+  }
+  const object = getNodeParent(property);
+  if (object?.type !== 'ObjectExpression') {
+    return false;
+  }
+
+  // Scan backward to the last `then` value recognized by the exception.
+  let hasLaterOverride = false;
+  for (let index = object.properties.length - 1; index >= 0; index--) {
+    const member = object.properties[index];
+    if (member.type === 'SpreadElement') {
+      hasLaterOverride = true;
+      continue;
+    }
+    const name = getPropertyName(member, context.sourceCode.getScope(member));
+    if (name == null) {
+      hasLaterOverride = true;
+      continue;
+    }
+    if (name !== 'then') {
+      continue;
+    }
+    if (isNonCallableDataProperty(member)) {
+      return hasLaterOverride;
+    }
+    if (isAcceptedThen?.(member)) {
+      return false;
+    }
+    hasLaterOverride = true;
+  }
+  return false;
+}
+
+function isNonCallableDataProperty(property: Property): boolean {
+  return (
+    property.kind === 'init' &&
+    !property.method &&
+    (isLiteral(property.value) ||
+      property.value.type === 'ObjectExpression' ||
+      property.value.type === 'ArrayExpression')
+  );
 }
