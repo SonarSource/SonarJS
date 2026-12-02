@@ -179,48 +179,83 @@ public abstract class EmbeddedNode {
       );
       return;
     }
+    var targetRuntime = binary();
+    var targetDirectory = deployLocation;
+    var targetVersion = targetDirectory.resolve(VERSION_FILENAME);
     try {
-      try (var is = openResource(platform.archiveResourcePath())) {
-        if (is == null) {
-          if (LOG.isDebugEnabled()) {
-            LOG.debug("Embedded node not found for platform {}", platform);
-          }
-          return;
+      var availableVersion = readAvailableVersion();
+      if (availableVersion == null) {
+        if (LOG.isDebugEnabled()) {
+          LOG.debug("Embedded node not found for platform {}", platform);
         }
-
-        var targetRuntime = deployLocation.resolve(platform.binary());
-
-        var targetDirectory = targetRuntime.getParent();
-        var targetVersion = targetDirectory.resolve(VERSION_FILENAME);
-        LOG.info(
-          "Deploy location {}, tagetRuntime: {},  version: {}",
-          deployLocation,
-          targetRuntime,
-          targetVersion
-        );
-        if (Files.exists(targetVersion) && !isDifferent(targetVersion)) {
-          LOG.debug("Skipping node deploy. Deployed node has latest version.");
-        } else {
-          extractWithLocking(is, targetRuntime, targetDirectory);
-        }
+        return;
       }
+      LOG.info(
+        "Deploy location {}, tagetRuntime: {},  version: {}",
+        deployLocation,
+        targetRuntime,
+        targetVersion
+      );
+      if (isUpToDate(targetRuntime, targetVersion, availableVersion)) {
+        LOG.debug("Skipping node deploy. Deployed node has latest version.");
+      } else {
+        // a failure here (e.g. the archive cannot be fetched) happens before the deployed runtime is
+        // replaced, so whatever was already deployed is left untouched
+        extractWithLocking(targetRuntime, targetDirectory, availableVersion);
+      }
+    } catch (Exception e) {
+      logDeployFailure(e);
+      return;
+    }
+    try {
       // we try to run 'node -v' to test that node is working
       var detected = NodeVersion.getVersion(processWrapper, binary().toString());
       LOG.debug("Deployed node version {}", detected);
       isAvailable = true;
     } catch (Exception e) {
       cleanupDeployedRuntime();
-      LOG.warn(
-        """
-        Embedded Node.js failed to deploy in {}.
-        You can change the location by setting the option `sonar.userHome` or the environment variable `SONAR_USER_HOME`.
-        Otherwise, it will default to {}.
-        Will fallback to host Node.js.""",
-        deployLocation,
-        Environment.defaultSonarUserHome(),
-        e
-      );
+      logDeployFailure(e);
     }
+  }
+
+  private void logDeployFailure(Exception e) {
+    var defaultUserHome = Environment.defaultSonarUserHome();
+    LOG.warn(
+      """
+      Embedded Node.js failed to deploy in {}.
+      You can change the location by setting the option `sonar.userHome` or the environment variable `SONAR_USER_HOME`.
+      Otherwise, it will default to {}.
+      Will fallback to host Node.js.""",
+      deployLocation,
+      defaultUserHome,
+      e
+    );
+  }
+
+  /**
+   * @return the version of the Node.js runtime provided by the analyzer, or {@code null} if there is none for
+   * this platform. This is fetched before the (much bigger) archive, which is only needed for extraction.
+   */
+  private String readAvailableVersion() throws IOException {
+    try (var versionIs = openResource(platform.versionResourcePath())) {
+      return versionIs == null
+        ? null
+        : new String(versionIs.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  private static boolean isUpToDate(Path targetRuntime, Path targetVersion, String availableVersion)
+    throws IOException {
+    if (!Files.exists(targetRuntime) || !Files.exists(targetVersion)) {
+      return false;
+    }
+    var currentVersion = Files.readString(targetVersion);
+    LOG.debug(
+      "Currently installed Node.js version: {}. Available version in analyzer: {}",
+      currentVersion,
+      availableVersion
+    );
+    return availableVersion.equals(currentVersion);
   }
 
   private void cleanupDeployedRuntime() {
@@ -236,31 +271,11 @@ public abstract class EmbeddedNode {
     }
   }
 
-  private boolean isDifferent(Path currentVersionPath) throws IOException {
-    // we assume that since the archive exists, the version file must as well
-    String newVersionString;
-    try (var newVersionIs = openResource(platform.versionResourcePath())) {
-      newVersionString = new String(newVersionIs.readAllBytes(), StandardCharsets.UTF_8);
-    }
-    var currentVersionString = Files.readString(currentVersionPath);
-    LOG.debug(
-      "Currently installed Node.js version: {}. Available version in analyzer: {}",
-      currentVersionString,
-      newVersionString
-    );
-    return !newVersionString.equals(currentVersionString);
-  }
-
   /**
-   * Creates the `targetDirectory` and extracts the `source` to `targetRuntime`
-   * Writes the version from `versionIs` to `targetDirectory`/VERSION_FILENAME
-   *
-   * @param source
-   * @param targetRuntime
-   * @param targetDirectory
-   * @throws IOException
+   * Creates the `targetDirectory` and extracts the archive to `targetRuntime`, fetching it only once the
+   * extraction lock is held. Writes `version` to `targetDirectory`/VERSION_FILENAME
    */
-  private void extractWithLocking(InputStream source, Path targetRuntime, Path targetDirectory)
+  private void extractWithLocking(Path targetRuntime, Path targetDirectory, String version)
     throws IOException {
     var targetLockFile = targetDirectory.resolve("lockfile");
     Files.createDirectories(targetDirectory);
@@ -272,10 +287,13 @@ public abstract class EmbeddedNode {
       if (lock != null) {
         try {
           LOG.debug("Lock acquired for extraction");
-          extract(source, targetRuntime);
-          try (var versionIs = openResource(platform.versionResourcePath())) {
-            Files.copy(versionIs, deployLocation.resolve(VERSION_FILENAME), REPLACE_EXISTING);
+          try (var archive = openResource(platform.archiveResourcePath())) {
+            if (archive == null) {
+              throw new IOException("Embedded node archive not found for platform " + platform);
+            }
+            extract(archive, targetRuntime);
           }
+          Files.writeString(targetDirectory.resolve(VERSION_FILENAME), version);
         } finally {
           lock.release();
         }
@@ -305,20 +323,27 @@ public abstract class EmbeddedNode {
    * @throws IOException
    */
   private void extract(InputStream source, Path target) throws IOException {
-    try (
-      var stream = new BufferedInputStream(source);
-      var archive = new XZInputStream(stream);
-      var os = Files.newOutputStream(target)
-    ) {
-      LOG.debug("Extracting embedded node to {}", target);
-      int nextBytes;
-      byte[] buf = new byte[8 * 1024 * 1024];
-      while ((nextBytes = archive.read(buf)) > -1) {
-        os.write(buf, 0, nextBytes);
+    // extract next to the target, then move: a failing extraction never leaves a corrupted runtime behind
+    var temporary = target.resolveSibling(target.getFileName() + ".tmp");
+    try {
+      try (
+        var stream = new BufferedInputStream(source);
+        var archive = new XZInputStream(stream);
+        var os = Files.newOutputStream(temporary)
+      ) {
+        LOG.debug("Extracting embedded node to {}", target);
+        int nextBytes;
+        byte[] buf = new byte[8 * 1024 * 1024];
+        while ((nextBytes = archive.read(buf)) > -1) {
+          os.write(buf, 0, nextBytes);
+        }
       }
       if (platform != Platform.WIN_X64) {
-        Files.setPosixFilePermissions(target, Set.of(OWNER_EXECUTE, OWNER_READ, OWNER_WRITE));
+        Files.setPosixFilePermissions(temporary, Set.of(OWNER_EXECUTE, OWNER_READ, OWNER_WRITE));
       }
+      Files.move(temporary, target, REPLACE_EXISTING);
+    } finally {
+      Files.deleteIfExists(temporary);
     }
   }
 

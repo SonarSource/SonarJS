@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -312,8 +313,60 @@ class EmbeddedNodeTest {
 
     assertThat(embeddedNode.isAvailable()).isTrue();
     assertThat(Files.exists(embeddedNode.binary())).isTrue();
-    verify(resourceFetcher).fetch(PLUGIN_KEY, "linux-x64/bin/node.xz");
     verify(resourceFetcher).fetch(PLUGIN_KEY, "linux-x64/version.txt");
+    verify(resourceFetcher, never()).fetch(PLUGIN_KEY, "linux-x64/bin/node.xz");
+  }
+
+  @Test
+  void should_not_fetch_archive_when_deployed_version_is_up_to_date() throws Exception {
+    var env = hostEnvironment();
+    Files.createDirectories(deployDirectory());
+    Files.writeString(deployDirectory().resolve(hostBinaryName()), "node-binary-v1");
+    Files.writeString(deployDirectory().resolve(EmbeddedNode.VERSION_FILENAME), "v1");
+    var resourceFetcher = resourceFetcherFor(hostArchivePath(), hostVersionPath(), "v1");
+
+    var embeddedNode = new ScannerEmbeddedNode(successfulProcessWrapper(), env, resourceFetcher);
+    embeddedNode.deploy();
+
+    assertThat(embeddedNode.isAvailable()).isTrue();
+    verify(resourceFetcher, never()).fetch(PLUGIN_KEY, hostArchivePath());
+  }
+
+  @Test
+  void should_keep_deployed_runtime_when_archive_fetch_fails() throws Exception {
+    var env = hostEnvironment();
+    Files.createDirectories(deployDirectory());
+    Files.writeString(deployDirectory().resolve(hostBinaryName()), "node-binary-old");
+    Files.writeString(deployDirectory().resolve(EmbeddedNode.VERSION_FILENAME), "old");
+    var resourceFetcher = resourceFetcherFor(hostArchivePath(), hostVersionPath(), "v2");
+    when(resourceFetcher.fetch(PLUGIN_KEY, hostArchivePath())).thenThrow(
+      new IllegalStateException("download failed")
+    );
+
+    var embeddedNode = new ScannerEmbeddedNode(successfulProcessWrapper(), env, resourceFetcher);
+    embeddedNode.deploy();
+
+    assertThat(embeddedNode.isAvailable()).isFalse();
+    assertThat(Files.readString(deployDirectory().resolve(hostBinaryName()))).isEqualTo(
+      "node-binary-old"
+    );
+    assertThat(
+      Files.readString(deployDirectory().resolve(EmbeddedNode.VERSION_FILENAME))
+    ).isEqualTo("old");
+  }
+
+  @Test
+  void should_fall_back_to_host_node_without_resource_fetcher() throws Exception {
+    logTester.setLevel(Level.DEBUG);
+    var env = linuxX64Environment(tempDir);
+
+    var embeddedNode = new ScannerEmbeddedNode(successfulProcessWrapper(), env);
+    embeddedNode.deploy();
+
+    assertThat(embeddedNode.isAvailable()).isFalse();
+    assertThat(logTester.logs(Level.DEBUG)).contains(
+      "Embedded node not found for platform LINUX_X64"
+    );
   }
 
   @Test

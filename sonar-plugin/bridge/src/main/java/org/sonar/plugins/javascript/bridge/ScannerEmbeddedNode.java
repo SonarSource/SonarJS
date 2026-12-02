@@ -19,6 +19,7 @@ package org.sonar.plugins.javascript.bridge;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import javax.annotation.Nullable;
 import org.sonar.api.scanner.ResourceFetcher;
 import org.sonar.api.scanner.ScannerSide;
 import org.sonar.plugins.javascript.nodejs.ProcessWrapper;
@@ -31,12 +32,21 @@ public class ScannerEmbeddedNode extends EmbeddedNode {
 
   private static final String PLUGIN_KEY = "javascript";
 
+  @Nullable
   private final ResourceFetcher resourceFetcher;
+
+  /**
+   * Used by scanner engines that provide no {@link ResourceFetcher} (e.g. the light SQAA engine): no embedded
+   * runtime is available and the host Node.js is used.
+   */
+  public ScannerEmbeddedNode(ProcessWrapper processWrapper, Environment env) {
+    this(processWrapper, env, null);
+  }
 
   public ScannerEmbeddedNode(
     ProcessWrapper processWrapper,
     Environment env,
-    ResourceFetcher resourceFetcher
+    @Nullable ResourceFetcher resourceFetcher
   ) {
     super(processWrapper, env);
     this.resourceFetcher = resourceFetcher;
@@ -44,6 +54,9 @@ public class ScannerEmbeddedNode extends EmbeddedNode {
 
   @Override
   protected InputStream openResource(String resourcePath) throws IOException {
+    if (resourceFetcher == null) {
+      return null;
+    }
     return Files.newInputStream(resourceFetcher.fetch(PLUGIN_KEY, resourcePath));
   }
 }
