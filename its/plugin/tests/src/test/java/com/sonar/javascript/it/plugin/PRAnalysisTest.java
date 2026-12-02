@@ -34,8 +34,10 @@ import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.MavenLocation;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
@@ -56,6 +58,9 @@ class PRAnalysisTest {
   // It needs a dedicated SonarQube instance with PR-specific plugins and profiles,
   // and we do not want that extra configuration to leak into the rest of the suite.
   private static Orchestrator orchestrator;
+
+  // Prefix of the directory where WebSensor records the SQAA context (filesystem snapshot and program metadata)
+  private static final String FILESYSTEM_CACHE_DIR_PREFIX = "sonarjs-filesystem-cache-";
 
   @TempDir
   private Path gitBaseDir;
@@ -78,7 +83,14 @@ class PRAnalysisTest {
       var helloFile = "hello." + language;
 
       gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
-      var buildResult = scanWith(getMasterScannerIn(projectPath, projectKey));
+      var mainWorkDir = scannerWorkDir(projectPath, Main.BRANCH);
+      var buildResult = scanWith(
+        getMasterScannerIn(projectPath, projectKey).setProperty(
+          "sonar.working.directory",
+          mainWorkDir.toString()
+        )
+      );
+      assertSqaaContextRecorded(buildResult, mainWorkDir);
       BuildResultAssert.assertThat(buildResult)
         .withProjectKey(projectKey)
         .logsAtLeastOnce(
@@ -104,7 +116,15 @@ class PRAnalysisTest {
         .contains(projectKey + ":" + indexFile);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
-      BuildResultAssert.assertThat(scanWith(getBranchScannerIn(projectPath, projectKey)))
+      var prWorkDir = scannerWorkDir(projectPath, PR.BRANCH);
+      var prBuildResult = scanWith(
+        getBranchScannerIn(projectPath, projectKey).setProperty(
+          "sonar.working.directory",
+          prWorkDir.toString()
+        )
+      );
+      assertSqaaContextRecorded(prBuildResult, prWorkDir);
+      BuildResultAssert.assertThat(prBuildResult)
         .withProjectKey(projectKey)
         .logsAtLeastOnce(
           "DEBUG: Files which didn't change will only be analyzed for architecture rules, other rules will not be executed"
@@ -190,6 +210,48 @@ class PRAnalysisTest {
     }
   }
 
+  /**
+   * A dedicated working directory per analysis, outside the project sources, so that the context files of one
+   * analysis can never be taken for those of the next one.
+   */
+  private static Path scannerWorkDir(Path projectDir, String analysis) {
+    return projectDir.resolveSibling(projectDir.getFileName() + "-scannerwork-" + analysis);
+  }
+
+  /**
+   * Fails when SQAA context collection is inactive, instead of letting the cache assertions pass on the
+   * non-recording code path. Collection is active only when the server grants Agentic Analysis, which needs
+   * the LicenseSpring license activated at startup.
+   */
+  private static void assertSqaaContextRecorded(BuildResult buildResult, Path workDir) {
+    BuildResultAssert.assertThat(buildResult)
+      .doesNotLog("Could not configure the JavaScript filesystem cache")
+      .doesNotLog("The JavaScript filesystem cache context was not created")
+      .doesNotLog("Could not publish the JavaScript filesystem cache context");
+
+    List<Path> contextDirs;
+    try (var files = Files.list(workDir)) {
+      contextDirs = files
+        .filter(file -> file.getFileName().toString().startsWith(FILESYSTEM_CACHE_DIR_PREFIX))
+        .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    assertThat(contextDirs)
+      .as(
+        "SQAA context collection is not active: no %s* directory in %s. " +
+          "Check that the LicenseSpring license is activated and grants Agentic Analysis.",
+        FILESYSTEM_CACHE_DIR_PREFIX,
+        workDir
+      )
+      .hasSize(1);
+    var contextDir = contextDirs.get(0);
+    assertThat(contextDir.resolve("archive.pb.gz")).as("filesystem snapshot").isNotEmptyFile();
+    assertThat(contextDir.resolve("analysis-metadata.pb.gz"))
+      .as("program metadata")
+      .isNotEmptyFile();
+  }
+
   private static Measures getMeasures(String componentKey, String branch, String pullRequest) {
     return new Measures(orchestrator, componentKey, branch, pullRequest);
   }
@@ -214,7 +276,8 @@ class PRAnalysisTest {
         )
       )
       .setEdition(Edition.ENTERPRISE_LW)
-      .activateLicense()
+      // SQAA context collection needs the Agentic Analysis entitlement, which only a LicenseSpring license gives
+      .activateLicenseSpringLicense()
       .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", version))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")

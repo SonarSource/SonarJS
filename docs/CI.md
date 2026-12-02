@@ -644,6 +644,7 @@ Important details:
 - Alpine jobs pre-seed `BUILD_NUMBER` from `get_build_number` because the `get-build-number` action's GitHub cache approach is unreliable in Alpine-container context
 - `fast` jobs use `key-prefix: orchestrator-production-fast`
 - `DEV` jobs intentionally skip orchestrator cache because the target version changes too frequently
+- every step that runs `its/plugin/tests` receives the LicenseSpring staging secrets (`LICENSESPRING_LICENSE_KEY`, `SQ_LICENSESPRING_API_KEY`, `SQ_LICENSESPRING_SHARED_KEY`) and `SQ_LICENSESPRING_ENV=staging`. `PRAnalysisTest` uses them with `activateLicenseSpringLicense()` to get the Agentic Analysis entitlement and test SQAA context collection ([ORCH-581](https://sonarsource.atlassian.net/browse/ORCH-581)). The other plugin QA servers keep the legacy `activateLicense()` license.
 
 #### `js_ts_ruling`
 
@@ -823,6 +824,7 @@ Vault is the central credentials source. Typical secrets include:
 - RSPEC GitHub token
 - SonarQube platform URLs and tokens
 - GitHub token for licenses access
+- LicenseSpring staging license and tenant keys (`development/kv/data/agentic/e2e-licensespring-staging`, shared with the agentic squads; access granted in [re-terraform-aws-vault#10089](https://github.com/SonarSource/re-terraform-aws-vault/pull/10089))
 
 ### RSPEC
 
