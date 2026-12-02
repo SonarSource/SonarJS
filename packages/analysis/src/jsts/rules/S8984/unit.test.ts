@@ -51,7 +51,7 @@ describe('S8984', () => {
   <div v-for></div>
 </template>
 `,
-          errors: [{ message: "'v-for' directives require that attribute value." }],
+          errors: [{ message: "'v-for' directives require an attribute value." }],
         },
         {
           // unexpectedArgument: argument not allowed

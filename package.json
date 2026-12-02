@@ -116,7 +116,7 @@
     "@grpc/grpc-js": "1.14.7",
     "@protobufjs/base64": "1.1.2",
     "@sonarsource/analyzer-commons-configurations": "2.38.0-15747",
-    "@stylistic/eslint-plugin": "6.0.0",
+    "@stylistic/eslint-plugin": "6.0.1",
     "@stylistic/stylelint-plugin": "6.0.1",
     "@typescript-eslint/eslint-plugin": "8.74.0",
     "@typescript-eslint/parser": "8.74.0",
@@ -137,7 +137,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-testing-library": "7.16.3",
     "eslint-plugin-unicorn": "65.0.1",
-    "eslint-plugin-vue": "10.12.1",
+    "eslint-plugin-vue": "10.13.0",
     "functional-red-black-tree": "1.0.1",
     "globals": "17.14.0",
     "htmlparser2": "12.0.0",
@@ -158,7 +158,7 @@
     "stylelint-config-html": "2.0.0",
     "ts-api-utils": "2.5.0",
     "typescript": "6.0.3",
-    "vue-eslint-parser": "10.4.2",
+    "vue-eslint-parser": "10.5.1",
     "yaml": "2.9.1"
   },
   "prettier": {
