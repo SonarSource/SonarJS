@@ -64,7 +64,7 @@
     <assertj.version>3.27.7</assertj.version>
     <jgit.version>7.8.1.202611041320-r</jgit.version>
     <junit.version>6.1.3</junit.version>
-    <mockito.version>5.24.0</mockito.version>
+    <mockito.version>5.25.0</mockito.version>
     <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
     <sonar.version>26.11.0.134175</sonar.version>
     <scanner-engine.version>13.23.0.7057</scanner-engine.version>
