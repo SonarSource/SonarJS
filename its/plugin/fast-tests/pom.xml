@@ -27,7 +27,7 @@
     <dependency>
       <groupId>com.sonarsource.scanner.integrationtester</groupId>
       <artifactId>sonar-scanner-integration-tester</artifactId>
-      <version>1.7.0.11463</version>
+      <version>1.9.0.11499</version>
       <scope>test</scope>
     </dependency>
     <dependency>
