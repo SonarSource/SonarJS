@@ -18,8 +18,9 @@ assets from scratch. If that clean rebuild should also pick up the latest RSPEC 
 
 The root [`package.json`](../package.json) field `engines.node` defines the Node.js versions
 that SonarJS supports for analysis. Use one `^major.minor.patch` range per supported major,
-in ascending order, with `||` between ranges. The bridge uses the first entry as its overall
-minimum. GitHub Actions uses each entry as a version to install.
+in ascending order, separated by ` || ` (one space on each side; the sync script and CI split on
+this exact string). The bridge uses the first entry as its overall minimum. GitHub Actions uses
+each entry as a version to install.
 
 ### Generated metadata
 
