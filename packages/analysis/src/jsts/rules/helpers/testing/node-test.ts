@@ -46,6 +46,8 @@ import { getFullyQualifiedName } from '../module.js';
 import { importsModuleTS } from '../module-ts.js';
 import type { SkippedTest } from './test-frameworks.js';
 
+const TEST_CALL_WITH_OPTIONS_ARGS_COUNT = 3;
+
 export function getSkippedTests(
   context: Rule.RuleContext,
   call: estree.CallExpression,
@@ -57,7 +59,7 @@ export function getSkippedTests(
   if (call.arguments.length === 2) {
     return getContextSkips(context, call.arguments[1]);
   }
-  if (call.arguments.length === 3) {
+  if (call.arguments.length === TEST_CALL_WITH_OPTIONS_ARGS_COUNT) {
     const options = getValueOfExpression(context, call.arguments[1], 'ObjectExpression');
     const skipProperty = options && getProperty(options, 'skip', context);
     const skipValue = skipProperty && getValueOfExpression(context, skipProperty.value, 'Literal');
