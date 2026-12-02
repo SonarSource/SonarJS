@@ -158,9 +158,10 @@ export async function buildBundle({ entryPoint, outfile, additionalAssets = [], 
           ['requireFromHere(', 'require('],
         ],
       }),
-      // Remove createRequire from rolldown, used by tsdown, used by @stylistic
+      // Inline Stylistic's vendored requires and adapt its require helper to the CJS bundle.
       textReplace({
-        include: /node_modules[/\\]@stylistic[/\\]eslint-plugin[/\\]dist[/\\]vendor\.js$/,
+        include:
+          /node_modules[/\\]@stylistic[/\\]eslint-plugin[/\\]dist[/\\](?:vendor|rolldown-runtime)\.js$/,
         pattern: [
           [
             '__importStar$4(__require("@eslint-community/eslint-utils"))',
@@ -183,12 +184,8 @@ export async function buildBundle({ entryPoint, outfile, additionalAssets = [], 
             'require("@eslint-community/eslint-utils")',
           ],
           ['__require("@typescript-eslint/types")', 'require("@typescript-eslint/types")'],
+          ['createRequire(import.meta.url)', 'createRequire(__filename)'],
         ],
-      }),
-      // Remove createRequires
-      textReplace({
-        include: /node_modules[/\\]@stylistic[/\\]eslint-plugin[/\\]dist[/\\]rolldown-runtime\.js$/,
-        pattern: [['createRequire(import.meta.url);', 'createRequire(__filename);']],
       }),
       // Babel 8 config-file helpers still use createRequire(import.meta.url); in the bundled CJS
       // output this becomes createRequire(undefined), which breaks standalone bridge startup.

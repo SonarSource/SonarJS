@@ -14,6 +14,8 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-export const implementation = 'external';
+export const implementation = 'decorated';
 export const eslintId = 'max-statements-per-line';
-export const externalPlugin = '@stylistic/eslint-plugin';
+export const externalRules = [
+  { externalPlugin: '@stylistic/eslint-plugin', externalRule: 'max-statements-per-line' },
+];

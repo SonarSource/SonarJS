@@ -15,4 +15,20 @@
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
 import stylistic from '@stylistic/eslint-plugin';
-export const rule = stylistic.rules['max-statements-per-line'];
+import { interceptReport } from '../helpers/decorators/interceptor.js';
+import { generateMeta } from '../helpers/generate-meta.js';
+import * as meta from './generated-meta.js';
+
+const upstreamRule = stylistic.rules['max-statements-per-line'];
+
+// Stylistic v6 adds an autofix, but S122 does not declare quickfix support.
+export const rule = interceptReport(
+  {
+    ...upstreamRule,
+    meta: generateMeta(meta, { ...upstreamRule.meta, fixable: undefined }),
+  },
+  (context, descriptor) => {
+    delete descriptor.fix;
+    context.report(descriptor);
+  },
+);
