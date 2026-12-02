@@ -62,6 +62,10 @@ class PRAnalysisTest {
   // Prefix of the directory where WebSensor records the SQAA context (filesystem snapshot and program metadata)
   private static final String FILESYSTEM_CACHE_DIR_PREFIX = "sonarjs-filesystem-cache-";
 
+  // Where the server stores the SQAA context items uploaded by the scanner
+  @TempDir
+  static Path agenticStorageDir;
+
   @TempDir
   private Path gitBaseDir;
 
@@ -275,9 +279,17 @@ class PRAnalysisTest {
           "consumer-plugin-*.jar"
         )
       )
-      .setEdition(Edition.ENTERPRISE_LW)
-      // SQAA context collection needs the Agentic Analysis entitlement, which only a LicenseSpring license gives
+      // SQAA context collection needs the Agentic Analysis entitlement, which only a LicenseSpring license gives.
+      // The LicenseSpring license is valid for the Enterprise distribution only, not for ENTERPRISE_LW.
+      // Orchestrator still removes the bundled plugins, so the bundled JavaScript analyzer is not loaded.
+      .setEdition(Edition.ENTERPRISE)
       .activateLicenseSpringLicense()
+      // The context items are stored in S3 by default, which needs AWS credentials. Store them locally instead.
+      .setServerProperty("sonar.agentic.storage.type", "FILESYSTEM")
+      .setServerProperty(
+        "sonar.agentic.storage.filesystem.base-dir",
+        agenticStorageDir.toAbsolutePath().toString()
+      )
       .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", version))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
