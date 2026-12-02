@@ -887,6 +887,20 @@ A job that does not need every tool restricts installation with `install_args` i
 
 A tool declared in `mise.toml` but omitted from `install_args` is simply left uninstalled: `mise ls` reports it `(missing)`, no shim is created for it, and `mise env` does not export it (confirmed against the pinned Alpine image — the container's own `JAVA_HOME` survives untouched). This is what makes the Alpine/`_only` rows above safe even though `mise.toml` also declares tools they don't want.
 
+### Node.js QA coverage
+
+The `setup` job in [`build.yml`](../.github/workflows/build.yml) splits the root `engines.node`
+range on `||` and strips the leading operators to get one concrete version per entry.
+`plugin_qa_with_node` and `plugin_qa_fast_with_node` each run on Ubuntu with those versions.
+The full job runs SonarLint and scanner integration tests. The fast job runs the fast scanner
+integration suite. Check the matrix and the Node.js version in the relevant analysis logs when you
+change the range. Scanner tests can select the bundled runtime if they leave provisioning enabled.
+
+The jobs without a host Node installation cover bundled runtime provisioning. `mise.toml` sets
+the default CI toolchain, and `test_eslint_plugin` has its own matrix. See the
+[Node.js compatibility process](BUILD.md#nodejs-compatibility) for the supported version range and
+how SonarJS packages it for the scanner and IDE.
+
 ### Overriding one tool's version per job (matrix Node versions)
 
 `plugin_qa_with_node`, `plugin_qa_fast_with_node`, and `test_eslint_plugin` each need a _different_ Node version per matrix leg instead of `mise.toml`'s default. They override it at runtime with a `MISE_<TOOL>_VERSION` env var, e.g.:
