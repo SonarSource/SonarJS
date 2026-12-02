@@ -54,14 +54,32 @@ public final class OrchestratorStarter
   private static final Pattern PLUGIN_FILENAME_PATTERN = Pattern.compile(
     "sonar-javascript-plugin-[0-9.]*(?:-SNAPSHOT)?\\.jar"
   );
+  private static final Pattern PLUGIN_ZIP_FILENAME_PATTERN = Pattern.compile(
+    "sonar-javascript-plugin-zip-[0-9.]*(?:-SNAPSHOT)?\\.zip"
+  );
 
-  static final URLLocation JAVASCRIPT_PLUGIN_LOCATION = artifact();
+  private static final boolean USE_PLUGIN_ZIP = "DEV".equals(
+    System.getProperty("sonar.runtimeVersion")
+  );
 
-  private static URLLocation artifact() {
-    var target = Path.of("../../../sonar-plugin/sonar-javascript-plugin/target");
+  /**
+   * Starting with the SonarQube version that supports ZIP-packaged plugins (currently only DEV), the plugin is
+   * installed from the on-demand resources ZIP, so that the Node.js runtime is served by the server at
+   * {@code /static/javascript/...} and fetched by the scanner. Older servers only understand a plain JAR.
+   */
+  static final URLLocation JAVASCRIPT_PLUGIN_LOCATION = USE_PLUGIN_ZIP
+    ? artifact("sonar-javascript-plugin-zip", PLUGIN_ZIP_FILENAME_PATTERN)
+    : artifact("sonar-javascript-plugin", PLUGIN_FILENAME_PATTERN);
+
+  static boolean isPluginInstalledFromZip() {
+    return USE_PLUGIN_ZIP;
+  }
+
+  private static URLLocation artifact(String module, Pattern filenamePattern) {
+    var target = Path.of("../../../sonar-plugin", module, "target");
     try (var stream = Files.walk(target, 1)) {
       var plugin = stream
-        .filter(p -> PLUGIN_FILENAME_PATTERN.matcher(p.getFileName().toString()).matches())
+        .filter(p -> filenamePattern.matcher(p.getFileName().toString()).matches())
         .findAny()
         .orElseThrow();
       return URLLocation.create(plugin.toUri().toURL());
