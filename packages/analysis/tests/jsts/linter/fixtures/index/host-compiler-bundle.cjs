@@ -23,8 +23,8 @@ exports.rules = [
       meta: { schema: [] },
       create(context) {
         const { program, esTreeNodeToTSNodeMap, sonarjs } = context.sourceCode.parserServices;
-        const { typescript } = sonarjs;
-        result = { program, typescript, settings: context.settings };
+        const typescript = sonarjs?.typescript;
+        result = { program, typescript, esTreeNodeToTSNodeMap, settings: context.settings };
         if (!program) return {};
         return {
           CallExpression(estreeNode) {

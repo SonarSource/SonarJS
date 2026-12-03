@@ -70,7 +70,6 @@ import {
 import { parseInlineNPMImport } from '../rules/helpers/dependency-manifests/resolvers/npm-import.js';
 import { isTestCaseFile } from '../../common/rule-file-type.js';
 import { isVendorFile } from '../../common/vendor-file-pattern.js';
-import ts from 'typescript';
 
 interface InitializeParams {
   rules?: RuleConfig[];
@@ -302,8 +301,6 @@ export class Linter {
       files: [`**/*${path.posix.extname(normalizePath(filePath))}`],
     };
 
-    // Keep the host compiler out of settings, which eslint-plugin-import hashes.
-    Object.assign(sourceCode.parserServices, { sonarjs: { typescript: ts } });
     const messages = Linter.linter.verify(
       sourceCode,
       config,

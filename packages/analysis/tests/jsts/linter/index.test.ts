@@ -123,7 +123,7 @@ describe('Linter', () => {
     );
   });
 
-  it('provides the host TypeScript compiler to bundled hooks', async () => {
+  it('provides the host TypeScript compiler to bundled hooks only with a program', async () => {
     const bundlePath = normalizeToAbsolutePath(
       path.join(import.meta.dirname, 'fixtures', 'index', 'host-compiler-bundle.cjs'),
     );
@@ -145,9 +145,10 @@ describe('Linter', () => {
     );
     const bundle = await import(pathToFileURL(bundlePath).href);
     Linter.lint(await parseJavaScriptSourceFile(filePath), filePath);
-    expect(bundle.getResult().program).toBeFalsy();
-    expect(bundle.getResult().typescript).toBe(ts);
-    expect(bundle.getResult().settings).not.toHaveProperty('sonarjs.typescript');
+    const syntaxOnly = bundle.getResult();
+    expect(syntaxOnly.esTreeNodeToTSNodeMap).toBeDefined();
+    expect(syntaxOnly.program).toBeFalsy();
+    expect(syntaxOnly.typescript).toBeUndefined();
 
     const fileContent = 'new Date(); Math.max(1, 2);';
     const options = { allowJs: true, types: [], noEmit: true };
@@ -162,6 +163,7 @@ describe('Linter', () => {
 
     const result = bundle.getResult();
     expect(result.typescript).toBe(ts);
+    expect(result.settings).not.toHaveProperty('sonarjs.typescript');
     expect(result.program).toBe(program);
     expect(result.isCall).toBe(true);
     expect(result.isConstruct).toBe(true);

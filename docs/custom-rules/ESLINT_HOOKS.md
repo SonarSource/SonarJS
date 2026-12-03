@@ -70,8 +70,9 @@ apply to SonarLint and does not override `sonar.javascript.disableTypeChecking=t
 
 Use ESTree to visit nodes and get source locations, including for Vue components. Use
 `context.sourceCode.parserServices` to map ESTree nodes to TypeScript nodes and query their types.
-Get the host TypeScript module from `context.sourceCode.parserServices.sonarjs.typescript`. It is
-the same compiler that owns the parser services. Treat the shared compiler and program as read-only:
+When parser services include a TypeScript program, get the host compiler from
+`context.sourceCode.parserServices.sonarjs.typescript`. Syntax-only parses can provide parser
+services but do not expose the compiler. Treat the shared compiler and program as read-only:
 changing them can affect other rules and hooks.
 
 For example, inside an ESTree `CallExpression` visitor, a hook that also needs to verify the mapped
