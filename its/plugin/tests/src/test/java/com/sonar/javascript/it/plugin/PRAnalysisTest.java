@@ -262,7 +262,9 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
+    // Always DEV, whatever sonar.runtimeVersion says: SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the
+    // LicenseSpring staging license with "The license is not correct for this edition", while 2027.1 activates it.
+    var version = "DEV";
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
       .setSonarVersion(version)
