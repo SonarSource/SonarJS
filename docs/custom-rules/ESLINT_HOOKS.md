@@ -70,9 +70,9 @@ apply to SonarLint and does not override `sonar.javascript.disableTypeChecking=t
 
 Use ESTree to visit nodes and get source locations, including for Vue components. Use
 `context.sourceCode.parserServices` to map ESTree nodes to TypeScript nodes and query their types.
-Get the host TypeScript module from `context.settings.sonarjs.typescript`. It is the same compiler
-that owns the parser services. Treat the shared compiler and program as read-only: changing them
-can affect other rules and hooks.
+Get the host TypeScript module from `context.sourceCode.parserServices.sonarjs.typescript`. It is
+the same compiler that owns the parser services. Treat the shared compiler and program as read-only:
+changing them can affect other rules and hooks.
 
 For example, inside an ESTree `CallExpression` visitor, a hook that also needs to verify the mapped
 TypeScript node kind can use:
@@ -82,8 +82,8 @@ import type TypeScript from 'typescript';
 
 // Inside the ESTree visitor:
 const services = context.sourceCode.parserServices;
-const settings = context.settings.sonarjs as { typescript?: typeof TypeScript } | undefined;
-const ts = settings?.typescript;
+const sonarjs = services?.sonarjs as { typescript?: typeof TypeScript } | undefined;
+const ts = sonarjs?.typescript;
 const tsNode = services?.esTreeNodeToTSNodeMap?.get(node);
 if (
   typeof ts?.isCallExpression === 'function' &&
@@ -97,7 +97,7 @@ if (
 ```
 
 Use type-only imports for annotations rather than bundling another compiler or relying on
-`require('typescript')` to find SonarJS's compiler. If the compiler setting, a required compiler
+`require('typescript')` to find SonarJS's compiler. If the host compiler, a required compiler
 method, or typed services are unavailable, record that evidence is unavailable rather than
 reporting that no external calls were found.
 

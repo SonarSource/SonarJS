@@ -298,12 +298,12 @@ export class Linter {
         sonarRuntime: true,
         workDir: Linter.rulesWorkdir,
         ...lintOptions.additionalSettings,
-        // Use the same compiler as the parser services, not a second copy loaded by the hook.
-        sonarjs: { typescript: ts },
       },
       files: [`**/*${path.posix.extname(normalizePath(filePath))}`],
     };
 
+    // Keep the host compiler out of settings, which eslint-plugin-import hashes.
+    Object.assign(sourceCode.parserServices, { sonarjs: { typescript: ts } });
     const messages = Linter.linter.verify(
       sourceCode,
       config,

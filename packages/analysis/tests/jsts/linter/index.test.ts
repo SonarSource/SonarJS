@@ -147,6 +147,7 @@ describe('Linter', () => {
     Linter.lint(await parseJavaScriptSourceFile(filePath), filePath);
     expect(bundle.getResult().program).toBeFalsy();
     expect(bundle.getResult().typescript).toBe(ts);
+    expect(bundle.getResult().settings).not.toHaveProperty('sonarjs.typescript');
 
     const fileContent = 'new Date(); Math.max(1, 2);';
     const options = { allowJs: true, types: [], noEmit: true };
