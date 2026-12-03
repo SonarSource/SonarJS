@@ -34,10 +34,8 @@ import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.MavenLocation;
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
@@ -59,13 +57,6 @@ class PRAnalysisTest {
   // and we do not want that extra configuration to leak into the rest of the suite.
   private static Orchestrator orchestrator;
 
-  // Prefix of the directory where WebSensor records the SQAA context (filesystem snapshot and program metadata)
-  private static final String FILESYSTEM_CACHE_DIR_PREFIX = "sonarjs-filesystem-cache-";
-
-  // Where the server stores the SQAA context items uploaded by the scanner
-  @TempDir
-  static Path agenticStorageDir;
-
   @TempDir
   private Path gitBaseDir;
 
@@ -83,79 +74,100 @@ class PRAnalysisTest {
     );
 
     try (var gitExecutor = testProject.createIn(projectPath)) {
-      var indexFile = "index." + language;
-      var helloFile = "hello." + language;
-
       gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
-      var mainWorkDir = scannerWorkDir(projectPath, Main.BRANCH);
-      var buildResult = scanWith(
-        getMasterScannerIn(projectPath, projectKey).setProperty(
-          "sonar.working.directory",
-          mainWorkDir.toString()
-        )
+      assertMainBranchAnalysis(
+        orchestrator,
+        scanWith(getMasterScannerIn(projectPath, projectKey)),
+        projectKey,
+        language
       );
-      assertSqaaContextRecorded(buildResult, mainWorkDir);
-      BuildResultAssert.assertThat(buildResult)
-        .withProjectKey(projectKey)
-        .logsAtLeastOnce(
-          "DEBUG: Analysis of unchanged files will not be skipped (current analysis requires all files to be analyzed)"
-        )
-        .cacheFileStrategy("WRITE_ONLY")
-        .withReason("current analysis requires all files to be analyzed")
-        .forFiles(indexFile, helloFile)
-        .withCachedFilesCounts(1, 1)
-        .isUsed()
-        .logsTimes(Main.ANALYZER_REPORTED_ISSUES, "DEBUG: Saving issue for rule S1116")
-        .logsOnce(
-          "INFO: Hit the cache for 0 out of 2",
-          "Miss the cache for 2 out of 2: ANALYSIS_MODE_INELIGIBLE [2/2]",
-          "Accepted file: " + helloFile,
-          "Accepted file: " + indexFile,
-          "Processing file " + helloFile,
-          "Processing file " + indexFile
-        );
-      assertThat(getIssues(orchestrator, projectKey, Main.BRANCH, null))
-        .hasSize(1)
-        .extracting(Issues.Issue::getComponent)
-        .contains(projectKey + ":" + indexFile);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
-      var prWorkDir = scannerWorkDir(projectPath, PR.BRANCH);
-      var prBuildResult = scanWith(
-        getBranchScannerIn(projectPath, projectKey).setProperty(
-          "sonar.working.directory",
-          prWorkDir.toString()
-        )
+      assertPullRequestAnalysis(
+        orchestrator,
+        scanWith(getBranchScannerIn(projectPath, projectKey)),
+        projectKey,
+        language
       );
-      assertSqaaContextRecorded(prBuildResult, prWorkDir);
-      BuildResultAssert.assertThat(prBuildResult)
-        .withProjectKey(projectKey)
-        .logsAtLeastOnce(
-          "DEBUG: Files which didn't change will only be analyzed for architecture rules, other rules will not be executed"
-        )
-        .cacheFileStrategy("READ_AND_WRITE")
-        .forFiles(indexFile)
-        .withCachedFilesCounts(1)
-        .isUsed()
-        .cacheFileStrategy("WRITE_ONLY")
-        .withReason("the current file is changed")
-        .forFiles(helloFile)
-        .withCachedFilesCounts(1)
-        .isUsed()
-        .logsTimes(PR.ANALYZER_REPORTED_ISSUES, "DEBUG: Saving issue for rule S1116")
-        .logsOnce(
-          "INFO: Hit the cache for 1 out of 2",
-          "INFO: Miss the cache for 1 out of 2: FILE_CHANGED [1/2]",
-          "Accepted file: " + helloFile,
-          "Accepted file: " + indexFile,
-          "Processing file " + helloFile,
-          "Processing file " + indexFile
-        );
-      assertThat(getIssues(orchestrator, projectKey, null, PR.BRANCH))
-        .hasSize(1)
-        .extracting(Issues.Issue::getComponent)
-        .contains(projectKey + ":" + helloFile);
     }
+  }
+
+  /**
+   * Cache use and issues of the first analysis of the main branch. Shared with
+   * {@link PRAnalysisContextCollectionTest}, which runs the same analyses with SQAA context collection active.
+   */
+  static void assertMainBranchAnalysis(
+    Orchestrator orchestrator,
+    BuildResult buildResult,
+    String projectKey,
+    String language
+  ) {
+    var indexFile = "index." + language;
+    var helloFile = "hello." + language;
+    BuildResultAssert.assertThat(buildResult)
+      .withProjectKey(projectKey)
+      .logsAtLeastOnce(
+        "DEBUG: Analysis of unchanged files will not be skipped (current analysis requires all files to be analyzed)"
+      )
+      .cacheFileStrategy("WRITE_ONLY")
+      .withReason("current analysis requires all files to be analyzed")
+      .forFiles(indexFile, helloFile)
+      .withCachedFilesCounts(1, 1)
+      .isUsed()
+      .logsTimes(Main.ANALYZER_REPORTED_ISSUES, "DEBUG: Saving issue for rule S1116")
+      .logsOnce(
+        "INFO: Hit the cache for 0 out of 2",
+        "Miss the cache for 2 out of 2: ANALYSIS_MODE_INELIGIBLE [2/2]",
+        "Accepted file: " + helloFile,
+        "Accepted file: " + indexFile,
+        "Processing file " + helloFile,
+        "Processing file " + indexFile
+      );
+    assertThat(getIssues(orchestrator, projectKey, Main.BRANCH, null))
+      .hasSize(1)
+      .extracting(Issues.Issue::getComponent)
+      .contains(projectKey + ":" + indexFile);
+  }
+
+  /**
+   * Cache use and issues of the pull request analysis that changes {@code hello.<language>}. Shared with
+   * {@link PRAnalysisContextCollectionTest}.
+   */
+  static void assertPullRequestAnalysis(
+    Orchestrator orchestrator,
+    BuildResult buildResult,
+    String projectKey,
+    String language
+  ) {
+    var indexFile = "index." + language;
+    var helloFile = "hello." + language;
+    BuildResultAssert.assertThat(buildResult)
+      .withProjectKey(projectKey)
+      .logsAtLeastOnce(
+        "DEBUG: Files which didn't change will only be analyzed for architecture rules, other rules will not be executed"
+      )
+      .cacheFileStrategy("READ_AND_WRITE")
+      .forFiles(indexFile)
+      .withCachedFilesCounts(1)
+      .isUsed()
+      .cacheFileStrategy("WRITE_ONLY")
+      .withReason("the current file is changed")
+      .forFiles(helloFile)
+      .withCachedFilesCounts(1)
+      .isUsed()
+      .logsTimes(PR.ANALYZER_REPORTED_ISSUES, "DEBUG: Saving issue for rule S1116")
+      .logsOnce(
+        "INFO: Hit the cache for 1 out of 2",
+        "INFO: Miss the cache for 1 out of 2: FILE_CHANGED [1/2]",
+        "Accepted file: " + helloFile,
+        "Accepted file: " + indexFile,
+        "Processing file " + helloFile,
+        "Processing file " + indexFile
+      );
+    assertThat(getIssues(orchestrator, projectKey, null, PR.BRANCH))
+      .hasSize(1)
+      .extracting(Issues.Issue::getComponent)
+      .contains(projectKey + ":" + helloFile);
   }
 
   @ParameterizedTest
@@ -214,58 +226,13 @@ class PRAnalysisTest {
     }
   }
 
-  /**
-   * A dedicated working directory per analysis, outside the project sources, so that the context files of one
-   * analysis can never be taken for those of the next one.
-   */
-  private static Path scannerWorkDir(Path projectDir, String analysis) {
-    return projectDir.resolveSibling(projectDir.getFileName() + "-scannerwork-" + analysis);
-  }
-
-  /**
-   * Fails when SQAA context collection is inactive, instead of letting the cache assertions pass on the
-   * non-recording code path. Collection is active only when the server grants Agentic Analysis, which needs
-   * the LicenseSpring license activated at startup.
-   */
-  private static void assertSqaaContextRecorded(BuildResult buildResult, Path workDir) {
-    BuildResultAssert.assertThat(buildResult)
-      .doesNotLog("Could not configure the JavaScript filesystem cache")
-      .doesNotLog("The JavaScript filesystem cache context was not created")
-      .doesNotLog("Could not publish the JavaScript filesystem cache context");
-
-    List<Path> contextDirs;
-    try (var files = Files.list(workDir)) {
-      contextDirs = files
-        .filter(file -> file.getFileName().toString().startsWith(FILESYSTEM_CACHE_DIR_PREFIX))
-        .toList();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-    assertThat(contextDirs)
-      .as(
-        "SQAA context collection is not active: no %s* directory in %s. " +
-          "Check that the LicenseSpring license is activated and grants Agentic Analysis.",
-        FILESYSTEM_CACHE_DIR_PREFIX,
-        workDir
-      )
-      .hasSize(1);
-    var contextDir = contextDirs.get(0);
-    assertThat(contextDir.resolve("archive.pb.gz")).as("filesystem snapshot").isNotEmptyFile();
-    assertThat(contextDir.resolve("analysis-metadata.pb.gz"))
-      .as("program metadata")
-      .isNotEmptyFile();
-  }
-
   private static Measures getMeasures(String componentKey, String branch, String pullRequest) {
     return new Measures(orchestrator, componentKey, branch, pullRequest);
   }
 
   @BeforeAll
   static void startOrchestrator() {
-    // Fixed, whatever sonar.runtimeVersion says: SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the
-    // LicenseSpring staging license with "The license is not correct for this edition", while 2027.1 activates it.
-    // DEV[2026.6] checks whether the next release activates it too.
-    var version = "DEV[2026.6]";
+    var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
       .setSonarVersion(version)
@@ -282,19 +249,9 @@ class PRAnalysisTest {
           "consumer-plugin-*.jar"
         )
       )
-      // SQAA context collection needs the Agentic Analysis entitlement, which only a LicenseSpring license gives.
-      // The LicenseSpring license is valid for the Enterprise distribution only, not for ENTERPRISE_LW.
-      // Orchestrator still removes the bundled plugins, so the bundled JavaScript analyzer is not loaded.
-      .setEdition(Edition.ENTERPRISE)
-      .activateLicenseSpringLicense()
-      // The context items are stored in S3 by default, which needs AWS credentials. Store them locally instead.
-      .setServerProperty("sonar.agentic.storage.type", "FILESYSTEM")
-      .setServerProperty(
-        "sonar.agentic.storage.filesystem.base-dir",
-        agenticStorageDir.toAbsolutePath().toString()
-      )
-      // The Armor plugin has its own version numbers, so the server's series alias does not apply to it
-      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", "LATEST_RELEASE"))
+      .setEdition(Edition.ENTERPRISE_LW)
+      .activateLicense()
+      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", version))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
       );
@@ -315,11 +272,11 @@ class PRAnalysisTest {
     orchestrator.stop();
   }
 
-  private static SonarScanner getMasterScannerIn(Path projectDir, String projectKey) {
+  static SonarScanner getMasterScannerIn(Path projectDir, String projectKey) {
     return getScanner(projectDir, projectKey).setProperty("sonar.branch.name", Main.BRANCH);
   }
 
-  private static SonarScanner getBranchScannerIn(Path projectDir, String projectKey) {
+  static SonarScanner getBranchScannerIn(Path projectDir, String projectKey) {
     return getScanner(projectDir, projectKey)
       .setProperty("sonar.pullrequest.key", PR.BRANCH)
       .setProperty("sonar.pullrequest.branch", PR.BRANCH)

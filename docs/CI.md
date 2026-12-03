@@ -644,7 +644,7 @@ Important details:
 - Alpine jobs pre-seed `BUILD_NUMBER` from `get_build_number` because the `get-build-number` action's GitHub cache approach is unreliable in Alpine-container context
 - `fast` jobs use `key-prefix: orchestrator-production-fast`
 - `DEV` jobs intentionally skip orchestrator cache because the target version changes too frequently
-- every step that runs `its/plugin/tests` receives the LicenseSpring staging secrets (`LICENSESPRING_LICENSE_KEY`, `SQ_LICENSESPRING_API_KEY`, `SQ_LICENSESPRING_SHARED_KEY`) and `SQ_LICENSESPRING_ENV=staging`. `PRAnalysisTest` uses them with `activateLicenseSpringLicense()` to get the Agentic Analysis entitlement and test SQAA context collection ([ORCH-581](https://sonarsource.atlassian.net/browse/ORCH-581)). The other plugin QA servers keep the legacy `activateLicense()` license.
+- every step that runs `its/plugin/tests` receives the LicenseSpring staging secrets (`LICENSESPRING_LICENSE_KEY`, `SQ_LICENSESPRING_API_KEY`, `SQ_LICENSESPRING_SHARED_KEY`) and `SQ_LICENSESPRING_ENV=staging`. `PRAnalysisContextCollectionTest` uses them with `activateLicenseSpringLicense()` to get the Agentic Analysis entitlement and test SQAA context collection ([ORCH-581](https://sonarsource.atlassian.net/browse/ORCH-581), [JS-3043](https://sonarsource.atlassian.net/browse/JS-3043)). It runs on a pinned `DEV[2026.6]` server, since SonarQube Server 2026.5 rejects the license. The other plugin QA servers, including `PRAnalysisTest`, keep the legacy `activateLicense()` license and test the analysis without collection.
 
 #### `js_ts_ruling`
 
