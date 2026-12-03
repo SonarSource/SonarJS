@@ -262,9 +262,10 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    // Always DEV, whatever sonar.runtimeVersion says: SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the
+    // Fixed, whatever sonar.runtimeVersion says: SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the
     // LicenseSpring staging license with "The license is not correct for this edition", while 2027.1 activates it.
-    var version = "DEV";
+    // DEV[2026.6] checks whether the next release activates it too.
+    var version = "DEV[2026.6]";
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
       .setSonarVersion(version)
@@ -292,7 +293,8 @@ class PRAnalysisTest {
         "sonar.agentic.storage.filesystem.base-dir",
         agenticStorageDir.toAbsolutePath().toString()
       )
-      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", version))
+      // The Armor plugin has its own version numbers, so the server's series alias does not apply to it
+      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", "LATEST_RELEASE"))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
       );
