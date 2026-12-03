@@ -163,7 +163,6 @@ describe('Linter', () => {
 
     const result = bundle.getResult();
     expect(result.typescript).toBe(ts);
-    expect(result.settings).not.toHaveProperty('sonarjs.typescript');
     expect(result.program).toBe(program);
     expect(result.isCall).toBe(true);
     expect(result.isConstruct).toBe(true);

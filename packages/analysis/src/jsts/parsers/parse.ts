@@ -36,17 +36,19 @@ export type ParseResult = {
 export function parse(code: string, parser: Parser, parserOptions: {}): ParseResult {
   try {
     const result = parser.parseForESLint(code, parserOptions);
-    const parserServices = ('services' in result ? result.services : undefined) ?? {};
+    const services = ('services' in result ? result.services : undefined) ?? {};
+    const hasTypeScriptProgram = 'program' in services && services.program != null;
+    const parserServices = hasTypeScriptProgram
+      ? { ...services, sonarjs: { typescript: ts } }
+      : services;
+
     return {
       parser,
       parserOptions,
       sourceCode: new SourceCode({
         ...result,
         text: code,
-        parserServices:
-          'program' in parserServices && parserServices.program
-            ? { ...parserServices, sonarjs: { typescript: ts } }
-            : parserServices,
+        parserServices,
       } as SourceCode.Config),
     };
   } catch (error) {

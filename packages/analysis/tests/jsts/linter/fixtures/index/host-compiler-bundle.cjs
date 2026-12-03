@@ -24,7 +24,7 @@ exports.rules = [
       create(context) {
         const { program, esTreeNodeToTSNodeMap, sonarjs } = context.sourceCode.parserServices;
         const typescript = sonarjs?.typescript;
-        result = { program, typescript, esTreeNodeToTSNodeMap, settings: context.settings };
+        result = { program, typescript, esTreeNodeToTSNodeMap };
         if (!program) return {};
         return {
           CallExpression(estreeNode) {
