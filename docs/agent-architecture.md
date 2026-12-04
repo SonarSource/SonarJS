@@ -1,3 +1,8 @@
+---
+title: 'Architecture reading map for coding agents'
+description: 'The sources that a coding agent must read before it changes or reviews analyzer behavior.'
+---
+
 # Architecture reading map for coding agents
 
 Before changing or reviewing behavior, read the applicable sources below and inspect the current

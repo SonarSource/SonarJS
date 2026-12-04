@@ -1,3 +1,8 @@
+---
+title: 'TypeScript Program Creation: Undocumented Behaviors and Pitfalls'
+description: 'Undocumented behaviors and pitfalls of ts.createProgram and ts.parseJsonConfigFileContent.'
+---
+
 # TypeScript Program Creation: Undocumented Behaviors and Pitfalls
 
 This guide documents critical findings about TypeScript's `ts.createProgram` and `ts.parseJsonConfigFileContent` APIs that are poorly documented and can lead to subtle bugs.

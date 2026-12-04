@@ -1,3 +1,8 @@
+---
+title: 'Legacy Custom Rules API'
+description: 'The removed legacy custom rules API (Check, EslintBasedCheck, JavaScriptCheck, TestFileCheck) and how to migrate.'
+---
+
 # Legacy Custom Rules API
 
 > **Removed from the SonarJS 14.0.0-SNAPSHOT API; SonarJS 14.0.0 is not yet released.**

@@ -1,3 +1,8 @@
+---
+title: 'Node.js Analysis Caches And File Stores'
+description: 'The Node.js caches that analyzeProject uses and when they are cleared.'
+---
+
 # Node.js Analysis Caches And File Stores
 
 This document describes the Node.js-side caches used by `analyzeProject`.
