@@ -26,6 +26,7 @@ import com.sonar.javascript.it.plugin.assertj.BuildResultAssert;
 import com.sonar.javascript.it.plugin.assertj.Measures;
 import com.sonar.javascript.it.plugin.assertj.MeasuresAssert;
 import com.sonar.javascript.it.plugin.sqaa.SqaaContextCollection;
+import com.sonar.javascript.it.plugin.sqaa.SqaaServerSetup;
 import com.sonar.orchestrator.Orchestrator;
 import com.sonar.orchestrator.build.BuildResult;
 import com.sonar.orchestrator.build.SonarScanner;
@@ -87,58 +88,29 @@ class PRAnalysisTest {
 
     try (var gitExecutor = testProject.createIn(projectPath)) {
       gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
-      var mainWorkDir = SqaaContextCollection.scannerWorkDir(projectPath, Main.BRANCH);
-      var mainBuildResult = scanWith(
-        SqaaContextCollection.withCollection(
-          getMasterScannerIn(projectPath, projectKey),
-          collectionEnabled,
-          mainWorkDir
-        )
-      );
-      assertContextCollection(
-        mainBuildResult,
-        mainWorkDir,
+      var mainScan = contextCollection.prepareScan(
+        getMasterScannerIn(projectPath, projectKey),
         collectionEnabled,
         projectKey,
         Main.BRANCH,
         projectPath
       );
+      var mainBuildResult = scanWith(mainScan.scanner());
+      mainScan.assertCollection(mainBuildResult);
       assertMainBranchAnalysis(orchestrator, mainBuildResult, projectKey, language);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
-      var prWorkDir = SqaaContextCollection.scannerWorkDir(projectPath, PR.BRANCH);
-      var prBuildResult = scanWith(
-        SqaaContextCollection.withCollection(
-          getBranchScannerIn(projectPath, projectKey),
-          collectionEnabled,
-          prWorkDir
-        )
-      );
       // The server registers a pull request analysis under the pull request key
-      assertContextCollection(
-        prBuildResult,
-        prWorkDir,
+      var prScan = contextCollection.prepareScan(
+        getBranchScannerIn(projectPath, projectKey),
         collectionEnabled,
         projectKey,
         PR.BRANCH,
         projectPath
       );
+      var prBuildResult = scanWith(prScan.scanner());
+      prScan.assertCollection(prBuildResult);
       assertPullRequestAnalysis(orchestrator, prBuildResult, projectKey, language);
-    }
-  }
-
-  private static void assertContextCollection(
-    BuildResult buildResult,
-    Path workDir,
-    boolean collectionEnabled,
-    String projectKey,
-    String branchName,
-    Path projectDir
-  ) {
-    if (collectionEnabled) {
-      contextCollection.assertCollected(buildResult, workDir, projectKey, branchName, projectDir);
-    } else {
-      contextCollection.assertNotCollected(buildResult, workDir);
     }
   }
 
@@ -281,7 +253,7 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    contextCollection = new SqaaContextCollection(agenticStorageDir, agenticSecretDir);
+    var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir);
     var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
@@ -304,7 +276,7 @@ class PRAnalysisTest {
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
       );
     // Edition, license, context storage and signing secret for SQAA context collection
-    contextCollection.configureServer(builder);
+    serverSetup.configure(builder);
 
     for (var projectTestCase : TestProject.values()) {
       builder.restoreProfileAtStartup(FileLocation.ofClasspath(projectTestCase.getProfileFile()));
@@ -315,7 +287,7 @@ class PRAnalysisTest {
     synchronized (OrchestratorStarter.class) {
       orchestrator.start();
     }
-    contextCollection.serverStarted(orchestrator);
+    contextCollection = serverSetup.connect(orchestrator);
   }
 
   @AfterAll
@@ -344,7 +316,7 @@ class PRAnalysisTest {
       .setProperty("sonar.scm.provider", "git")
       .setProperty("sonar.scm.disabled", "false")
       .setProperty("sonar.internal.analysis.failFast", "true");
-    // The server grants SQAA context collection, so scans opt in explicitly, see SqaaContextCollection.withCollection
+    // The server grants SQAA context collection, so scans opt in explicitly, see SqaaContextCollection.prepareScan
     return SqaaContextCollection.withCollectionDisabled(scanner);
   }
 
