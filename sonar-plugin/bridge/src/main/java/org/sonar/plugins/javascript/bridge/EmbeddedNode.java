@@ -201,7 +201,7 @@ public abstract class EmbeddedNode {
       } else {
         // a failure here (e.g. the archive cannot be fetched) happens before the deployed runtime is
         // replaced, so whatever was already deployed is left untouched
-        extractWithLocking(targetRuntime, targetDirectory, availableVersion);
+        downloadAndExtractWithLocking(targetRuntime, targetDirectory, availableVersion);
       }
     } catch (Exception e) {
       logDeployFailure(e);
@@ -272,13 +272,35 @@ public abstract class EmbeddedNode {
   }
 
   /**
-   * Creates the `targetDirectory` and extracts the archive to `targetRuntime`, fetching it only once the
-   * extraction lock is held. Writes `version` to `targetDirectory`/VERSION_FILENAME
+   * Fetches the archive, then creates the `targetDirectory` and extracts the archive to `targetRuntime`.
+   * The (potentially slow) fetch happens before the extraction lock is taken, so that the lock is only held for
+   * the extraction itself and concurrent scans don't time out waiting on a download. Once the lock is held,
+   * the installed version is checked again in case another scan installed the runtime in the meantime.
+   * Writes `version` to `targetDirectory`/VERSION_FILENAME
    */
-  private void extractWithLocking(Path targetRuntime, Path targetDirectory, String version)
-    throws IOException {
+  private void downloadAndExtractWithLocking(
+    Path targetRuntime,
+    Path targetDirectory,
+    String version
+  ) throws IOException {
     var targetLockFile = targetDirectory.resolve("lockfile");
+    var targetVersion = targetDirectory.resolve(VERSION_FILENAME);
     Files.createDirectories(targetDirectory);
+    try (var archive = openResource(platform.archiveResourcePath())) {
+      if (archive == null) {
+        throw new IOException("Embedded node archive not found for platform " + platform);
+      }
+      extractWithLocking(targetRuntime, version, targetLockFile, targetVersion, archive);
+    }
+  }
+
+  private void extractWithLocking(
+    Path targetRuntime,
+    String version,
+    Path targetLockFile,
+    Path targetVersion,
+    InputStream archive
+  ) throws IOException {
     try (
       var fos = new FileOutputStream(targetLockFile.toString());
       var channel = fos.getChannel()
@@ -287,29 +309,31 @@ public abstract class EmbeddedNode {
       if (lock != null) {
         try {
           LOG.debug("Lock acquired for extraction");
-          try (var archive = openResource(platform.archiveResourcePath())) {
-            if (archive == null) {
-              throw new IOException("Embedded node archive not found for platform " + platform);
-            }
+          if (isUpToDate(targetRuntime, targetVersion, version)) {
+            LOG.debug("Skipping node extraction. Another process already installed it.");
+          } else {
             extract(archive, targetRuntime);
+            Files.writeString(targetVersion, version);
           }
-          Files.writeString(targetDirectory.resolve(VERSION_FILENAME), version);
         } finally {
           lock.release();
         }
       } else {
-        try {
-          LOG.debug(
-            "Lock taken, waiting " +
-              EXTRACTION_LOCK_WAIT_TIME_MILLIS +
-              "ms for other process to extract node runtime."
-          );
-          Thread.sleep(EXTRACTION_LOCK_WAIT_TIME_MILLIS);
-        } catch (InterruptedException e) {
-          LOG.warn("Interrupted while waiting for another process to extract the node runtime.");
-          Thread.currentThread().interrupt();
-        }
+        waitForOtherProcess();
       }
+    }
+  }
+
+  private static void waitForOtherProcess() {
+    try {
+      LOG.debug(
+        "Lock taken, waiting {}ms for other process to extract node runtime.",
+        EXTRACTION_LOCK_WAIT_TIME_MILLIS
+      );
+      Thread.sleep(EXTRACTION_LOCK_WAIT_TIME_MILLIS);
+    } catch (InterruptedException e) {
+      LOG.warn("Interrupted while waiting for another process to extract the node runtime.");
+      Thread.currentThread().interrupt();
     }
   }
 
