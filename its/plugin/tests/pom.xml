@@ -98,36 +98,29 @@
                       <type>sonar-plugin</type>
                       <overWrite>true</overWrite>
                     </artifactItem>
+                  </artifactItems>
+                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin/target</outputDirectory>
+                  <overWriteReleases>true</overWriteReleases>
+                  <overWriteSnapshots>true</overWriteSnapshots>
+                </configuration>
+              </execution>
+              <execution>
+                <id>copy-plugin-zip</id>
+                <phase>generate-test-resources</phase>
+                <goals>
+                  <goal>copy</goal>
+                </goals>
+                <configuration>
+                  <artifactItems>
                     <artifactItem>
                       <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>win-x64</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>linux-x64</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>linux-x64-musl</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>multi</classifier>
-                      <type>sonar-plugin</type>
+                      <artifactId>sonar-javascript-plugin-zip</artifactId>
+                      <version>${project.version}</version>
+                      <type>zip</type>
                       <overWrite>true</overWrite>
                     </artifactItem>
                   </artifactItems>
-                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin/target</outputDirectory>
+                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin-zip/target</outputDirectory>
                   <overWriteReleases>true</overWriteReleases>
                   <overWriteSnapshots>true</overWriteSnapshots>
                 </configuration>
