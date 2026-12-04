@@ -48,9 +48,12 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Runs the pull request analyses of {@link PRAnalysisTest} with SQAA context collection active, and checks that both
@@ -58,8 +61,22 @@ import org.junit.jupiter.params.provider.ValueSource;
  *
  * <p>Collection is active only when the server grants the Agentic Analysis entitlement, which needs a LicenseSpring
  * license. {@link PRAnalysisTest} keeps the legacy test license, so it still covers the analysis without collection.
+ *
+ * <p>The checks differ by platform:
+ * <ul>
+ *   <li>On every platform, each analysis must record the context: the filesystem snapshot and the program metadata
+ *   that WebSensor writes. Windows paths in that context are SonarJS code, so this also runs on Windows.</li>
+ *   <li>On Linux and macOS, the scanner must also publish the context, and the server must store both items. The
+ *   server stores them with the {@code FILESYSTEM} agentic storage, to avoid needing S3 credentials in CI.</li>
+ *   <li>On Windows, the publish and storage checks are skipped. SonarQube Server does not support a shared filesystem
+ *   for agentic storage on Windows and requires S3 there. See "Run SonarQube Server from a ZIP file" in the "Deploying
+ *   on Windows" page of the SonarQube Server 2026.6 documentation. With {@code FILESYSTEM}, the server calls
+ *   {@code Files.setPosixFilePermissions}, which throws on NTFS, and it answers every upload with HTTP 500.</li>
+ * </ul>
  */
 class PRAnalysisContextCollectionTest {
+
+  private static final Logger LOG = LoggerFactory.getLogger(PRAnalysisContextCollectionTest.class);
 
   // SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the LicenseSpring staging license with "The license is not
   // correct for this edition", while 2026.6 and 2027.1 activate it. Go back to sonar.runtimeVersion once 2026.6 is
@@ -73,6 +90,12 @@ class PRAnalysisContextCollectionTest {
 
   // The server stores the uploaded context items asynchronously, in Compute Engine tasks
   private static final Duration CONTEXT_STORAGE_TIMEOUT = Duration.ofMinutes(2);
+
+  // Logged by the scanner engine, not by SonarJS, when the server rejects the context upload
+  private static final String CONTEXT_PUBLISH_FAILURE = "Failed to publish context";
+
+  // SonarQube Server supports FILESYSTEM agentic storage on Linux and macOS only: Windows requires S3
+  private static final boolean SERVER_STORES_CONTEXT = OS.current() != OS.WINDOWS;
 
   private static Orchestrator orchestrator;
 
@@ -100,13 +123,21 @@ class PRAnalysisContextCollectionTest {
       gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
       var mainWorkDir = scannerWorkDir(projectPath, Main.BRANCH);
       var mainBuildResult = scanWith(getMasterScannerIn(projectPath, projectKey), mainWorkDir);
-      assertContextStored(assertContextRecorded(mainBuildResult, mainWorkDir));
+      assertContextStored(
+        language + " " + Main.BRANCH,
+        mainBuildResult,
+        assertContextRecorded(mainBuildResult, mainWorkDir)
+      );
       assertMainBranchAnalysis(orchestrator, mainBuildResult, projectKey, language);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
       var prWorkDir = scannerWorkDir(projectPath, PR.BRANCH);
       var prBuildResult = scanWith(getBranchScannerIn(projectPath, projectKey), prWorkDir);
-      assertContextStored(assertContextRecorded(prBuildResult, prWorkDir));
+      assertContextStored(
+        language + " " + PR.BRANCH,
+        prBuildResult,
+        assertContextRecorded(prBuildResult, prWorkDir)
+      );
       assertPullRequestAnalysis(orchestrator, prBuildResult, projectKey, language);
     }
   }
@@ -162,16 +193,33 @@ class PRAnalysisContextCollectionTest {
   }
 
   /**
-   * Waits until the server has stored both recorded files. With the FILESYSTEM storage, the server writes each item
-   * to {@code context-items/<sha256>}, so the items are found by the SHA-256 of the recorded files.
+   * Checks that the scanner published the recorded context, then waits until the server has stored both recorded
+   * files. With the FILESYSTEM storage, the server writes each item to {@code context-items/<sha256>}, so the items
+   * are found by the SHA-256 of the recorded files.
+   *
+   * <p>Does nothing on Windows, where the server does not support the FILESYSTEM storage (see the class comment).
    */
-  private static void assertContextStored(Path contextDir) {
+  private static void assertContextStored(
+    String analysis,
+    BuildResult buildResult,
+    Path contextDir
+  ) {
+    if (!SERVER_STORES_CONTEXT) {
+      return;
+    }
+    // A rejected upload is only logged and does not fail the scan. Fail here, instead of waiting for the timeout.
+    BuildResultAssert.assertThat(buildResult)
+      .as("The scanner could not publish the SQAA context; see the server log for the cause")
+      .doesNotLog(CONTEXT_PUBLISH_FAILURE);
+
     var itemsDir = agenticStorageDir.resolve("context-items");
     var expectedItems = List.of(
       itemsDir.resolve(sha256(contextDir.resolve(FILESYSTEM_SNAPSHOT))),
       itemsDir.resolve(sha256(contextDir.resolve(PROGRAM_METADATA)))
     );
-    var deadline = Instant.now().plus(CONTEXT_STORAGE_TIMEOUT);
+    var start = Instant.now();
+    var storedAtFirstCheck = expectedItems.stream().filter(Files::isRegularFile).count();
+    var deadline = start.plus(CONTEXT_STORAGE_TIMEOUT);
     while (
       !expectedItems.stream().allMatch(Files::isRegularFile) && Instant.now().isBefore(deadline)
     ) {
@@ -182,6 +230,15 @@ class PRAnalysisContextCollectionTest {
         throw new IllegalStateException("Interrupted while waiting for the stored SQAA context", e);
       }
     }
+    // Temporary (JS-3043): shows in CI whether the server stores the items during the upload, so that no wait is
+    // needed. If every analysis logs 2/2 stored at the first check, replace the polling with a single check.
+    LOG.info(
+      "[SQAA context storage] {}: {}/{} item(s) stored at the first check, waited {} ms",
+      analysis,
+      storedAtFirstCheck,
+      expectedItems.size(),
+      Duration.between(start, Instant.now()).toMillis()
+    );
     assertThat(expectedItems)
       .as("SQAA context items stored by the server within %s", CONTEXT_STORAGE_TIMEOUT)
       .allSatisfy(item -> assertThat(item).isRegularFile());
