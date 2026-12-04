@@ -1,3 +1,8 @@
+---
+title: 'Upstream Sass adapter review'
+description: 'A review of the upstream sass-parser adapter that maps indented Sass to PostCSS nodes for Stylelint.'
+---
+
 # Upstream Sass adapter review
 
 PR [#8264](https://github.com/SonarSource/SonarJS/pull/8264) uses `sass-parser` to

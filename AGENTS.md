@@ -40,8 +40,9 @@ The npm packages come from your npm registry. When it is Repox, export `ARTIFACT
 
 ## Documentation
 
+- [Technical documentation](docs/index.md) and its [conventions](docs/documentation-conventions.md)
 - [Build guide](docs/BUILD.md), [CI guide](docs/CI.md) and [development setup](docs/DEV.md)
 - [Rule development guidelines](.claude/rules.md)
-- Agent skills: `.claude/skills/<name>/SKILL.md`
+- Agent skills: `.agents/skills/<name>/SKILL.md`. `.claude/skills` links to the same directory.
 - Ownership: [CODEOWNERS](.github/CODEOWNERS)
 - Rule specifications: [RSPEC](https://github.com/SonarSource/rspec)

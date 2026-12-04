@@ -1,3 +1,8 @@
+---
+title: 'Sanitization Boundaries: Protobuf To Internal Types'
+description: 'Where the AnalyzeProjectService gRPC boundary converts protobuf messages into normalized internal state.'
+---
+
 # Sanitization Boundaries: Protobuf To Internal Types
 
 ## Overview

@@ -1,3 +1,8 @@
+---
+title: 'Testing VS Code SonarLint with the latest SonarJS master build'
+description: 'How to test VS Code SonarQube for IDE with the latest SonarJS master build.'
+---
+
 # Testing VS Code SonarLint with the latest SonarJS master build
 
 This guide explains how to patch a local VS Code SonarLint installation so that JavaScript, TypeScript, and CSS analysis uses the latest SonarJS master build from Repox.

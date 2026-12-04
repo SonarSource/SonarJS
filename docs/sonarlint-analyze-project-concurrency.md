@@ -1,3 +1,8 @@
+---
+title: 'SonarLint Analyze-Project Concurrency'
+description: 'How SonarLint Core scheduling, gRPC cancellation and the Node.js analysis queue interact.'
+---
+
 # SonarLint Analyze-Project Concurrency
 
 ## Purpose

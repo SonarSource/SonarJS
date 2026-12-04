@@ -1,3 +1,8 @@
+---
+title: 'SonarJS A3S context contract'
+description: 'How SonarJS records the A3S (SQAA) analysis context and how it relates to the sensor cache.'
+---
+
 # SonarJS A3S context contract
 
 ## Recording and the sensor cache

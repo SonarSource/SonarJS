@@ -674,7 +674,7 @@ function defaultExecFileSync(command, args, options = {}) {
 export async function main(argv = process.argv.slice(2), runtime = {}) {
   if (argv.length !== 3) {
     throw new Error(
-      'Usage: node .claude/skills/peach-check/peach-issue-history.js <project-jobs.json> <peachee-root> <output.json>',
+      'Usage: node .agents/skills/peach-check/peach-issue-history.js <project-jobs.json> <peachee-root> <output.json>',
     );
   }
 
