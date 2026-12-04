@@ -25,19 +25,17 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.sonar.javascript.it.plugin.assertj.BuildResultAssert;
 import com.sonar.javascript.it.plugin.assertj.Measures;
 import com.sonar.javascript.it.plugin.assertj.MeasuresAssert;
+import com.sonar.javascript.it.plugin.sqaa.SqaaContextCollection;
 import com.sonar.orchestrator.Orchestrator;
 import com.sonar.orchestrator.build.BuildResult;
 import com.sonar.orchestrator.build.SonarScanner;
-import com.sonar.orchestrator.container.Edition;
 import com.sonar.orchestrator.junit5.OrchestratorExtension;
 import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.MavenLocation;
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
@@ -47,36 +45,12 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.sonarqube.ws.Issues;
 
-/**
- * Pull request analyses, on a server that grants SQAA context collection.
- *
- * <p>Collection is active only when the server grants the Agentic Analysis entitlement, which needs a LicenseSpring
- * license, and when the scan does not disable it with {@value #CONTEXT_COLLECTION_PROPERTY}. That scanner property
- * defaults to {@code true}. Every scan here sets it to {@code false}, except the JS/TS pull request cases that test
- * collection. So the same server covers the analysis with and without collection.
- *
- * <p>The collection checks differ by platform:
- * <ul>
- *   <li>On every platform, each analysis with collection must record the context: the filesystem snapshot and the
- *   program metadata that WebSensor writes. Windows paths in that context are SonarJS code, so this also runs on
- *   Windows. Each analysis without collection must record nothing.</li>
- *   <li>On Linux and macOS, the scanner must also publish the context, and the server must register it: under the
- *   right project, branch, analysis and kind, with both items, the hashes of the recorded files and the expected
- *   metadata, and with both items in storage. See {@link SqaaContextVerifier}. The server stores the items with the
- *   {@code FILESYSTEM} agentic storage, to avoid needing S3 credentials in CI.</li>
- *   <li>On Windows, the publish and storage checks are skipped. SonarQube Server does not support a shared filesystem
- *   for agentic storage on Windows and requires S3 there. See "Run SonarQube Server from a ZIP file" in the "Deploying
- *   on Windows" page of the SonarQube Server 2026.6 documentation. With {@code FILESYSTEM}, the server calls
- *   {@code Files.setPosixFilePermissions}, which throws on NTFS, and it answers every upload with HTTP 500.</li>
- * </ul>
- */
 class PRAnalysisTest {
 
   // This test intentionally does not reuse OrchestratorStarter.ORCHESTRATOR.
@@ -89,29 +63,6 @@ class PRAnalysisTest {
   // merging.
   private static final String SONARQUBE_VERSION = "DEV[2026.6]";
 
-  // Scanner property that turns SQAA context collection on or off for one scan
-  private static final String CONTEXT_COLLECTION_PROPERTY = "sonar.vortex.collection.enabled";
-
-  // Logged by the scanner engine, not by SonarJS, when a scan sets CONTEXT_COLLECTION_PROPERTY to false
-  private static final String CONTEXT_COLLECTION_DISABLED =
-    "A3S context collection disabled via " + CONTEXT_COLLECTION_PROPERTY;
-
-  // Logged by the scanner engine, not by SonarJS, when the server rejects the context upload
-  private static final String CONTEXT_PUBLISH_FAILURE = "Failed to publish context";
-
-  // Prefix of the directory where WebSensor records the SQAA context (filesystem snapshot and program metadata)
-  private static final String FILESYSTEM_CACHE_DIR_PREFIX = "sonarjs-filesystem-cache-";
-  private static final String FILESYSTEM_SNAPSHOT = "archive.pb.gz";
-  private static final String PROGRAM_METADATA = "analysis-metadata.pb.gz";
-
-  // SonarQube Server supports FILESYSTEM agentic storage on Linux and macOS only: Windows requires S3
-  private static final boolean SERVER_STORES_CONTEXT = OS.current() != OS.WINDOWS;
-
-  // Kind and item IDs under which WebSensor publishes the SQAA context (see FilesystemCacheContext)
-  private static final String CONTEXT_KIND = "javascript";
-  private static final String FILESYSTEM_SNAPSHOT_ITEM_ID = "filesystem-cache";
-  private static final String PROGRAM_METADATA_ITEM_ID = "analysis-metadata";
-
   // Where the server stores the SQAA context items uploaded by the scanner
   @TempDir
   static Path agenticStorageDir;
@@ -120,7 +71,7 @@ class PRAnalysisTest {
   @TempDir
   static Path agenticSecretDir;
 
-  private static SqaaContextVerifier contextVerifier;
+  private static SqaaContextCollection contextCollection;
 
   @TempDir
   private Path gitBaseDir;
@@ -141,9 +92,9 @@ class PRAnalysisTest {
 
     try (var gitExecutor = testProject.createIn(projectPath)) {
       gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
-      var mainWorkDir = scannerWorkDir(projectPath, Main.BRANCH);
+      var mainWorkDir = SqaaContextCollection.scannerWorkDir(projectPath, Main.BRANCH);
       var mainBuildResult = scanWith(
-        withContextCollection(
+        SqaaContextCollection.withCollection(
           getMasterScannerIn(projectPath, projectKey),
           collectionEnabled,
           mainWorkDir
@@ -160,9 +111,9 @@ class PRAnalysisTest {
       assertMainBranchAnalysis(orchestrator, mainBuildResult, projectKey, language);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
-      var prWorkDir = scannerWorkDir(projectPath, PR.BRANCH);
+      var prWorkDir = SqaaContextCollection.scannerWorkDir(projectPath, PR.BRANCH);
       var prBuildResult = scanWith(
-        withContextCollection(
+        SqaaContextCollection.withCollection(
           getBranchScannerIn(projectPath, projectKey),
           collectionEnabled,
           prWorkDir
@@ -181,144 +132,18 @@ class PRAnalysisTest {
     }
   }
 
-  /**
-   * A dedicated working directory per analysis, outside the project sources, so that the context files of one
-   * analysis can never be taken for those of the next one.
-   */
-  private static Path scannerWorkDir(Path projectDir, String analysis) {
-    return projectDir.resolveSibling(projectDir.getFileName() + "-scannerwork-" + analysis);
-  }
-
-  private static SonarScanner withContextCollection(
-    SonarScanner scanner,
-    boolean enabled,
-    Path workDir
-  ) {
-    return scanner
-      .setProperty(CONTEXT_COLLECTION_PROPERTY, Boolean.toString(enabled))
-      .setProperty("sonar.working.directory", workDir.toString());
-  }
-
   private static void assertContextCollection(
     BuildResult buildResult,
     Path workDir,
-    boolean enabled,
+    boolean collectionEnabled,
     String projectKey,
     String branchName,
     Path projectDir
   ) {
-    if (enabled) {
-      assertContextRegistered(
-        buildResult,
-        assertContextRecorded(buildResult, workDir),
-        projectKey,
-        branchName,
-        projectDir
-      );
+    if (collectionEnabled) {
+      contextCollection.assertCollected(buildResult, workDir, projectKey, branchName, projectDir);
     } else {
-      assertContextNotRecorded(buildResult, workDir);
-    }
-  }
-
-  /**
-   * Fails when SQAA context collection is inactive, instead of letting the cache assertions pass on the
-   * non-recording code path.
-   *
-   * @return the directory that holds the recorded filesystem snapshot and program metadata
-   */
-  private static Path assertContextRecorded(BuildResult buildResult, Path workDir) {
-    BuildResultAssert.assertThat(buildResult)
-      .doesNotLog(CONTEXT_COLLECTION_DISABLED)
-      .doesNotLog("Could not configure the JavaScript filesystem cache")
-      .doesNotLog("The JavaScript filesystem cache context was not created")
-      .doesNotLog("Could not publish the JavaScript filesystem cache context");
-
-    var contextDirs = listContextDirs(workDir);
-    assertThat(contextDirs)
-      .as(
-        "SQAA context collection is not active: no %s* directory in %s. " +
-          "Check that the LicenseSpring license is activated and grants Agentic Analysis.",
-        FILESYSTEM_CACHE_DIR_PREFIX,
-        workDir
-      )
-      .hasSize(1);
-    var contextDir = contextDirs.get(0);
-    assertThat(contextDir.resolve(FILESYSTEM_SNAPSHOT)).as("filesystem snapshot").isNotEmptyFile();
-    assertThat(contextDir.resolve(PROGRAM_METADATA)).as("program metadata").isNotEmptyFile();
-    return contextDir;
-  }
-
-  /**
-   * Fails when the scan disabled collection but still recorded the context, so that the analysis without collection
-   * stays tested even though the server grants collection.
-   */
-  private static void assertContextNotRecorded(BuildResult buildResult, Path workDir) {
-    BuildResultAssert.assertThat(buildResult).logsAtLeastOnce(CONTEXT_COLLECTION_DISABLED);
-    assertThat(listContextDirs(workDir))
-      .as("SQAA context recorded although %s is false", CONTEXT_COLLECTION_PROPERTY)
-      .isEmpty();
-  }
-
-  private static List<Path> listContextDirs(Path workDir) {
-    try (var files = Files.list(workDir)) {
-      return files
-        .filter(file -> file.getFileName().toString().startsWith(FILESYSTEM_CACHE_DIR_PREFIX))
-        .toList();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-  }
-
-  /**
-   * Checks that the scanner published the recorded context and that the server registered it with the SonarJS kind,
-   * item IDs, recorded files and metadata. The generic checks are in {@link SqaaContextVerifier}.
-   *
-   * <p>Does nothing on Windows, where the server does not support the FILESYSTEM storage (see the class comment).
-   */
-  private static void assertContextRegistered(
-    BuildResult buildResult,
-    Path contextDir,
-    String projectKey,
-    String branchName,
-    Path projectDir
-  ) {
-    if (!SERVER_STORES_CONTEXT) {
-      return;
-    }
-    // A rejected upload is only logged and does not fail the scan, so check the log first for a clear failure
-    BuildResultAssert.assertThat(buildResult)
-      .as("The scanner could not publish the SQAA context; see the server log for the cause")
-      .doesNotLog(CONTEXT_PUBLISH_FAILURE);
-
-    contextVerifier.assertContextRegistered(
-      buildResult,
-      projectKey,
-      branchName,
-      CONTEXT_KIND,
-      Map.of(
-        FILESYSTEM_SNAPSHOT_ITEM_ID,
-        contextDir.resolve(FILESYSTEM_SNAPSHOT),
-        PROGRAM_METADATA_ITEM_ID,
-        contextDir.resolve(PROGRAM_METADATA)
-      ),
-      metadata -> {
-        // The analysis configuration, which a replay needs to find the project files
-        var configuration = metadata.getAsJsonObject("configuration");
-        assertThat(configuration)
-          .as("configuration in the context metadata: %s", metadata)
-          .isNotNull();
-        assertThat(realPath(Path.of(configuration.get("baseDir").getAsString())))
-          .as("project base directory in the context metadata")
-          .isEqualTo(realPath(projectDir));
-      }
-    );
-  }
-
-  private static Path realPath(Path path) {
-    try {
-      return path.toRealPath();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      contextCollection.assertNotCollected(buildResult, workDir);
     }
   }
 
@@ -461,7 +286,7 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    var signingSecretFile = A3SContextsClient.newSigningSecretFile(agenticSecretDir);
+    contextCollection = new SqaaContextCollection(agenticStorageDir, agenticSecretDir);
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
       .setSonarVersion(SONARQUBE_VERSION)
@@ -478,28 +303,14 @@ class PRAnalysisTest {
           "consumer-plugin-*.jar"
         )
       )
-      // SQAA context collection needs the Agentic Analysis entitlement, which only a LicenseSpring license gives.
-      // The LicenseSpring license is valid for the Enterprise distribution only, not for ENTERPRISE_LW.
-      // Orchestrator still removes the bundled plugins, so the bundled JavaScript analyzer is not loaded.
-      .setEdition(Edition.ENTERPRISE)
-      .activateLicenseSpringLicense()
-      // The context items are stored in S3 by default, which needs AWS credentials. Store them locally instead.
-      .setServerProperty("sonar.agentic.storage.type", "FILESYSTEM")
-      .setServerProperty(
-        "sonar.agentic.storage.filesystem.base-dir",
-        agenticStorageDir.toAbsolutePath().toString()
-      )
-      // Lets SqaaContextVerifier sign its calls to the private SQAA context API, as system-to-system callers do
-      .setServerProperty(
-        A3SContextsClient.SIGNING_SECRET_FILE_PROPERTY,
-        signingSecretFile.toAbsolutePath().toString()
-      )
       // The Armor plugin has its own version numbers, so the pinned server version does not apply to it. Use
       // sonar.runtimeVersion again once the server version pin is removed.
       .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", "LATEST_RELEASE"))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
       );
+    // Edition, license, context storage and signing secret for SQAA context collection
+    contextCollection.configureServer(builder);
 
     for (var projectTestCase : TestProject.values()) {
       builder.restoreProfileAtStartup(FileLocation.ofClasspath(projectTestCase.getProfileFile()));
@@ -510,7 +321,7 @@ class PRAnalysisTest {
     synchronized (OrchestratorStarter.class) {
       orchestrator.start();
     }
-    contextVerifier = new SqaaContextVerifier(orchestrator, signingSecretFile, agenticStorageDir);
+    contextCollection.serverStarted(orchestrator);
   }
 
   @AfterAll
@@ -530,19 +341,17 @@ class PRAnalysisTest {
   }
 
   private static SonarScanner getScanner(Path projectDir, String projectKey) {
-    return (
-      getSonarScanner()
-        .setProjectKey(projectKey)
-        .setSourceEncoding("UTF-8")
-        .setDebugLogs(true)
-        .setSourceDirs(".")
-        .setProjectDir(projectDir.toFile())
-        .setProperty("sonar.scm.provider", "git")
-        .setProperty("sonar.scm.disabled", "false")
-        .setProperty("sonar.internal.analysis.failFast", "true")
-        // The server grants SQAA context collection, so scans opt in explicitly, see withContextCollection
-        .setProperty(CONTEXT_COLLECTION_PROPERTY, "false")
-    );
+    var scanner = getSonarScanner()
+      .setProjectKey(projectKey)
+      .setSourceEncoding("UTF-8")
+      .setDebugLogs(true)
+      .setSourceDirs(".")
+      .setProjectDir(projectDir.toFile())
+      .setProperty("sonar.scm.provider", "git")
+      .setProperty("sonar.scm.disabled", "false")
+      .setProperty("sonar.internal.analysis.failFast", "true");
+    // The server grants SQAA context collection, so scans opt in explicitly, see SqaaContextCollection.withCollection
+    return SqaaContextCollection.withCollectionDisabled(scanner);
   }
 
   private static BuildResult scanWith(SonarScanner scanner) {

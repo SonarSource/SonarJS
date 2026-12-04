@@ -14,7 +14,7 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-package com.sonar.javascript.it.plugin;
+package com.sonar.javascript.it.plugin.sqaa;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
