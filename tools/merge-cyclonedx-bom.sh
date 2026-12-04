@@ -99,6 +99,9 @@ if [[ "$actual_sha256" != "$sha256" ]]; then
   exit 1
 fi
 
+# The CycloneDX CLI (.NET) needs no ICU culture data.
+export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+
 "$cli" merge --hierarchical \
   --input-files "$maven_bom" "$npm_bom" \
   --output-file "$output" \

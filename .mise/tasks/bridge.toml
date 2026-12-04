@@ -1,0 +1,36 @@
+["deps:bridge"]
+description = "Install the npm packages of the root package-lock.json"
+depends = ["deps:repox-warn"]
+run = "npm ci --prefer-offline --no-audit --no-fund"
+
+["doctor:build:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["build:bridge"]
+description = "Generate the rule metadata and compile the analysis server and its tests (no tests)"
+run = "npm run bbf"
+
+["doctor:test:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["test:bridge"]
+description = "Compile and run the analysis server unit tests"
+run = ["npm run generate-meta", "npm run bridge:compile", "npm run bridge:test:js"]
+
+["doctor:coverage:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["coverage:bridge"]
+description = "Compile and run the analysis server unit tests with coverage reports in coverage/js"
+run = ["npm run generate-meta", "npm run bridge:compile", "npm run bridge:test:cov"]
+
+["doctor:lint:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = 'test -x node_modules/.bin/knip' }
+
+["lint:bridge"]
+description = "Find unused files, exports and npm dependencies with knip"
+run = ["npm run bbf", "npx knip --no-gitignore"]
