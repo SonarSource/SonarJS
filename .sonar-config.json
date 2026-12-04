@@ -1,0 +1,9 @@
+{
+  "projects": [
+    {
+      "projectKey": "org.sonarsource.javascript:javascript",
+      "path": ".",
+      "serverUrl": "https://next.sonarqube.com/sonarqube/"
+    }
+  ]
+}
