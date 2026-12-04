@@ -1,3 +1,8 @@
+---
+title: 'Peach Main Analysis'
+description: 'The nightly Peach Main Analysis workflow and how to triage its failures.'
+---
+
 # Peach Main Analysis
 
 The **Peach Main Analysis** is a scheduled GitHub Actions workflow (`main-analysis.yml`) in the

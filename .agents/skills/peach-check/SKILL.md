@@ -7,14 +7,14 @@ allowed-tools: Bash(gh auth status:*), Bash(gh run list:*), Bash(gh api:*), Bash
 
 # Peach Main Analysis Check
 
-Canonical instructions for this skill live in `.claude/skills/peach-check/INSTRUCTIONS.md`
+Canonical instructions for this skill live in `.agents/skills/peach-check/INSTRUCTIONS.md`
 relative to the SonarJS repository root.
 
 Before doing anything else:
 
-1. Read `.claude/skills/peach-check/INSTRUCTIONS.md`.
+1. Read `.agents/skills/peach-check/INSTRUCTIONS.md`.
 2. Follow that file verbatim.
-3. Treat `.claude/skills/peach-check/peach-issue-history.js` as the canonical issue-history
+3. Treat `.agents/skills/peach-check/peach-issue-history.js` as the canonical issue-history
    implementation for this skill.
 
 Do not duplicate or fork the instructions in this wrapper.

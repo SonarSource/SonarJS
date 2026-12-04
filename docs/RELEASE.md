@@ -1,3 +1,8 @@
+---
+title: 'Release Guide'
+description: 'How the SonarJS analyzer and the ESLint plugin are released.'
+---
+
 # Release Guide
 
 The automated SonarJS analyzer release publishes the standard SonarQube plugin. SonarQube Server,

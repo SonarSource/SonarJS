@@ -1,0 +1,41 @@
+---
+title: 'SonarJS documentation'
+description: 'Lists the documents in docs.'
+---
+
+# SonarJS documentation
+
+- [Documentation conventions](documentation-conventions.md)
+- [SonarJS A3S context contract](a3s-context.md)
+- [Architecture reading map for coding agents](agent-architecture.md)
+- [Supporting New TC39 Proposals and Syntax in Babel](babel-new-syntax-support.md)
+- [Branded ProgramOptions Type Safety](branded-program-options.md)
+- [SonarJS Build](BUILD.md)
+- [SonarJS CI Reference](CI.md)
+- [SonarJS Custom Rules API Changelog](custom-rules/CUSTOM_RULES_API_CHANGELOG.md)
+- [Legacy Custom Rules API](custom-rules/CUSTOM_RULES_LEGACY.md)
+- [EslintHook API (Recommended)](custom-rules/ESLINT_HOOKS.md)
+- [Developer Guide](DEV.md)
+- [File Classification for Rule Selection](file-classification.md)
+- [File Stores](file-stores.md)
+- [Generated Source Detection](generated-sources.md)
+- [Gitar review and merge policy](gitar.md)
+- [gRPC Analyze-Project Migration](grpc-analyze-project-migration.md)
+- [JavaScript/TypeScript Framework File Extensions](js-ts-framework-file-extensions.md)
+- [Node.js Analysis Caches And File Stores](node-analysis-caches.md)
+- [Peach Main Analysis](peach-main-analysis.md)
+- [Release Guide](RELEASE.md)
+- [RSPEC Sync Requirements](rspec-sync-requirements.md)
+- [Rule Configuration Patterns](rule-configuration-patterns.md)
+- [S6747 JSX property exception survey](rule-research/S6747-jsx-property-exception-survey.md)
+- [Sanitization Boundaries: Protobuf To Internal Types](sanitization-boundaries.md)
+- [Upstream Sass adapter review](sass-parser-upstream-review.md)
+- [SonarQube Sensor Cache](sonar-cache.md)
+- [SonarLint Analyze-Project Concurrency](sonarlint-analyze-project-concurrency.md)
+- [SonarQube ↔ SonarJS Version Matrix](SONARQUBE_VERSION_MATRIX.md)
+- [TypeScript Program Creation: Undocumented Behaviors and Pitfalls](typescript-program-creation-guide.md)
+- [TypeScript Program Performance Comparison](typescript-program-performance-comparison.md)
+- [Virtual Filesystem for Testing](virtual-filesystem-testing.md)
+- [Testing VS Code SonarLint with the latest SonarJS master build](vscode-sonarlint-master-build.md)
+- [Type-aware analysis of Vue scripts](vue-type-aware-analysis.md)
+- [Tips for windows users](windows.md)

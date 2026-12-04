@@ -1,3 +1,8 @@
+---
+title: 'SonarJS Custom Rules API Changelog'
+description: 'The changes to the SonarJS custom rules API that can affect external plugin developers.'
+---
+
 # SonarJS Custom Rules API Changelog
 
 This document tracks all changes to the SonarJS Custom Rules API that may impact external plugin developers.
