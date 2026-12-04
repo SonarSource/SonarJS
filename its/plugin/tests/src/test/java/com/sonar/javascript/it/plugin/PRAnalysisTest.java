@@ -37,9 +37,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -70,8 +67,10 @@ import org.sonarqube.ws.Issues;
  *   <li>On every platform, each analysis with collection must record the context: the filesystem snapshot and the
  *   program metadata that WebSensor writes. Windows paths in that context are SonarJS code, so this also runs on
  *   Windows. Each analysis without collection must record nothing.</li>
- *   <li>On Linux and macOS, the scanner must also publish the context, and the server must store both items. The
- *   server stores them with the {@code FILESYSTEM} agentic storage, to avoid needing S3 credentials in CI.</li>
+ *   <li>On Linux and macOS, the scanner must also publish the context, and the server must register it: under the
+ *   right project, branch, analysis and kind, with both items, the hashes of the recorded files and the expected
+ *   metadata, and with both items in storage. See {@link SqaaContextVerifier}. The server stores the items with the
+ *   {@code FILESYSTEM} agentic storage, to avoid needing S3 credentials in CI.</li>
  *   <li>On Windows, the publish and storage checks are skipped. SonarQube Server does not support a shared filesystem
  *   for agentic storage on Windows and requires S3 there. See "Run SonarQube Server from a ZIP file" in the "Deploying
  *   on Windows" page of the SonarQube Server 2026.6 documentation. With {@code FILESYSTEM}, the server calls
@@ -108,9 +107,20 @@ class PRAnalysisTest {
   // SonarQube Server supports FILESYSTEM agentic storage on Linux and macOS only: Windows requires S3
   private static final boolean SERVER_STORES_CONTEXT = OS.current() != OS.WINDOWS;
 
+  // Kind and item IDs under which WebSensor publishes the SQAA context (see FilesystemCacheContext)
+  private static final String CONTEXT_KIND = "javascript";
+  private static final String FILESYSTEM_SNAPSHOT_ITEM_ID = "filesystem-cache";
+  private static final String PROGRAM_METADATA_ITEM_ID = "analysis-metadata";
+
   // Where the server stores the SQAA context items uploaded by the scanner
   @TempDir
   static Path agenticStorageDir;
+
+  // Holds the instance secret the server derives the key of the signed private SQAA context API from
+  @TempDir
+  static Path agenticSecretDir;
+
+  private static SqaaContextVerifier contextVerifier;
 
   @TempDir
   private Path gitBaseDir;
@@ -139,7 +149,14 @@ class PRAnalysisTest {
           mainWorkDir
         )
       );
-      assertContextCollection(mainBuildResult, mainWorkDir, collectionEnabled);
+      assertContextCollection(
+        mainBuildResult,
+        mainWorkDir,
+        collectionEnabled,
+        projectKey,
+        Main.BRANCH,
+        projectPath
+      );
       assertMainBranchAnalysis(orchestrator, mainBuildResult, projectKey, language);
 
       gitExecutor.execute(git -> git.checkout().setName(PR.BRANCH));
@@ -151,7 +168,15 @@ class PRAnalysisTest {
           prWorkDir
         )
       );
-      assertContextCollection(prBuildResult, prWorkDir, collectionEnabled);
+      // The server registers a pull request analysis under the pull request key
+      assertContextCollection(
+        prBuildResult,
+        prWorkDir,
+        collectionEnabled,
+        projectKey,
+        PR.BRANCH,
+        projectPath
+      );
       assertPullRequestAnalysis(orchestrator, prBuildResult, projectKey, language);
     }
   }
@@ -177,10 +202,19 @@ class PRAnalysisTest {
   private static void assertContextCollection(
     BuildResult buildResult,
     Path workDir,
-    boolean enabled
+    boolean enabled,
+    String projectKey,
+    String branchName,
+    Path projectDir
   ) {
     if (enabled) {
-      assertContextStored(buildResult, assertContextRecorded(buildResult, workDir));
+      assertContextRegistered(
+        buildResult,
+        assertContextRecorded(buildResult, workDir),
+        projectKey,
+        branchName,
+        projectDir
+      );
     } else {
       assertContextNotRecorded(buildResult, workDir);
     }
@@ -236,16 +270,18 @@ class PRAnalysisTest {
   }
 
   /**
-   * Checks that the scanner published the recorded context and that the server stored both recorded files. With the
-   * FILESYSTEM storage, the server writes each item to {@code context-items/<sha256>}, so the items are found by the
-   * SHA-256 of the recorded files.
-   *
-   * <p>The server writes the items while it handles the upload, before the scan ends, so a single check is enough.
-   * In CI, all analyses found both items at the first check.
+   * Checks that the scanner published the recorded context and that the server registered it with the SonarJS kind,
+   * item IDs, recorded files and metadata. The generic checks are in {@link SqaaContextVerifier}.
    *
    * <p>Does nothing on Windows, where the server does not support the FILESYSTEM storage (see the class comment).
    */
-  private static void assertContextStored(BuildResult buildResult, Path contextDir) {
+  private static void assertContextRegistered(
+    BuildResult buildResult,
+    Path contextDir,
+    String projectKey,
+    String branchName,
+    Path projectDir
+  ) {
     if (!SERVER_STORES_CONTEXT) {
       return;
     }
@@ -254,24 +290,35 @@ class PRAnalysisTest {
       .as("The scanner could not publish the SQAA context; see the server log for the cause")
       .doesNotLog(CONTEXT_PUBLISH_FAILURE);
 
-    var itemsDir = agenticStorageDir.resolve("context-items");
-    var expectedItems = List.of(
-      itemsDir.resolve(sha256(contextDir.resolve(FILESYSTEM_SNAPSHOT))),
-      itemsDir.resolve(sha256(contextDir.resolve(PROGRAM_METADATA)))
+    contextVerifier.assertContextRegistered(
+      buildResult,
+      projectKey,
+      branchName,
+      CONTEXT_KIND,
+      Map.of(
+        FILESYSTEM_SNAPSHOT_ITEM_ID,
+        contextDir.resolve(FILESYSTEM_SNAPSHOT),
+        PROGRAM_METADATA_ITEM_ID,
+        contextDir.resolve(PROGRAM_METADATA)
+      ),
+      metadata -> {
+        // The analysis configuration, which a replay needs to find the project files
+        var configuration = metadata.getAsJsonObject("configuration");
+        assertThat(configuration)
+          .as("configuration in the context metadata: %s", metadata)
+          .isNotNull();
+        assertThat(realPath(Path.of(configuration.get("baseDir").getAsString())))
+          .as("project base directory in the context metadata")
+          .isEqualTo(realPath(projectDir));
+      }
     );
-    assertThat(expectedItems)
-      .as("SQAA context items stored by the server when the scan ends")
-      .allSatisfy(item -> assertThat(item).isRegularFile());
   }
 
-  private static String sha256(Path file) {
+  private static Path realPath(Path path) {
     try {
-      var digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
-      return HexFormat.of().formatHex(digest);
+      return path.toRealPath();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException(e);
     }
   }
 
@@ -414,6 +461,7 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
+    var signingSecretFile = A3SContextsClient.newSigningSecretFile(agenticSecretDir);
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
       .setSonarVersion(SONARQUBE_VERSION)
@@ -441,6 +489,11 @@ class PRAnalysisTest {
         "sonar.agentic.storage.filesystem.base-dir",
         agenticStorageDir.toAbsolutePath().toString()
       )
+      // Lets SqaaContextVerifier sign its calls to the private SQAA context API, as system-to-system callers do
+      .setServerProperty(
+        A3SContextsClient.SIGNING_SECRET_FILE_PROPERTY,
+        signingSecretFile.toAbsolutePath().toString()
+      )
       // The Armor plugin has its own version numbers, so the pinned server version does not apply to it. Use
       // sonar.runtimeVersion again once the server version pin is removed.
       .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", "LATEST_RELEASE"))
@@ -457,6 +510,7 @@ class PRAnalysisTest {
     synchronized (OrchestratorStarter.class) {
       orchestrator.start();
     }
+    contextVerifier = new SqaaContextVerifier(orchestrator, signingSecretFile, agenticStorageDir);
   }
 
   @AfterAll
