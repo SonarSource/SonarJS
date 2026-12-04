@@ -1,3 +1,73 @@
+[settings]
+task.run_auto_install = false
+env_shell_expand = false
+
+[vars]
+repox_ready = '''(
+  fail=0
+  if [ -z "${ARTIFACTORY_ACCESS_TOKEN:-}" ]; then
+    echo "Repox: ARTIFACTORY_ACCESS_TOKEN is not set. Export your Repox access token: export ARTIFACTORY_ACCESS_TOKEN=<token>" >&2
+    fail=1
+  else
+    code=$(printf 'Authorization: Bearer %s\n' "$ARTIFACTORY_ACCESS_TOKEN" | curl -s -o /dev/null -I --max-time 5 -H @- -w '%{http_code}' https://repox.jfrog.io/artifactory/api/system/ping) || :
+    case "$code" in
+      200) ;;
+      401|403) echo "Repox: the token in ARTIFACTORY_ACCESS_TOKEN is rejected (HTTP $code). Create a new access token in Repox and export it." >&2; fail=1 ;;
+      *) echo "Repox: repox.jfrog.io is not reachable (HTTP $code). Check your network and VPN connection." >&2; fail=1 ;;
+    esac
+  fi
+  exit "$fail"
+)'''
+npm_ready = 'test -x node_modules/.bin/tsx'
+maven_ready = 'mvn -o -q -N validate'
+its_orchestrator = '${ORCHESTRATOR_CONFIG_URL:+"-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL"} ${ORCHESTRATOR_HOME:+"-Dorchestrator.home=$ORCHESTRATOR_HOME"}'
+its_args = '-DskipTests=false "-Dsonar.runtimeVersion=${SONAR_RUNTIME_VERSION:-LATEST_RELEASE}" ${ITS_TESTS:+"-Dtest=$ITS_TESTS"} -B -e -V'
+
+[task_templates.doctor-check]
+shell = "bash -c"
+run = 'if {{ vars.check }}{% if vars.cache is defined %} && { { {{ vars.cache }}; } >/dev/null 2>&1 || {{ vars.repox_ready }}; }{% endif %}; then echo ready; else echo blocked >&2; exit 1; fi'
+
+[task_templates.eslint-its]
+dir = "its/eslint{{ vars.eslint }}-plugin-sonarjs"
+depends = ["deps:repox-warn"]
+env = { "npm_config_//repox.jfrog.io/artifactory/api/npm/:_authToken" = "{{ get_env(name='ARTIFACTORY_ACCESS_TOKEN', default='') }}" }
+run = ["npm install --ignore-scripts --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 --fetch-retries=3", "npx tsc --noEmit", "npm run test"]
+
+[tasks.doctor]
+description = "Check the tools for the repository task groups"
+usage = 'arg "[task]" help="Check this task group, for example test:bridge or test:its"'
+shell = "bash -c"
+run = 'mise run --quiet --skip-tools --continue-on-error --output prefix "doctor:${usage_task:-**}"'
+
+[tasks.deps]
+description = "Install the npm packages that the tasks use"
+depends = ["deps:bridge"]
+
+[tasks."deps:repox"]
+description = "Check the Repox token and the Repox connection"
+shell = "bash -c"
+run = "{{ vars.repox_ready }}"
+
+[tasks."deps:repox-warn"]
+description = "Warn when the Repox access token is missing"
+shell = "bash -c"
+run = '''
+if [ -z "${ARTIFACTORY_ACCESS_TOKEN:-}" ]; then
+  printf '%s\n' "Warning: ARTIFACTORY_ACCESS_TOKEN is unset. Set it with: export ARTIFACTORY_ACCESS_TOKEN='<your-token>'" >&2
+fi
+'''
+
+[task_config]
+includes = [".mise/tasks/*.toml"]
+
+[hooks]
+# Run postinstall steps only after mise install succeeds.
+postinstall = '''
+if [ -z "$CI" ] && mise --no-hooks --silent install --dry-run-code; then
+  mise run deps
+fi
+'''
+
 [tools]
 java = "21.0"
 maven = "3.9"

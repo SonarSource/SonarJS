@@ -1,0 +1,15 @@
+["doctor:test:ruling"]
+extends = "doctor-check"
+vars = { check = 'node --version && java -version && mvn --version', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
+
+["test:ruling:bridge"]
+description = "Run the JS/TS ruling on the analysis server (needs the its/sources submodule or the filesystem snapshots)"
+run = ["npm run generate-meta", "npm run proto:generate", "npm run ruling:cache"]
+
+["test:ruling:plugin"]
+description = "Run the ruling in SonarQube on the installed plugin"
+dir = "its/ruling"
+shell = "bash -c"
+env = { ITS_TESTS = "RulingTest" }
+# Fixed parallelism: all CPUs of a large runner overload the shared SonarQube and Node.js workload.
+run = 'mvn {{ vars.its_orchestrator }} test {{ vars.its_args }} -Dmaven.test.redirectTestOutputToFile=false -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=8'
