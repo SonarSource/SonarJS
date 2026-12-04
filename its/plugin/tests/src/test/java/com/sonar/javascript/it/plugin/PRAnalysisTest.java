@@ -58,11 +58,6 @@ class PRAnalysisTest {
   // and we do not want that extra configuration to leak into the rest of the suite.
   private static Orchestrator orchestrator;
 
-  // Temporary: SonarQube Server 2026.5.6 (LATEST_RELEASE) rejects the LicenseSpring staging license with "The license
-  // is not correct for this edition", while 2026.6 and 2027.1 activate it. Replace with sonar.runtimeVersion before
-  // merging.
-  private static final String SONARQUBE_VERSION = "DEV[2026.6]";
-
   // Where the server stores the SQAA context items uploaded by the scanner
   @TempDir
   static Path agenticStorageDir;
@@ -287,9 +282,10 @@ class PRAnalysisTest {
   @BeforeAll
   static void startOrchestrator() {
     contextCollection = new SqaaContextCollection(agenticStorageDir, agenticSecretDir);
+    var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
-      .setSonarVersion(SONARQUBE_VERSION)
+      .setSonarVersion(version)
       // The shared suite orchestrator may already be running on the default web port.
       // Reserve a dedicated port for this private instance to avoid test order dependent clashes.
       .setServerProperty("sonar.web.port", Integer.toString(TestUtils.findOpenPort()))
@@ -303,9 +299,7 @@ class PRAnalysisTest {
           "consumer-plugin-*.jar"
         )
       )
-      // The Armor plugin has its own version numbers, so the pinned server version does not apply to it. Use
-      // sonar.runtimeVersion again once the server version pin is removed.
-      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", "LATEST_RELEASE"))
+      .addPlugin(MavenLocation.of("com.sonarsource.armor", "sonar-jasmin-plugin", version))
       .addPlugin(
         MavenLocation.of("org.sonarsource.config", "sonar-config-plugin", "LATEST_RELEASE")
       );
