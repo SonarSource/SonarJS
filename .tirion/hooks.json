@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "shell",
+        "hooks": [
+          {
+            "type": "command",
+            "id": "sonarjs-pre-push",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/pre-push.sh",
+            "timeout": 900,
+            "onFailure": "continue",
+            "statusMessage": "Running pre-push checks"
+          }
+        ]
+      }
+    ]
+  }
+}
