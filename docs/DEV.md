@@ -2,12 +2,7 @@
 
 ## Prerequisites
 
-To work on this project, it is required to have the following tools installed:
-
-- [JDK 17](https://docs.aws.amazon.com/corretto/latest/corretto-17-ug/what-is-corretto-17.html)
-- [Node.js](https://nodejs.org/en) >= 22
-- [npm](https://www.npmjs.com/) >= 8
-- [Maven](https://maven.apache.org/) >= 3.8
+Install [mise](https://mise.jdx.dev/), then run `mise install` from the repository root. It installs the JDK, Node.js and Maven versions of [`mise.toml`](../mise.toml) and the npm packages. Run `mise run doctor` to check the setup, and `mise tasks` to list the build and test tasks.
 
 ### RSPEC Access
 

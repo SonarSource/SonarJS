@@ -1,0 +1,42 @@
+["doctor:test:its"]
+extends = "doctor-check"
+vars = { check = 'java -version && mvn --version && bash --version', cache = '{{ vars.maven_ready }}' }
+
+["test:its:sonarlint"]
+description = "Run the SonarQube for IDE integration tests on the installed plugin"
+shell = "bash -c"
+run = 'mvn -f its/plugin/sonarlint-tests/pom.xml {{ vars.its_args }} verify surefire-report:report'
+
+["test:its:plugin"]
+description = "Run the SonarQube plugin integration tests on the installed plugin"
+shell = "bash -c"
+run = [
+  'mvn -B package -f its/plugin/plugins/consumer-plugin/pom.xml',
+  'mvn {{ vars.its_orchestrator }} -f its/plugin/tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
+]
+
+["test:its:fast"]
+description = "Run the fast SonarQube plugin integration tests on the installed plugin"
+shell = "bash -c"
+run = [
+  'mvn -B package -f its/plugin/plugins/pom.xml',
+  'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
+]
+
+["test:its:fast-without-node"]
+description = "Run the fast integration tests that do not need Node.js (no ESLint custom rules)"
+shell = "bash -c"
+env = { ITS_TESTS = "!EslintCustomRulesTest" }
+run = [
+  "mvn -B package -f its/plugin/plugins/pom.xml --projects '!org.sonarsource.javascript:eslint-custom-rules-plugin'",
+  'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
+]
+
+["test:its:embedded-node"]
+description = "Check that the analyzer uses its embedded Node.js when no Node.js is on the PATH"
+shell = "bash -c"
+env = { ITS_TESTS = "EmbeddedNodeTest" }
+run = [
+  "if command -v node; then echo 'Remove Node.js from the PATH to run this test.' >&2; exit 1; fi",
+  'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify',
+]
