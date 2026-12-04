@@ -1,0 +1,23 @@
+["doctor:build:plugin"]
+extends = "doctor-check"
+vars = { check = 'java -version && mvn --version && node --version', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
+
+["build:plugin"]
+description = "Build the Java plugin, run the Java unit tests and install the plugin in the local Maven repository"
+run = "mvn install -Psbom -T1C"
+
+["deploy:plugin"]
+description = "Build, sign and deploy the Java plugin (CI only)"
+run = "mvn deploy -Pdeploy-sonarsource,coverage,sign,release,sbom,license-regeneration -T1C"
+
+["doctor:generate:plugin"]
+extends = "doctor-check"
+vars = { check = 'java -version && mvn --version && node --version', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
+
+["generate:plugin:rspec"]
+description = "Refresh the tracked rule data from RSPEC"
+run = "npm run rspec:refresh"
+
+["generate:plugin:licenses"]
+description = "Regenerate the npm dependency licenses"
+run = "npm run license-regeneration"
