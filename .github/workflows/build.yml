@@ -925,6 +925,9 @@ jobs:
           secrets: |
             development/github/token/licenses-ro token | licenses_token;
             development/artifactory-edge-prod/token/{REPO_OWNER_NAME_DASH}-private-reader access_token | ORCHESTRATOR_ACCESS_TOKEN;
+            development/kv/data/agentic/e2e-licensespring-staging license | licensespring_license;
+            development/kv/data/agentic/e2e-licensespring-staging api_key | licensespring_api_key;
+            development/kv/data/agentic/e2e-licensespring-staging shared_key | licensespring_shared_key;
       - &configure_orchestrator
         name: Configure production Orchestrator
         shell: bash
@@ -950,9 +953,16 @@ jobs:
           mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
           mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
           mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-        env:
+        # Shared by every step that runs its/plugin/tests. Steps that test a plugin artifact with an embedded Node.js
+        # set SONARJS_ARTIFACT in their script, since an alias cannot add keys to the mapping.
+        env: &plugin_qa_env
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
+          LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
+          SQ_LICENSESPRING_ENV: staging
+          SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
+          SQ_LICENSESPRING_SHARED_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_shared_key }}
       - *clean_sonarjs_m2
 
   plugin_qa_fast_with_node:
@@ -1031,13 +1041,11 @@ jobs:
       - uses: ./.github/actions/orchestrator-cache
       - name: Run Plugin QA without Node
         run: |
+          export SONARJS_ARTIFACT=multi
           mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
           mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
           mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-        env:
-          SONARSOURCE_QA: true
-          SONARJS_ARTIFACT: multi
-          GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
+        env: *plugin_qa_env
       - *clean_sonarjs_m2
 
   # DEV tests run only on nightly schedule to avoid constant downloads
@@ -1065,13 +1073,11 @@ jobs:
           enabled: 'false'
       - name: Run Plugin QA without Node (DEV)
         run: |
+          export SONARJS_ARTIFACT=multi
           mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
           mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
           mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
-        env:
-          SONARSOURCE_QA: true
-          SONARJS_ARTIFACT: multi
-          GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
+        env: *plugin_qa_env
       - *clean_sonarjs_m2
 
   minimal_ubuntu_analyzer_check:
@@ -1165,13 +1171,11 @@ jobs:
       - name: Run Plugin QA without Node
         shell: bash
         run: |
+          export SONARJS_ARTIFACT=linux-x64-musl
           setpriv --reuid=sonar --regid=sonar --init-groups -- mvn package -f its/plugin/plugins/consumer-plugin/pom.xml -B
           setpriv --reuid=sonar --regid=sonar --init-groups -- mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
           setpriv --reuid=sonar --regid=sonar --init-groups -- mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-        env:
-          SONARSOURCE_QA: true
-          SONARJS_ARTIFACT: linux-x64-musl
-          GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
+        env: *plugin_qa_env
       - *clean_sonarjs_m2
 
   plugin_qa_fast_without_node:
@@ -1315,9 +1319,7 @@ jobs:
 
           mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
           mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dtest="$TEST_PATTERN" -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-        env:
-          SONARSOURCE_QA: true
-          GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
+        env: *plugin_qa_env
       - *clean_sonarjs_m2
 
   plugin_qa_sonarlint_win:
