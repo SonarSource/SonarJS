@@ -89,7 +89,9 @@ lcov.info
 .claude/*
 !.claude/*.md
 !.claude/skills
+!.claude/settings.json
 
 .codex/*
+!.codex/hooks.json
 .mcp.json
 packages/ruling/filesystem-cache/

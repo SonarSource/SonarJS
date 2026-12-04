@@ -22,6 +22,8 @@ Run the smallest `mise` check that covers the files you changed. CI runs the sam
 - `packages/ruling/`: `mise run test:ruling:bridge`. `its/ruling/`: `mise run test:ruling:plugin`, after `mise run build:plugin`.
 - `.github/`: `mise run test:ci`.
 
+Run `git push` as a separate command. Do not chain it with an edit or a commit. The pre-push agent hook checks the files before the command starts.
+
 Export `ARTIFACTORY_ACCESS_TOKEN` before `mise install` to get the npm packages from Repox. Without it, npm uses your own npm registry.
 
 ## Constraints
