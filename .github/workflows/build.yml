@@ -956,7 +956,7 @@ jobs:
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
-          # PRAnalysisContextCollectionTest activates a LicenseSpring staging license to test SQAA context collection
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
           LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
           SQ_LICENSESPRING_ENV: staging
           SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
@@ -1046,7 +1046,7 @@ jobs:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
-          # PRAnalysisContextCollectionTest activates a LicenseSpring staging license to test SQAA context collection
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
           LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
           SQ_LICENSESPRING_ENV: staging
           SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
@@ -1085,7 +1085,7 @@ jobs:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
-          # PRAnalysisContextCollectionTest activates a LicenseSpring staging license to test SQAA context collection
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
           LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
           SQ_LICENSESPRING_ENV: staging
           SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
@@ -1190,7 +1190,7 @@ jobs:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: linux-x64-musl
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
-          # PRAnalysisContextCollectionTest activates a LicenseSpring staging license to test SQAA context collection
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
           LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
           SQ_LICENSESPRING_ENV: staging
           SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
@@ -1341,7 +1341,7 @@ jobs:
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
-          # PRAnalysisContextCollectionTest activates a LicenseSpring staging license to test SQAA context collection
+          # PRAnalysisTest activates a LicenseSpring staging license to test SQAA context collection
           LICENSESPRING_LICENSE_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_license }}
           SQ_LICENSESPRING_ENV: staging
           SQ_LICENSESPRING_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).licensespring_api_key }}
