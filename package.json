@@ -183,7 +183,7 @@
       "minimatch": "$minimatch"
     },
     "package-manifest-generator": {
-      "glob": "13.0.7",
+      "glob": "$glob",
       "minimatch": "$minimatch"
     },
     "sass-parser": {
