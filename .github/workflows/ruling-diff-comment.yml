@@ -144,7 +144,7 @@ jobs:
           ref: ${{ inputs.head-sha || github.sha }}
           fetch-depth: 2
           submodules: true
-      - uses: SonarSource/mise-action-wrapper@058f4c006a2dd0dc3152f37d019bae6c65093b59 # 2.2.0
+      - uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
         with:
           version: 2026.11.14
           install_args: node
