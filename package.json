@@ -139,7 +139,7 @@
     "eslint-plugin-unicorn": "65.0.1",
     "eslint-plugin-vue": "10.13.0",
     "functional-red-black-tree": "1.0.1",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "htmlparser2": "12.0.0",
     "jsx-ast-utils-x": "0.1.0",
     "lodash.merge": "4.6.2",
