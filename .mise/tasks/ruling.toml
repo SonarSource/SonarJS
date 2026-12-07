@@ -1,9 +1,15 @@
+["deps:ruling-sources-warn"]
+description = "Warn when the its/sources/projects submodule is not loaded"
+shell = "bash -c"
+run = "{{ vars.ruling_sources_warn }}"
+
 ["doctor:test:ruling"]
 extends = "doctor-check"
-vars = { check = 'node --version && java -version && mvn --version && {{ vars.maven_settings_ready }}', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
+vars = { check = 'node --version && java -version && mvn --version && {{ vars.maven_settings_ready }} && {{ vars.ruling_sources_warn }}', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
 
 ["test:ruling:bridge"]
 description = "Run the JS/TS ruling on the analysis server (needs the its/sources submodule or the filesystem snapshots)"
+depends = ["deps:ruling-sources-warn"]
 run = ["npm run generate-meta", "npm run proto:generate", "npm run ruling:cache"]
 
 ["test:ruling:plugin"]
