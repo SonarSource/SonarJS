@@ -1,0 +1,30 @@
+["doctor:build:eslint-plugin"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["build:eslint-plugin"]
+description = "Type-check and pack eslint-plugin-sonarjs into lib/"
+run = "npm run eslint-plugin:build"
+
+["doctor:test:eslint-plugin"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = 'test -d its/eslint8-plugin-sonarjs/node_modules && test -d its/eslint9-plugin-sonarjs/node_modules && test -d its/eslint10-plugin-sonarjs/node_modules' }
+
+["test:eslint-plugin"]
+description = "Test the eslint-plugin-sonarjs tarball with ESLint 8, 9 and 10"
+depends = ["test:eslint-plugin:*"]
+
+["test:eslint-plugin:eslint8"]
+description = "Test the eslint-plugin-sonarjs tarball with ESLint 8"
+extends = "eslint-its"
+vars = { eslint = "8" }
+
+["test:eslint-plugin:eslint9"]
+description = "Test the eslint-plugin-sonarjs tarball with ESLint 9"
+extends = "eslint-its"
+vars = { eslint = "9" }
+
+["test:eslint-plugin:eslint10"]
+description = "Test the eslint-plugin-sonarjs tarball with ESLint 10"
+extends = "eslint-its"
+vars = { eslint = "10" }

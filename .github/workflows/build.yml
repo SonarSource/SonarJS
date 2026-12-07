@@ -66,7 +66,7 @@ jobs:
       - name: Compute JS test hash for skip caching
         id: compute-js-hash
         run: |
-          HASH=$(find .github/workflows/build.yml mise.toml packages patches sonar-plugin/javascript-checks/src/main/resources/org/sonar/l10n/javascript/rules sonar-plugin/css/src/test/resources/default-stylesheet-suffixes.json tools typings .nycrc package.json package-lock.json server.mjs -type f 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          HASH=$(find .github/workflows/build.yml mise.toml .mise packages patches sonar-plugin/javascript-checks/src/main/resources/org/sonar/l10n/javascript/rules sonar-plugin/css/src/test/resources/default-stylesheet-suffixes.json tools typings .nycrc package.json package-lock.json server.mjs -type f 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
           echo "hash=$HASH" >> $GITHUB_OUTPUT
           echo "Computed JS test hash: $HASH"
       - name: Compute Maven hash for cache key
@@ -187,7 +187,7 @@ jobs:
       - &npm_cache_install
         if: *npm_cache_miss
         name: Install NPM dependencies
-        run: npm ci
+        run: mise run deps:bridge
 
   populate_npm_cache_win:
     runs-on: warp-custom-windows-2022-s
@@ -281,9 +281,9 @@ jobs:
             development/kv/data/sign key | SIGN_KEY;
             development/kv/data/sign passphrase | PGP_PASSPHRASE;
       - name: Regenerate NPM dependency licenses
-        run: npm run license-regeneration
+        run: mise run generate:plugin:licenses
       - name: Build, test and deploy Maven artifacts
-        run: mvn deploy -Pdeploy-sonarsource,coverage,sign,release,sbom,license-regeneration -T1C
+        run: mise run deploy:plugin
         env:
           MAVEN_ARGS: ''
           ARTIFACTORY_URL: https://repox.jfrog.io/artifactory
@@ -387,7 +387,7 @@ jobs:
       - *cyclonedx_cli_cache
       - *config_maven
       - name: Build and test Maven (no deploy)
-        run: mvn verify -Psbom -T1C
+        run: mise run build:plugin
       - *clean_sonarjs_m2
 
   prepare_rspec_rule_data:
@@ -419,7 +419,7 @@ jobs:
           secrets: |
             development/github/token/{REPO_OWNER_NAME_DASH}-rspec token | RSPEC_GITHUB_TOKEN;
       - name: Refresh and deploy RSPEC rule data
-        run: npm run rspec:refresh
+        run: mise run generate:plugin:rspec
         env:
           GITHUB_TOKEN: ${{ fromJSON(steps.rspec-secrets.outputs.vault).RSPEC_GITHUB_TOKEN }}
       - name: Compute generated RSPEC test input hash
@@ -460,7 +460,7 @@ jobs:
           disable-caching: 'true'
       - *download_rspec_rule_data
       - name: Build ESLint plugin
-        run: npm run eslint-plugin:build
+        run: mise run build:eslint-plugin
       - name: Regenerate tracked README files
         if: github.event_name == 'schedule'
         run: npm run count-rules
@@ -580,11 +580,7 @@ jobs:
           fi
       - *config_npm_edge
       - name: Test ESLint Plugin
-        run: |
-          cd its/eslint${{ matrix.eslint-version }}-plugin-sonarjs
-          npm install --ignore-scripts --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 --fetch-retries=3
-          npx tsc --noEmit
-          npm run test
+        run: mise run test:eslint-plugin:eslint${{ matrix.eslint-version }}
 
   knip:
     runs-on: sonar-xs
@@ -597,11 +593,9 @@ jobs:
       - *npm_cache
       - *download_rspec_rule_data
       - name: Test CI cache recovery conditions
-        run: node --test .github/tests/cache-restore.test.mjs
+        run: mise run test:ci
       - name: Run knip
-        run: |
-          npm run bbf
-          npx knip --no-gitignore
+        run: mise run lint:bridge
 
   test_js:
     runs-on: sonar-m
@@ -642,10 +636,7 @@ jobs:
           path: sonar-plugin
       - if: *js_coverage_cache_miss
         name: Run JS tests with coverage
-        run: |
-          npm run generate-meta
-          npm run bridge:compile
-          npm run bridge:test:cov
+        run: mise run coverage:bridge
       - &validate_js_coverage_reports
         name: Validate JS coverage reports
         run: |
@@ -706,9 +697,7 @@ jobs:
         name: Run JS tests on Windows
         shell: bash
         run: |
-          npm run generate-meta
-          npm run bridge:compile
-          npm run bridge:test:js
+          mise run test:bridge
           mkdir -p .js-test-marker-win && touch .js-test-marker-win/success
 
   analyze_primary:
@@ -947,9 +936,8 @@ jobs:
         uses: ./.github/actions/orchestrator-cache
       - name: Run Plugin QA
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          mise run test:its:sonarlint
+          mise run test:its:plugin
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -983,9 +971,7 @@ jobs:
         with:
           key-prefix: orchestrator-production-fast
       - name: Run Fast Plugin QA
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+        run: mise run test:its:fast
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1031,9 +1017,8 @@ jobs:
       - uses: ./.github/actions/orchestrator-cache
       - name: Run Plugin QA without Node
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          mise run test:its:sonarlint
+          mise run test:its:plugin
         env:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
@@ -1065,10 +1050,10 @@ jobs:
           enabled: 'false'
       - name: Run Plugin QA without Node (DEV)
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
+          mise run test:its:sonarlint
+          mise run test:its:plugin
         env:
+          SONAR_RUNTIME_VERSION: DEV
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1103,12 +1088,7 @@ jobs:
       - *configure_orchestrator
       - name: Verify analyzer with bundled Node
         run: |
-          # Ensure analysis exercises the bundled runtime without a system Node fallback.
-          if command -v node; then
-            echo 'The minimal Ubuntu environment must not supply system Node.' >&2
-            exit 1
-          fi
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dtest=EmbeddedNodeTest -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify
+          mise run test:its:embedded-node
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1162,12 +1142,12 @@ jobs:
           chown -R sonar:sonar "$GITHUB_WORKSPACE"
           chown -R sonar:sonar "$RUNNER_TEMP/orchestrator-production-config"
           chown -R sonar:sonar /github/home
+          echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Run Plugin QA without Node
         shell: bash
         run: |
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn package -f its/plugin/plugins/consumer-plugin/pom.xml -B
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:sonarlint
+          setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:plugin
         env:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: linux-x64-musl
@@ -1197,9 +1177,7 @@ jobs:
         with:
           key-prefix: orchestrator-production-fast
       - name: Run Fast Plugin QA without Node
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
@@ -1230,10 +1208,9 @@ jobs:
         with:
           enabled: 'false'
       - name: Run Fast Plugin QA without Node (DEV)
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
+          SONAR_RUNTIME_VERSION: DEV
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: multi
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1264,9 +1241,7 @@ jobs:
       - *orchestrator_fast_cache_restore
       - name: Run Fast Plugin QA without Node
         shell: bash
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin -B
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
           SONARSOURCE_QA: true
           SONARJS_ARTIFACT: linux-x64-musl
@@ -1313,8 +1288,7 @@ jobs:
             TEST_PATTERN="$GROUP1_TESTS"
           fi
 
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dtest="$TEST_PATTERN" -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          ITS_TESTS="$TEST_PATTERN" mise run test:its:plugin
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1338,8 +1312,7 @@ jobs:
       - *config_maven
       - name: Run Plugin QA on Windows
         shell: bash
-        run: |
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+        run: mise run test:its:sonarlint
         env:
           SONARSOURCE_QA: true
       - *clean_sonarjs_m2
@@ -1386,8 +1359,7 @@ jobs:
             TEST_PATTERN="$GROUP1_TESTS"
           fi
 
-          mvn package -f its/plugin/plugins/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dtest="$TEST_PATTERN" -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          ITS_TESTS="$TEST_PATTERN" mise run test:its:fast
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1431,10 +1403,7 @@ jobs:
         # END GENERATED ARTIFACT NAME
       - name: Run JS/TS Ruling
         id: ruling
-        run: |
-          npm run generate-meta
-          npm run proto:generate
-          npm run ruling:cache
+        run: mise run test:ruling:bridge
       - name: Upload JS/TS ruling filesystem snapshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1529,10 +1498,7 @@ jobs:
           name: js-ts-ruling-filesystem-snapshots-${{ github.sha }}
           path: packages/ruling/filesystem-cache
       - name: Run JS/TS Ruling from filesystem snapshots
-        run: |
-          npm run generate-meta
-          npm run proto:generate
-          npm run ruling:cache
+        run: mise run test:ruling:bridge
 
   ruling:
     runs-on: sonar-xl
@@ -1554,11 +1520,7 @@ jobs:
       - *configure_orchestrator
       - *orchestrator_cache_restore
       - name: Run Ruling Tests
-        run: |
-          cd its/ruling
-          # Cap ruling parallelism explicitly: using all CPUs on sonar-xl can
-          # overwhelm the shared SonarQube/Node workload and make the runner drop.
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" test -Dtest=RulingTest -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dmaven.test.redirectTestOutputToFile=false -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=8 -B -e -V
+        run: mise run test:ruling:plugin
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}

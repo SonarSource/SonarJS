@@ -1,0 +1,30 @@
+["doctor:build:plugin"]
+extends = "doctor-check"
+vars = { check = 'java -version && mvn --version && node --version && {{ vars.maven_settings_ready }} && { ls sonar-plugin/javascript-checks/src/main/resources/org/sonar/l10n/javascript/rules/javascript/*.html >/dev/null 2>&1 || { echo "RSPEC: the rule descriptions are missing. Run: mise run generate:plugin:rspec" >&2; false; }; }', cache = '{{ vars.npm_ready }} && {{ vars.maven_ready }}' }
+
+["build:plugin"]
+extends = "maven"
+description = "Build the Java plugin, run the Java unit tests and install the plugin in the local Maven repository"
+run = "mvn install -Psbom -T1C"
+
+["deploy:plugin"]
+extends = "maven"
+description = "Build, sign and deploy the Java plugin (CI only)"
+run = "mvn deploy -Pdeploy-sonarsource,coverage,sign,release,sbom,license-regeneration -T1C"
+
+["doctor:generate:plugin:rspec"]
+extends = "doctor-check"
+vars = { check = 'java -version && mvn --version && node --version && {{ vars.maven_settings_ready }} && { [ -n "${GITHUB_TOKEN:-}" ] || gh auth status >/dev/null 2>&1 || { echo "RSPEC: no GitHub access to SonarSource/rspec. Run: gh auth login, or export GITHUB_TOKEN" >&2; false; }; }', cache = 'v=$(sed -n "s#.*<rspec-maven-plugin.version>\(.*\)</rspec-maven-plugin.version>.*#\1#p" pom.xml) && test -f "$HOME/.m2/repository/org/sonarsource/rspec/rspec-maven-plugin/$v/rspec-maven-plugin-$v.jar"' }
+
+["generate:plugin:rspec"]
+extends = "maven"
+description = "Refresh the tracked rule data from RSPEC"
+run = "npm run rspec:refresh"
+
+["doctor:generate:plugin:licenses"]
+extends = "doctor-check"
+vars = { check = 'node --version', cache = '{{ vars.npm_ready }}' }
+
+["generate:plugin:licenses"]
+description = "Regenerate the npm dependency licenses"
+run = "npm run license-regeneration"
