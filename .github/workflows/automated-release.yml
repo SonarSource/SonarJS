@@ -65,7 +65,7 @@ jobs:
       create-sli-ticket: true
       branch: ${{ github.event.inputs.branch }}
       pm-email: "geoffray.adde@sonarsource.com"
-      slack-channel: "squad-corelang-releases"
+      slack-channel: "squad-dynamic-languages-notifications"
       release-automation-secret-name: "SonarJS-release-automation"
       runner-environment: "warp-custom-ubuntu-24-04"
       verbose: true
