@@ -37,6 +37,7 @@ main() {
   LOG="$(git rev-parse --git-path agent-hooks)/pre-push.log"
   mkdir -p "$(dirname "$LOG")" || return 0
   command -v mise >/dev/null || { log "skip: mise is not installed"; return 0; }
+  [[ -d node_modules ]] || { log "skip: node_modules is missing"; return 0; }
   base=$(git merge-base origin/master HEAD 2>/dev/null) || { log "skip: no merge base with origin/master"; return 0; }
   changed=$(git diff --name-only --no-renames "$base" && git ls-files --others --exclude-standard) || return 0
 
