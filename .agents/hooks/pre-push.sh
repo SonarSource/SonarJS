@@ -38,8 +38,7 @@ main() {
   mkdir -p "$(dirname "$LOG")" || return 0
   command -v mise >/dev/null || { log "skip: mise is not installed"; return 0; }
   base=$(git merge-base origin/master HEAD 2>/dev/null) || { log "skip: no merge base with origin/master"; return 0; }
-  git diff --quiet HEAD || { log "skip: uncommitted changes to tracked files"; return 0; }
-  changed=$(git diff --name-only --no-renames "$base" HEAD) || return 0
+  changed=$(git diff --name-only --no-renames "$base" && git ls-files --others --exclude-standard) || return 0
 
   # Select the tasks of the changed areas
   local tasks
