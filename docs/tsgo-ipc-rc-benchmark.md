@@ -56,6 +56,10 @@ Keep TypeScript 7.1 RC over JavaScript IPC available as an experimental SonarJS 
 
 Before a rollout, profile Node-side AST and checker adaptation alongside the thousands of IPC requests per project, review the finding and fix differences against representative installed-dependency projects, and measure repeated IDE edits. The synchronous SDK's blocking reads lack per-request timeout and cancellation. A hung compiler can block the worker. The provider recreates snapshots for edits and leaves watch programs and project service unsupported.
 
+## Benchmark data
+
+The committed JSON records per-run timing and memory, compiler versions, errors and complete finding differences. [RC repeated comparison](tsgo-ipc-results/core-rc.json) · [Matched beta rerun](tsgo-ipc-results/core-beta.json) · [Additional RC ruling projects](tsgo-ipc-results/ruling-rc.json)
+
 ## Reproduce
 
 Run `npm ci --registry=https://registry.npmjs.org` and `npm run bridge:build:fast` from the RC worktree. Set `corpus` to the canonical checkout of jsts-test-sources at the commit above. Keep other builds and benchmarks idle while measuring.
