@@ -1,3 +1,8 @@
+---
+title: 'Branded ProgramOptions Type Safety'
+description: 'The branded ProgramOptions type that makes sure TypeScript options come from ts.parseJsonConfigFileContent().'
+---
+
 # Branded ProgramOptions Type Safety
 
 ## Overview

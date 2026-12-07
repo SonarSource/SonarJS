@@ -1,3 +1,8 @@
+---
+title: 'RSPEC Sync Requirements'
+description: 'The requirements of the RSPEC sync and of the rule data lifecycle.'
+---
+
 # RSPEC Sync Requirements
 
 This document records the requirements for the SonarJS RSPEC sync and rule-data lifecycle.

@@ -1,3 +1,8 @@
+---
+title: 'Type-aware analysis of Vue scripts'
+description: 'How SonarJS creates the TypeScript programs of Vue scripts for type-aware analysis.'
+---
+
 # Type-aware analysis of Vue scripts
 
 SonarJS owns Vue script Programs in both batch and IDE analysis. Templates and parser helpers

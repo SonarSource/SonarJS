@@ -1,3 +1,8 @@
+---
+title: 'Developer Guide'
+description: 'The prerequisites, RSPEC access and development workflow for contributors.'
+---
+
 # Developer Guide
 
 ## Prerequisites

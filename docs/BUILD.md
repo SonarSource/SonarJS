@@ -1,3 +1,8 @@
+---
+title: 'SonarJS Build'
+description: 'How to build SonarJS locally, the Node.js compatibility rules and the RSPEC rule data workflow.'
+---
+
 # SonarJS Build
 
 For the GitHub Actions pipeline, cache design, artifacts, job graph, and external CI integrations, see [CI.md](CI.md).

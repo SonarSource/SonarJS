@@ -1,3 +1,8 @@
+---
+title: 'Rule Configuration Patterns'
+description: 'How rules declare their options and how the options become analyzer configurations.'
+---
+
 # Rule Configuration Patterns
 
 This document describes how JavaScript, TypeScript, and CSS rules declare options in SonarJS and

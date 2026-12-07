@@ -1,3 +1,8 @@
+---
+title: 'Supporting New TC39 Proposals and Syntax in Babel'
+description: 'How the Babel parser plugins work and how to add support for new TC39 proposals and syntax.'
+---
+
 # Supporting New TC39 Proposals and Syntax in Babel
 
 ## How Babel's Parser Architecture Works
