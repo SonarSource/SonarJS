@@ -217,4 +217,34 @@ describe('LinterWrapper', () => {
 
     expect(issues).toHaveLength(0);
   });
+  describe('ignores previous source map annotations that are not valid maps', () => {
+    // Bundler runtimes build CSS source map annotations from string literals in inline scripts.
+    const bundlerRuntime =
+      '"/*# sourceMappingURL=data:application/json;charset=utf-8;base64,".concat(base64, " */")';
+    const bogusAnnotation = '/*# sourceMappingURL=data:application/json;base64,hello-world */';
+    const rules = [{ key: 'block-no-empty', configurations: [] }];
+    const cases = [
+      {
+        name: 'an inline script of an HTML file',
+        file: 'index.html',
+        code: `<style>a {}</style>\n<script>var m = ${bundlerRuntime};</script>`,
+      },
+      {
+        name: 'a style block of an HTML file',
+        file: 'index.html',
+        code: `<style>a {}\n${bogusAnnotation}</style>`,
+      },
+      { name: 'a CSS file', file: 'input.css', code: `a {}\n${bogusAnnotation}` },
+      { name: 'an SCSS file', file: 'input.scss', code: `a {}\n${bogusAnnotation}` },
+      { name: 'a Less file', file: 'input.less', code: `a {}\n${bogusAnnotation}` },
+    ];
+    for (const { name, file, code } of cases) {
+      it(`in ${name}`, async () => {
+        const linter = new LinterWrapper();
+        linter.initialize(rules);
+        const { issues } = await linter.lint(normalizeToAbsolutePath(file), code);
+        expect(issues).toEqual([expect.objectContaining({ ruleId: 'block-no-empty', line: 1 })]);
+      });
+    }
+  });
 });
