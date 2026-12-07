@@ -1,6 +1,6 @@
 ["doctor:test:its"]
 extends = "doctor-check"
-vars = { check = 'java -version && mvn --version && bash --version && {{ vars.maven_settings_ready }}', cache = '{{ vars.maven_ready }}' }
+vars = { check = 'java -version && mvn --version && bash --version && {{ vars.maven_settings_ready }} && {{ vars.unzip_ready }}', cache = '{{ vars.maven_ready }}' }
 
 ["test:its:sonarlint"]
 extends = "maven"
