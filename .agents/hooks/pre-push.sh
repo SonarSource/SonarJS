@@ -27,8 +27,11 @@ log() {
 
 main() {
   # Only act on a push
-  command -v jq >/dev/null || return 0
-  jq -r '.tool_input.command // empty' 2>/dev/null | is_push || return 0
+  local input cmd
+  input=$(cat)
+  command -v mise >/dev/null || return 0
+  cmd=$(mise exec jq -- jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || return 0
+  is_push <<<"$cmd" || return 0
 
   # Collect the changed files
   local root base changed
@@ -36,7 +39,6 @@ main() {
   cd "$root" || return 0
   LOG="$(git rev-parse --git-path agent-hooks)/pre-push.log"
   mkdir -p "$(dirname "$LOG")" || return 0
-  command -v mise >/dev/null || { log "skip: mise is not installed"; return 0; }
   [[ -d node_modules ]] || { log "skip: node_modules is missing"; return 0; }
   base=$(git merge-base origin/master HEAD 2>/dev/null) || { log "skip: no merge base with origin/master"; return 0; }
   changed=$(git diff --name-only --no-renames "$base" && git ls-files --others --exclude-standard) || return 0
