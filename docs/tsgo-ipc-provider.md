@@ -129,8 +129,9 @@ provider, or `tsgo-ipc` for this provider. Provider selection is fixed per proce
 
 ## Validation and measurements
 
-The historical beta comparison is recorded in
-[tsgo-ipc-comparison.md](tsgo-ipc-comparison.md). The comparison tool keeps project
+The [RC benchmark](tsgo-ipc-rc-benchmark.md) includes a matched beta rerun.
+The [historical beta comparison](tsgo-ipc-comparison.md) records the original campaign.
+The comparison tool keeps project
 sources and rule versions fixed and compares full findings, including messages,
 locations, secondary locations and fixes. It runs providers sequentially in fresh
 processes and alternates order. Native IPC timing and sampled process-tree memory
