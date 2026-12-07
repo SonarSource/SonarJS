@@ -82,9 +82,12 @@ run = '''
 if [ -z "$CI" ] && mise --no-hooks --silent install --dry-run-code; then
   if gh auth status --active --hostname github.com >/dev/null 2>&1 ||
     { [ -t 0 ] && gh auth login --hostname github.com --git-protocol https --web; }; then
-    git config --get-urlmatch credential.helper https://github.com >/dev/null ||
-      gh auth setup-git --hostname github.com ||
-      printf '%s\n' 'Warning: Could not configure GitHub credentials. Run: mise exec -- gh auth setup-git --hostname github.com' >&2
+    case "$(git config --get-urlmatch credential.helper https://github.com)" in
+      '' | *'gh auth git-credential'*)
+        gh auth setup-git --hostname github.com ||
+          printf '%s\n' 'Warning: Could not configure GitHub credentials. Run: mise exec -- gh auth setup-git --hostname github.com' >&2
+        ;;
+    esac
   else
     printf '%s\n' 'Warning: GitHub login is unavailable. To sign in, run: mise exec -- gh auth login --hostname github.com --git-protocol https --web' >&2
   fi
