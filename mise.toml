@@ -25,6 +25,7 @@ repox_ready = '''(
 npm_ready = 'test -x node_modules/.bin/tsx'
 maven_settings_ready = '{ grep -qsE "repox|SONARSOURCE_REPOSITORY_URL" "$HOME/.m2/settings.xml" || { echo "Maven: ~/.m2/settings.xml has no Repox mirror. Copy it from https://github.com/SonarSource/ci-github-actions/blob/master/config-maven/resources/settings.xml" >&2; false; }; }'
 maven_ready = 'v=$(sed -n "/<parent>/,/<\/parent>/s#.*<version>\(.*\)</version>.*#\1#p" pom.xml) && test -f "$HOME/.m2/repository/org/sonarsource/parent/parent/$v/parent-$v.pom"'
+ruling_sources_warn = '{ test -e its/sources/projects/.git || printf "%s\n" "Warning: the its/sources/projects submodule is not loaded. Load it with: git submodule update --init its/sources/projects" >&2; }'
 its_orchestrator = '${ORCHESTRATOR_CONFIG_URL:+"-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL"} ${ORCHESTRATOR_HOME:+"-Dorchestrator.home=$ORCHESTRATOR_HOME"}'
 its_args = '-DskipTests=false "-Dsonar.runtimeVersion=${SONAR_RUNTIME_VERSION:-LATEST_RELEASE}" ${ITS_TESTS:+"-Dtest=$ITS_TESTS"} -B -e -V'
 
