@@ -17,34 +17,61 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { testProject } from '../../packages/ruling/testProject.js';
-import { close, getTiming } from 'typescript/lifecycle';
+import { close, metadata, getTiming } from 'typescript/lifecycle';
+import { ProgramSelectionArchive } from '../../packages/analysis/src/program-selection/archive.js';
+import { normalizeToAbsolutePath } from '../../packages/shared/src/helpers/files.js';
 const [project, baseDir, output] = process.argv.slice(2);
-let payload: unknown;
-await testProject(project, {
-  baseDir,
-  onAnalysis(results, analysisMs) {
-    const files = Object.entries(results.files).map(([file, result]) => ({
-      file: path.relative(baseDir, file),
-      ...('error' in result
-        ? { error: result.error }
-        : {
-            issues: result.issues,
-            parsingErrors: result.parsingErrors ?? [],
-          }),
+const programSelectionArchive = output.replace(/\.json$/, '.program-selection.gz');
+try {
+  let payload;
+  await testProject(project, {
+    baseDir,
+    programSelectionArchive,
+    onAnalysis(results, analysisMs) {
+      const analysisEndedAt = performance.timeOrigin + performance.now();
+      const absoluteFiles = Object.keys(results.files).map(normalizeToAbsolutePath);
+      const files = Object.entries(results.files).map(([file, result]) => ({
+        file: path.relative(baseDir, file),
+        ...('error' in result
+          ? { error: result.error }
+          : {
+              issues: result.issues,
+              parsingErrors: result.parsingErrors ?? [],
+            }),
+      }));
+      payload = {
+        backend: process.env.SONARJS_TYPESCRIPT_BACKEND,
+        compilerVersion: metadata.compilerVersion,
+        project,
+        baseDir,
+        analysisMs,
+        analysisEndedAt,
+        ipc: getTiming(),
+        absoluteFiles,
+        files,
+        warnings: results.meta.warnings,
+        peakRssBytes: process.resourceUsage().maxRSS * 1024,
+      };
+    },
+  });
+  if (!payload) throw new Error(`No analysis output for ${project}`);
+  const { absoluteFiles, ...result } = payload;
+  const selection = new ProgramSelectionArchive(
+    programSelectionArchive,
+    normalizeToAbsolutePath(baseDir),
+    'replay',
+  );
+  const programs = selection
+    .getRestoredSelections(absoluteFiles)
+    .map(({ program, requestedFiles }) => ({
+      ...program,
+      files: requestedFiles.map(file => path.relative(baseDir, file)).sort(),
     }));
-    payload = {
-      backend: process.env.SONARJS_TYPESCRIPT_BACKEND,
-      project,
-      baseDir,
-      analysisMs,
-      analysisEndedAt: Date.now(),
-      ipc: getTiming(),
-      files,
-      memory: process.memoryUsage(),
-      peakRssBytes: process.resourceUsage().maxRSS * 1024,
-    };
-  },
-});
-
-await writeFile(output, JSON.stringify(payload, null, 2));
-close();
+  const noProgram = absoluteFiles
+    .filter(file => selection.hasNoProgram(file))
+    .map(file => path.relative(baseDir, file))
+    .sort();
+  await writeFile(output, JSON.stringify({ ...result, programs, noProgram }, null, 2));
+} finally {
+  close();
+}

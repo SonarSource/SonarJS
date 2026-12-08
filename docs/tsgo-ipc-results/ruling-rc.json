@@ -1,0 +1,3916 @@
+{
+  "candidateProvider": "tsgo-ipc",
+  "date": "2026-12-07",
+  "host": "Darwin 27.2.0 arm64",
+  "cpu": "Apple M2 Pro",
+  "physicalMemoryBytes": 34359738368,
+  "sonarjsCommit": "a1bffd6be4ccaa0e8442320217ff7da576357072",
+  "lockfileSha256": "660ed7c8b81bd1b7ac845bdc052869b4f882f7af085f6f8ab8029561ca330737",
+  "corpusCommit": "81a52e2c0180fc6e555b2c3efc44729fb46539d9",
+  "versions": {
+    "ts6": "6.0.3",
+    "tsgo-ipc": "7.1.1-rc"
+  },
+  "node": "v24.16.0",
+  "repetitions": 1,
+  "projects": [
+    {
+      "project": "angular.js",
+      "files": 429,
+      "ts6Issues": 9642,
+      "candidateIssues": 9641,
+      "identicalIssues": 9641,
+      "missingIssues": 1,
+      "addedIssues": 0,
+      "timeRatio": 2.2474050386990796,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [13537.947458999999],
+          "startupAndSetupMs": [2896.697509765625],
+          "medianMs": 13537.947458999999,
+          "nodePeakRssBytes": [2419294208],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 134,
+              "peakRssBytes": 2464202752,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [
+            {
+              "file": "docs/config/templates/app/angular-service.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token, expected \",\" (4:37)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/indexPage.template.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 26,
+                  "message": "Unexpected token (26:40)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/nav-data.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 5,
+                  "message": "Unexpected token, expected \",\" (5:29)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/pages-data.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 5,
+                  "message": "Unexpected token, expected \",\" (5:24)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/protractorTests.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token (4:29)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/template.css",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 1,
+                  "language": "css",
+                  "line": 1,
+                  "message": "Unknown word $"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 3,
+                  "message": "Missing semicolon. (3:2)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [30425.251333],
+          "startupAndSetupMs": [2529.577880859375],
+          "medianMs": 30425.251333,
+          "nodePeakRssBytes": [3379986432],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 301,
+              "peakRssBytes": 3730653184,
+              "peakGoRssBytes": 302530560
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 125458,
+              "roundTripMs": 4714.6843609999905,
+              "bytesSent": 6327213,
+              "bytesReceived": 104499295,
+              "serverTimeMs": 2517.8915320000783,
+              "transportOverheadMs": 2196.792828999912,
+              "nodesMaterialized": 799474,
+              "sourceFilesFetched": 973,
+              "nodesFetched": 1332393
+            }
+          ],
+          "errors": [
+            {
+              "file": "docs/config/templates/app/angular-service.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token, expected \",\" (4:37)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/indexPage.template.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 26,
+                  "message": "Unexpected token (26:40)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/nav-data.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 5,
+                  "message": "Unexpected token, expected \",\" (5:29)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/app/pages-data.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 5,
+                  "message": "Unexpected token, expected \",\" (5:24)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/protractorTests.template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token (4:29)"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/template.css",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 1,
+                  "language": "css",
+                  "line": 1,
+                  "message": "Unknown word $"
+                }
+              ]
+            },
+            {
+              "file": "docs/config/templates/examples/template.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 3,
+                  "message": "Missing semicolon. (3:2)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "jquery",
+      "files": 236,
+      "ts6Issues": 4050,
+      "candidateIssues": 4049,
+      "identicalIssues": 4049,
+      "missingIssues": 1,
+      "addedIssues": 0,
+      "timeRatio": 1.8174782798064717,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [4979.349625000001],
+          "startupAndSetupMs": [2580.53955078125],
+          "medianMs": 4979.349625000001,
+          "nodePeakRssBytes": [1238843392],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 49,
+              "peakRssBytes": 1289322496,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [
+            {
+              "file": "test/data/cleanScript.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 6,
+                  "message": "Unexpected token (6:8)"
+                }
+              ]
+            },
+            {
+              "file": "test/data/json_obj.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 1,
+                  "message": "Missing semicolon. (1:8)"
+                }
+              ]
+            },
+            {
+              "file": "test/karma.context.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 20,
+                  "message": "Unexpected token (20:11)"
+                }
+              ]
+            },
+            {
+              "file": "test/karma.debug.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 23,
+                  "message": "Unexpected token (23:11)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [9049.859791],
+          "startupAndSetupMs": [2362.918212890625],
+          "medianMs": 9049.859791,
+          "nodePeakRssBytes": [2027913216],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 90,
+              "peakRssBytes": 2249801728,
+              "peakGoRssBytes": 164511744
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 25686,
+              "roundTripMs": 849.3248900000212,
+              "bytesSent": 1310621,
+              "bytesReceived": 22821808,
+              "serverTimeMs": 384.986548999992,
+              "transportOverheadMs": 464.33834100002923,
+              "nodesMaterialized": 268759,
+              "sourceFilesFetched": 270,
+              "nodesFetched": 449055
+            }
+          ],
+          "errors": [
+            {
+              "file": "test/data/cleanScript.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 6,
+                  "message": "Unexpected token (6:8)"
+                }
+              ]
+            },
+            {
+              "file": "test/data/json_obj.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 1,
+                  "message": "Missing semicolon. (1:8)"
+                }
+              ]
+            },
+            {
+              "file": "test/karma.context.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 20,
+                  "message": "Unexpected token (20:11)"
+                }
+              ]
+            },
+            {
+              "file": "test/karma.debug.html",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 23,
+                  "message": "Unexpected token (23:11)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "it-tools",
+      "files": 421,
+      "ts6Issues": 1978,
+      "candidateIssues": 1978,
+      "identicalIssues": 1978,
+      "missingIssues": 0,
+      "addedIssues": 0,
+      "timeRatio": 1.3882416635754293,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [7191.427541000001],
+          "startupAndSetupMs": [2608.68115234375],
+          "medianMs": 7191.427541000001,
+          "nodePeakRssBytes": [1207959552],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 72,
+              "peakRssBytes": 1265893376,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [9983.439333],
+          "startupAndSetupMs": [2399.37646484375],
+          "medianMs": 9983.439333,
+          "nodePeakRssBytes": [1584971776],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 99,
+              "peakRssBytes": 1783054336,
+              "peakGoRssBytes": 149078016
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 16834,
+              "roundTripMs": 2939.533078000035,
+              "bytesSent": 1647787,
+              "bytesReceived": 29175816,
+              "serverTimeMs": 2593.5532950000015,
+              "transportOverheadMs": 345.9797830000334,
+              "nodesMaterialized": 84952,
+              "sourceFilesFetched": 2369,
+              "nodesFetched": 535691
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "fresh",
+      "files": 378,
+      "ts6Issues": 15395,
+      "candidateIssues": 15395,
+      "identicalIssues": 15395,
+      "missingIssues": 0,
+      "addedIssues": 0,
+      "timeRatio": 1.5488643883411726,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [9742.999875000001],
+          "startupAndSetupMs": [2596.96044921875],
+          "medianMs": 9742.999875000001,
+          "nodePeakRssBytes": [1332051968],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 97,
+              "peakRssBytes": 1389838336,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [15090.585541999999],
+          "startupAndSetupMs": [2431.610595703125],
+          "medianMs": 15090.585541999999,
+          "nodePeakRssBytes": [2009432064],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 149,
+              "peakRssBytes": 2222800896,
+              "peakGoRssBytes": 165756928
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 84550,
+              "roundTripMs": 2984.556127999733,
+              "bytesSent": 4690449,
+              "bytesReceived": 41945662,
+              "serverTimeMs": 1551.6169910000888,
+              "transportOverheadMs": 1432.939136999644,
+              "nodesMaterialized": 199696,
+              "sourceFilesFetched": 479,
+              "nodesFetched": 397822
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "oak",
+      "files": 66,
+      "ts6Issues": 1587,
+      "candidateIssues": 1591,
+      "identicalIssues": 1587,
+      "missingIssues": 0,
+      "addedIssues": 4,
+      "timeRatio": 1.5679756638998,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [2171.453584],
+          "startupAndSetupMs": [2542.904541015625],
+          "medianMs": 2171.453584,
+          "nodePeakRssBytes": [860848128],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 21,
+              "peakRssBytes": 912424960,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [3404.7863749999997],
+          "startupAndSetupMs": [2341.85302734375],
+          "medianMs": 3404.7863749999997,
+          "nodePeakRssBytes": [1008533504],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 33,
+              "peakRssBytes": 1170489344,
+              "peakGoRssBytes": 115015680
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 16572,
+              "roundTripMs": 581.7375000000379,
+              "bytesSent": 933707,
+              "bytesReceived": 18718166,
+              "serverTimeMs": 266.82837799999754,
+              "transportOverheadMs": 314.9091220000404,
+              "nodesMaterialized": 64887,
+              "sourceFilesFetched": 154,
+              "nodesFetched": 254627
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "TypeScript",
+      "files": 179,
+      "ts6Issues": 55547,
+      "candidateIssues": 55562,
+      "identicalIssues": 55547,
+      "missingIssues": 0,
+      "addedIssues": 15,
+      "timeRatio": 1.718297496894218,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": true,
+      "timings": {
+        "ts6": {
+          "analysisMs": [55494.034166],
+          "startupAndSetupMs": [2655.911376953125],
+          "medianMs": 55494.034166,
+          "nodePeakRssBytes": [3124707328],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 549,
+              "peakRssBytes": 3175170048,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [95355.26000000001],
+          "startupAndSetupMs": [2495.714599609375],
+          "medianMs": 95355.26000000001,
+          "nodePeakRssBytes": [4724817920],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 945,
+              "peakRssBytes": 5389942784,
+              "peakGoRssBytes": 648331264
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 469890,
+              "roundTripMs": 12573.455381997912,
+              "bytesSent": 26134289,
+              "bytesReceived": 290577577,
+              "serverTimeMs": 4574.672469999889,
+              "transportOverheadMs": 7998.782911998023,
+              "nodesMaterialized": 1192779,
+              "sourceFilesFetched": 1431,
+              "nodesFetched": 4032281
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "vitest",
+      "files": 2191,
+      "ts6Issues": 35864,
+      "candidateIssues": 35873,
+      "identicalIssues": 35861,
+      "missingIssues": 3,
+      "addedIssues": 12,
+      "timeRatio": 1.2501576140562525,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": true,
+      "timings": {
+        "ts6": {
+          "analysisMs": [82561.045375],
+          "startupAndSetupMs": [4059.188232421875],
+          "medianMs": 82561.045375,
+          "nodePeakRssBytes": [3486892032],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 818,
+              "peakRssBytes": 3545055232,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [
+            {
+              "file": "test/cli/fixtures/reporters/with-syntax-error.test.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token (4:0)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [103214.3195],
+          "startupAndSetupMs": [2909.95263671875],
+          "medianMs": 103214.3195,
+          "nodePeakRssBytes": [4024762368],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 1024,
+              "peakRssBytes": 5038604288,
+              "peakGoRssBytes": 956170240
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 237416,
+              "roundTripMs": 16530.30893899932,
+              "bytesSent": 15198304,
+              "bytesReceived": 580016384,
+              "serverTimeMs": 12209.485209000068,
+              "transportOverheadMs": 4320.823729999251,
+              "nodesMaterialized": 835515,
+              "sourceFilesFetched": 11616,
+              "nodesFetched": 10609602
+            }
+          ],
+          "errors": [
+            {
+              "file": "test/cli/fixtures/reporters/with-syntax-error.test.js",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "language": "js",
+                  "line": 4,
+                  "message": "Unexpected token (4:0)"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "ant-design",
+      "files": 1377,
+      "ts6Issues": 11425,
+      "candidateIssues": 11424,
+      "identicalIssues": 11423,
+      "missingIssues": 2,
+      "addedIssues": 1,
+      "timeRatio": 1.175468293936215,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [35941.064625],
+          "startupAndSetupMs": [3948.1162109375],
+          "medianMs": 35941.064625,
+          "nodePeakRssBytes": [2611331072],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 356,
+              "peakRssBytes": 2669559808,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [
+            {
+              "file": "components/style/color/colorPalette.less",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 21,
+                  "language": "css",
+                  "line": 34,
+                  "message": "Unclosed string"
+                }
+              ]
+            },
+            {
+              "file": "components/style/color/tinyColor.less",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 4,
+                  "language": "css",
+                  "line": 1082,
+                  "message": "Unknown word return"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [42247.581917],
+          "startupAndSetupMs": [2624.492431640625],
+          "medianMs": 42247.581917,
+          "nodePeakRssBytes": [3021127680],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 419,
+              "peakRssBytes": 3368353792,
+              "peakGoRssBytes": 288849920
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 143025,
+              "roundTripMs": 6894.5906689983285,
+              "bytesSent": 7827167,
+              "bytesReceived": 49228318,
+              "serverTimeMs": 4281.322756999943,
+              "transportOverheadMs": 2613.267911998386,
+              "nodesMaterialized": 421577,
+              "sourceFilesFetched": 1244,
+              "nodesFetched": 629236
+            }
+          ],
+          "errors": [
+            {
+              "file": "components/style/color/colorPalette.less",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 21,
+                  "language": "css",
+                  "line": 34,
+                  "message": "Unclosed string"
+                }
+              ]
+            },
+            {
+              "file": "components/style/color/tinyColor.less",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 4,
+                  "language": "css",
+                  "line": 1082,
+                  "message": "Unknown word return"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "vuetify",
+      "files": 1811,
+      "ts6Issues": 23983,
+      "candidateIssues": 23987,
+      "identicalIssues": 23983,
+      "missingIssues": 0,
+      "addedIssues": 4,
+      "timeRatio": 1.2752413096183082,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [36865.39025],
+          "startupAndSetupMs": [2854.710693359375],
+          "medianMs": 36865.39025,
+          "nodePeakRssBytes": [2658385920],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 365,
+              "peakRssBytes": 2716729344,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null],
+          "errors": [
+            {
+              "file": "packages/vuetify/src/components/VAlert/VAlert.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 14,
+                  "message": "Please check validity of the block starting from line #14"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAppBar/VAppBar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAutocomplete/VAutocomplete.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAvatar/VAvatar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 15,
+                  "message": "Please check validity of the block starting from line #15"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBadge/VBadge.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 24,
+                  "message": "Please check validity of the block starting from line #24"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBanner/VBanner.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 21,
+                  "message": "Please check validity of the block starting from line #21"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBottomNavigation/VBottomNavigation.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBottomSheet/VBottomSheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "LINTER_INITIALIZATION",
+                  "language": "css",
+                  "message": "Linter failed to parse file <project>/packages/vuetify/src/components/VBottomSheet/VBottomSheet.sass: Error: The node source must be present"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBreadcrumbs/VBreadcrumbs.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBtn/VBtn.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBtnGroup/VBtnGroup.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 16,
+                  "message": "Please check validity of the block starting from line #16"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/mixins/calendar-with-events.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarCategory.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarDaily.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarWeekly.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCard/VCard.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VChip/VChip.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 21,
+                  "message": "Please check validity of the block starting from line #21"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPicker.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 10,
+                  "message": "Please check validity of the block starting from line #10"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPickerEdit.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 15,
+                  "message": "Please check validity of the block starting from line #15"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPickerPreview.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCombobox/VCombobox.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDatePicker/VDatePickerHeader.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDatePicker/VDatePickerTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDialog/VDialog.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 24,
+                  "message": "Please check validity of the block starting from line #24"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDivider/VDivider.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VExpansionPanel/VExpansionPanel.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 69,
+                  "message": "Please check validity of the block starting from line #69"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VField/VField.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 45,
+                  "message": "Please check validity of the block starting from line #45"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VFileInput/VFileInput.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 7,
+                  "message": "Please check validity of the block starting from line #7"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VFooter/VFooter.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VGrid/_mixins.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VGrid/VGrid.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 23,
+                  "message": "Please check validity of the block starting from line #23"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VIcon/VIcon.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 23,
+                  "message": "Please check validity of the block starting from line #23"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VImg/VImg.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VKbd/VKbd.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VLayout/VLayoutItem.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VList/VList.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 10,
+                  "message": "Please check validity of the block starting from line #10"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VList/VListItem.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VMain/VMain.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 19,
+                  "message": "Please check validity of the block starting from line #19"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VMenu/VMenu.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VNavigationDrawer/VNavigationDrawer.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOtpInput/VOtpInput.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOverflowBtn/VOverflowBtn.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOverlay/VOverlay.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VPicker/VPicker.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VProgressCircular/VProgressCircular.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 42,
+                  "message": "Please check validity of the block starting from line #42"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VProgressLinear/VProgressLinear.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 110,
+                  "message": "Please check validity of the block starting from line #110"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VResponsive/VResponsive.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSelect/VSelect.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSelectionControl/VSelectionControl.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 77,
+                  "message": "Please check validity of the block starting from line #77"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSheet/VSheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 7,
+                  "message": "Please check validity of the block starting from line #7"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSkeletonLoader/VSkeletonLoader.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlideGroup/VSlideGroup.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 30,
+                  "message": "Please check validity of the block starting from line #30"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlider/VSliderThumb.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 38,
+                  "message": "Please check validity of the block starting from line #38"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlider/VSliderTrack.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 44,
+                  "message": "Please check validity of the block starting from line #44"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSnackbar/VSnackbar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VStepper/VStepper.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSwitch/VSwitch.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 44,
+                  "message": "Please check validity of the block starting from line #44"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSystemBar/VSystemBar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTable/VTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTabs/VTabs.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 48,
+                  "message": "Please check validity of the block starting from line #48"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTextarea/VTextarea.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 49,
+                  "message": "Please check validity of the block starting from line #49"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTextField/VTextField.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimeline/_mixins.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimeline/VTimeline.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 101,
+                  "message": "Please check validity of the block starting from line #101"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimePicker/VTimePickerClock.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VToolbar/VToolbar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTooltip/VTooltip.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTreeview/VTreeview.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/labs/VDataTable/VDataTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/elements/_blockquote.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/elements/_global.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_density.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_elevation.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_radius.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_sheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 2,
+                  "message": "Please check validity of the block starting from line #2"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_states.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_utilities.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 27,
+                  "message": "Please check validity of the block starting from line #27"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_display.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_index.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_screenreaders.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [47012.268542000005],
+          "startupAndSetupMs": [2703.904541015625],
+          "medianMs": 47012.268542000005,
+          "nodePeakRssBytes": [3073982464],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 467,
+              "peakRssBytes": 3572449280,
+              "peakGoRssBytes": 441139200
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 119415,
+              "roundTripMs": 13711.792687999852,
+              "bytesSent": 11034320,
+              "bytesReceived": 131662464,
+              "serverTimeMs": 11519.822577999907,
+              "transportOverheadMs": 2191.9701099999456,
+              "nodesMaterialized": 490750,
+              "sourceFilesFetched": 8604,
+              "nodesFetched": 2210213
+            }
+          ],
+          "errors": [
+            {
+              "file": "packages/vuetify/src/components/VAlert/VAlert.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 14,
+                  "message": "Please check validity of the block starting from line #14"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAppBar/VAppBar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAutocomplete/VAutocomplete.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VAvatar/VAvatar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 15,
+                  "message": "Please check validity of the block starting from line #15"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBadge/VBadge.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 24,
+                  "message": "Please check validity of the block starting from line #24"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBanner/VBanner.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 21,
+                  "message": "Please check validity of the block starting from line #21"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBottomNavigation/VBottomNavigation.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBottomSheet/VBottomSheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "LINTER_INITIALIZATION",
+                  "language": "css",
+                  "message": "Linter failed to parse file <project>/packages/vuetify/src/components/VBottomSheet/VBottomSheet.sass: Error: The node source must be present"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBreadcrumbs/VBreadcrumbs.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBtn/VBtn.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VBtnGroup/VBtnGroup.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 16,
+                  "message": "Please check validity of the block starting from line #16"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/mixins/calendar-with-events.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarCategory.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarDaily.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCalendar/VCalendarWeekly.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCard/VCard.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VChip/VChip.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 21,
+                  "message": "Please check validity of the block starting from line #21"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPicker.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 10,
+                  "message": "Please check validity of the block starting from line #10"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPickerEdit.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 15,
+                  "message": "Please check validity of the block starting from line #15"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VColorPicker/VColorPickerPreview.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VCombobox/VCombobox.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDatePicker/VDatePickerHeader.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDatePicker/VDatePickerTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDialog/VDialog.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 24,
+                  "message": "Please check validity of the block starting from line #24"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VDivider/VDivider.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VExpansionPanel/VExpansionPanel.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 69,
+                  "message": "Please check validity of the block starting from line #69"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VField/VField.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 45,
+                  "message": "Please check validity of the block starting from line #45"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VFileInput/VFileInput.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 7,
+                  "message": "Please check validity of the block starting from line #7"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VFooter/VFooter.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VGrid/_mixins.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VGrid/VGrid.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 23,
+                  "message": "Please check validity of the block starting from line #23"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VIcon/VIcon.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 23,
+                  "message": "Please check validity of the block starting from line #23"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VImg/VImg.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VKbd/VKbd.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 12,
+                  "message": "Please check validity of the block starting from line #12"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VLayout/VLayoutItem.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VList/VList.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 10,
+                  "message": "Please check validity of the block starting from line #10"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VList/VListItem.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VMain/VMain.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 19,
+                  "message": "Please check validity of the block starting from line #19"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VMenu/VMenu.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VNavigationDrawer/VNavigationDrawer.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOtpInput/VOtpInput.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOverflowBtn/VOverflowBtn.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VOverlay/VOverlay.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VPicker/VPicker.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VProgressCircular/VProgressCircular.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 42,
+                  "message": "Please check validity of the block starting from line #42"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VProgressLinear/VProgressLinear.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 110,
+                  "message": "Please check validity of the block starting from line #110"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VResponsive/VResponsive.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSelect/VSelect.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 9,
+                  "message": "Please check validity of the block starting from line #9"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSelectionControl/VSelectionControl.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 77,
+                  "message": "Please check validity of the block starting from line #77"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSheet/VSheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 7,
+                  "message": "Please check validity of the block starting from line #7"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSkeletonLoader/VSkeletonLoader.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlideGroup/VSlideGroup.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 30,
+                  "message": "Please check validity of the block starting from line #30"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlider/VSliderThumb.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 38,
+                  "message": "Please check validity of the block starting from line #38"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSlider/VSliderTrack.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 44,
+                  "message": "Please check validity of the block starting from line #44"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSnackbar/VSnackbar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VStepper/VStepper.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSwitch/VSwitch.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 44,
+                  "message": "Please check validity of the block starting from line #44"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VSystemBar/VSystemBar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTable/VTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 8,
+                  "message": "Please check validity of the block starting from line #8"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTabs/VTabs.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 48,
+                  "message": "Please check validity of the block starting from line #48"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTextarea/VTextarea.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 49,
+                  "message": "Please check validity of the block starting from line #49"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTextField/VTextField.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 26,
+                  "message": "Please check validity of the block starting from line #26"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimeline/_mixins.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 17,
+                  "message": "Please check validity of the block starting from line #17"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimeline/VTimeline.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 101,
+                  "message": "Please check validity of the block starting from line #101"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTimePicker/VTimePickerClock.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VToolbar/VToolbar.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 18,
+                  "message": "Please check validity of the block starting from line #18"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTooltip/VTooltip.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/components/VTreeview/VTreeview.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/labs/VDataTable/VDataTable.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 20,
+                  "message": "Please check validity of the block starting from line #20"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/elements/_blockquote.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/elements/_global.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_density.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_elevation.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 5,
+                  "message": "Please check validity of the block starting from line #5"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_radius.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 6,
+                  "message": "Please check validity of the block starting from line #6"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_sheet.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 2,
+                  "message": "Please check validity of the block starting from line #2"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_states.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/tools/_utilities.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 27,
+                  "message": "Please check validity of the block starting from line #27"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_display.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 3,
+                  "message": "Please check validity of the block starting from line #3"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_index.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 11,
+                  "message": "Please check validity of the block starting from line #11"
+                }
+              ]
+            },
+            {
+              "file": "packages/vuetify/src/styles/utilities/_screenreaders.sass",
+              "parsingErrors": [
+                {
+                  "code": "PARSING",
+                  "column": 0,
+                  "language": "css",
+                  "line": 4,
+                  "message": "Please check validity of the block starting from line #4"
+                }
+              ]
+            }
+          ],
+          "deterministic": true
+        }
+      }
+    }
+  ],
+  "differences": {
+    "angular.js": {
+      "missing": [
+        [
+          "src/ng/directive/ngModel.js",
+          {
+            "column": 66,
+            "endColumn": 69,
+            "endLine": 714,
+            "filePath": "<project>/src/ng/directive/ngModel.js",
+            "language": "js",
+            "line": 714,
+            "message": "Remove this \"!==\" check; it will always be true. Did you mean to use \"!=\"?",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 66,
+                      "endColumn": 69,
+                      "endLine": 714,
+                      "line": 714
+                    },
+                    "text": "!="
+                  }
+                ],
+                "message": "Replace \"!==\" with \"!=\""
+              }
+            ],
+            "ruleESLintKeys": ["different-types-comparison"],
+            "ruleId": "S3403",
+            "secondaryLocations": [
+              {
+                "column": 56,
+                "endColumn": 65,
+                "endLine": 714,
+                "line": 714
+              },
+              {
+                "column": 70,
+                "endColumn": 72,
+                "endLine": 714,
+                "line": 714
+              }
+            ]
+          }
+        ]
+      ],
+      "added": []
+    },
+    "jquery": {
+      "missing": [
+        [
+          "src/exports/global.js",
+          {
+            "column": 15,
+            "endColumn": 18,
+            "endLine": 12,
+            "filePath": "<project>/src/exports/global.js",
+            "language": "js",
+            "line": 12,
+            "message": "Remove this \"===\" check; it will always be false. Did you mean to use \"==\"?",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 15,
+                      "endColumn": 18,
+                      "endLine": 12,
+                      "line": 12
+                    },
+                    "text": "=="
+                  }
+                ],
+                "message": "Replace \"===\" with \"==\""
+              }
+            ],
+            "ruleESLintKeys": ["different-types-comparison"],
+            "ruleId": "S3403",
+            "secondaryLocations": [
+              {
+                "column": 6,
+                "endColumn": 14,
+                "endLine": 12,
+                "line": 12
+              },
+              {
+                "column": 19,
+                "endColumn": 25,
+                "endLine": 12,
+                "line": 12
+              }
+            ]
+          }
+        ]
+      ],
+      "added": []
+    },
+    "it-tools": {
+      "missing": [],
+      "added": []
+    },
+    "fresh": {
+      "missing": [],
+      "added": []
+    },
+    "oak": {
+      "missing": [],
+      "added": [
+        [
+          "middleware.ts",
+          {
+            "column": 14,
+            "endColumn": 35,
+            "endLine": 82,
+            "filePath": "<project>/middleware.ts",
+            "language": "ts",
+            "line": 82,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 15,
+                      "endColumn": 35,
+                      "endLine": 82,
+                      "line": 82
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "router.ts",
+          {
+            "column": 19,
+            "endColumn": 38,
+            "endLine": 1313,
+            "filePath": "<project>/router.ts",
+            "language": "ts",
+            "line": 1313,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 23,
+                      "endColumn": 38,
+                      "endLine": 1313,
+                      "line": 1313
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "middleware/proxy.ts",
+          {
+            "column": 11,
+            "endColumn": 65,
+            "endLine": 204,
+            "filePath": "<project>/middleware/proxy.ts",
+            "language": "ts",
+            "line": 204,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 27,
+                      "endColumn": 65,
+                      "endLine": 204,
+                      "line": 204
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "middleware/proxy.ts",
+          {
+            "column": 11,
+            "endColumn": 5,
+            "endLine": 208,
+            "filePath": "<project>/middleware/proxy.ts",
+            "language": "ts",
+            "line": 206,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 43,
+                      "endColumn": 5,
+                      "endLine": 208,
+                      "line": 206
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    },
+    "TypeScript": {
+      "missing": [],
+      "added": [
+        [
+          "src/compiler/program.ts",
+          {
+            "column": 23,
+            "endColumn": 56,
+            "endLine": 673,
+            "filePath": "<project>/src/compiler/program.ts",
+            "language": "ts",
+            "line": 673,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 23,
+                      "endColumn": 45,
+                      "endLine": 673,
+                      "line": 673
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/compiler/commandLineParser.ts",
+          {
+            "column": 32,
+            "endColumn": 55,
+            "endLine": 1138,
+            "filePath": "<project>/src/compiler/commandLineParser.ts",
+            "language": "ts",
+            "line": 1138,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 32,
+                      "endColumn": 42,
+                      "endLine": 1138,
+                      "line": 1138
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/compiler/commandLineParser.ts",
+          {
+            "column": 35,
+            "endColumn": 60,
+            "endLine": 1151,
+            "filePath": "<project>/src/compiler/commandLineParser.ts",
+            "language": "ts",
+            "line": 1151,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 35,
+                      "endColumn": 45,
+                      "endLine": 1151,
+                      "line": 1151
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/compiler/commandLineParser.ts",
+          {
+            "column": 35,
+            "endColumn": 60,
+            "endLine": 1161,
+            "filePath": "<project>/src/compiler/commandLineParser.ts",
+            "language": "ts",
+            "line": 1161,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 35,
+                      "endColumn": 45,
+                      "endLine": 1161,
+                      "line": 1161
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/classifier.ts",
+          {
+            "column": 12,
+            "endColumn": 37,
+            "endLine": 459,
+            "filePath": "<project>/src/services/classifier.ts",
+            "language": "ts",
+            "line": 459,
+            "message": "'getClassificationsForLine' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/codefixes/importFixes.ts",
+          {
+            "column": 92,
+            "endColumn": 113,
+            "endLine": 572,
+            "filePath": "<project>/src/services/codefixes/importFixes.ts",
+            "language": "ts",
+            "line": 572,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 92,
+                      "endColumn": 99,
+                      "endLine": 572,
+                      "line": 572
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/services.ts",
+          {
+            "column": 12,
+            "endColumn": 39,
+            "endLine": 1967,
+            "filePath": "<project>/src/services/services.ts",
+            "language": "ts",
+            "line": 1967,
+            "message": "'getSyntacticClassifications' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/services.ts",
+          {
+            "column": 12,
+            "endColumn": 38,
+            "endLine": 1968,
+            "filePath": "<project>/src/services/services.ts",
+            "language": "ts",
+            "line": 1968,
+            "message": "'getSemanticClassifications' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/services.ts",
+          {
+            "column": 12,
+            "endColumn": 36,
+            "endLine": 1981,
+            "filePath": "<project>/src/services/services.ts",
+            "language": "ts",
+            "line": 1981,
+            "message": "'getOccurrencesAtPosition' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/services/services.ts",
+          {
+            "column": 12,
+            "endColumn": 25,
+            "endLine": 2002,
+            "filePath": "<project>/src/services/services.ts",
+            "language": "ts",
+            "line": 2002,
+            "message": "'getSourceFile' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/server/scriptVersionCache.ts",
+          {
+            "column": 40,
+            "endColumn": 76,
+            "endLine": 114,
+            "filePath": "<project>/src/server/scriptVersionCache.ts",
+            "language": "ts",
+            "line": 114,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 40,
+                      "endColumn": 58,
+                      "endLine": 114,
+                      "line": 114
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/server/scriptVersionCache.ts",
+          {
+            "column": 26,
+            "endColumn": 64,
+            "endLine": 615,
+            "filePath": "<project>/src/server/scriptVersionCache.ts",
+            "language": "ts",
+            "line": 615,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 26,
+                      "endColumn": 36,
+                      "endLine": 615,
+                      "line": 615
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/server/scriptVersionCache.ts",
+          {
+            "column": 33,
+            "endColumn": 70,
+            "endLine": 882,
+            "filePath": "<project>/src/server/scriptVersionCache.ts",
+            "language": "ts",
+            "line": 882,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 33,
+                      "endColumn": 45,
+                      "endLine": 882,
+                      "line": 882
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "lib/tsc.js",
+          {
+            "column": 18,
+            "endColumn": 25,
+            "endLine": 247,
+            "filePath": "<project>/lib/tsc.js",
+            "language": "js",
+            "line": 247,
+            "message": "Use `for…of` instead of `.forEach(…)`.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 12,
+                      "endColumn": 15,
+                      "endLine": 249,
+                      "line": 247
+                    },
+                    "text": "for (const [key, file] of files.entries()) {\n                f(key, file);\n            }"
+                  }
+                ],
+                "message": "Replace with for-of loop"
+              }
+            ],
+            "ruleESLintKeys": ["no-array-for-each"],
+            "ruleId": "S7728",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "lib/typingsInstaller.js",
+          {
+            "column": 18,
+            "endColumn": 25,
+            "endLine": 257,
+            "filePath": "<project>/lib/typingsInstaller.js",
+            "language": "js",
+            "line": 257,
+            "message": "Use `for…of` instead of `.forEach(…)`.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 12,
+                      "endColumn": 15,
+                      "endLine": 259,
+                      "line": 257
+                    },
+                    "text": "for (const [key, file] of files.entries()) {\n                f(key, file);\n            }"
+                  }
+                ],
+                "message": "Replace with for-of loop"
+              }
+            ],
+            "ruleESLintKeys": ["no-array-for-each"],
+            "ruleId": "S7728",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    },
+    "vitest": {
+      "missing": [
+        [
+          "packages/vitest/src/node/config/resolveConfig.ts",
+          {
+            "column": 14,
+            "endColumn": 36,
+            "endLine": 665,
+            "filePath": "<project>/packages/vitest/src/node/config/resolveConfig.ts",
+            "language": "ts",
+            "line": 665,
+            "message": "The signature '(options: Pick<ServerOptions, \"port\" | \"strictPort\" | \"host\" | \"middlewareMode\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/config/resolveConfig.ts",
+          {
+            "column": 25,
+            "endColumn": 47,
+            "endLine": 880,
+            "filePath": "<project>/packages/vitest/src/node/config/resolveConfig.ts",
+            "language": "ts",
+            "line": 880,
+            "message": "The signature '(options: Pick<ServerOptions, \"port\" | \"strictPort\" | \"host\" | \"middlewareMode\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/plugins/index.ts",
+          {
+            "column": 22,
+            "endColumn": 44,
+            "endLine": 224,
+            "filePath": "<project>/packages/vitest/src/node/plugins/index.ts",
+            "language": "ts",
+            "line": 224,
+            "message": "The signature '(options: Pick<ServerOptions, \"port\" | \"strictPort\" | \"host\" | \"middlewareMode\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ]
+      ],
+      "added": [
+        [
+          "packages/vitest/src/node/config/resolveConfig.ts",
+          {
+            "column": 14,
+            "endColumn": 36,
+            "endLine": 665,
+            "filePath": "<project>/packages/vitest/src/node/config/resolveConfig.ts",
+            "language": "ts",
+            "line": 665,
+            "message": "The signature '(options: Pick<ServerOptions, \"host\" | \"middlewareMode\" | \"port\" | \"strictPort\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/config/resolveConfig.ts",
+          {
+            "column": 25,
+            "endColumn": 47,
+            "endLine": 880,
+            "filePath": "<project>/packages/vitest/src/node/config/resolveConfig.ts",
+            "language": "ts",
+            "line": 880,
+            "message": "The signature '(options: Pick<ServerOptions, \"host\" | \"middlewareMode\" | \"port\" | \"strictPort\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/plugins/index.ts",
+          {
+            "column": 22,
+            "endColumn": 44,
+            "endLine": 224,
+            "filePath": "<project>/packages/vitest/src/node/plugins/index.ts",
+            "language": "ts",
+            "line": 224,
+            "message": "The signature '(options: Pick<ServerOptions, \"host\" | \"middlewareMode\" | \"port\" | \"strictPort\"> & { allowWrite?: boolean | undefined; allowExec?: boolean | undefined; } & Omit<UserConfig, \"expect\">, defaultPort: number, parentApi?: ApiConfig | undefined, logger?: Logger | undefined): ApiConfig | undefined' of 'resolveApiServerConfig' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/cli/cli-config.ts",
+          {
+            "column": 6,
+            "endColumn": 10,
+            "endLine": 369,
+            "filePath": "<project>/packages/vitest/src/node/cli/cli-config.ts",
+            "language": "ts",
+            "line": 369,
+            "message": "'name' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/cli/cli-config.ts",
+          {
+            "column": 6,
+            "endColumn": 13,
+            "endLine": 384,
+            "filePath": "<project>/packages/vitest/src/node/cli/cli-config.ts",
+            "language": "ts",
+            "line": 384,
+            "message": "'isolate' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/cli/cli-config.ts",
+          {
+            "column": 6,
+            "endColumn": 21,
+            "endLine": 397,
+            "filePath": "<project>/packages/vitest/src/node/cli/cli-config.ts",
+            "language": "ts",
+            "line": 397,
+            "message": "'fileParallelism' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/node/cli/cli-config.ts",
+          {
+            "column": 6,
+            "endColumn": 9,
+            "endLine": 742,
+            "filePath": "<project>/packages/vitest/src/node/cli/cli-config.ts",
+            "language": "ts",
+            "line": 742,
+            "message": "'dir' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/expect/src/jest-utils.ts",
+          {
+            "column": 5,
+            "endColumn": 52,
+            "endLine": 301,
+            "filePath": "<project>/packages/expect/src/jest-utils.ts",
+            "language": "ts",
+            "line": 301,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 38,
+                      "endColumn": 52,
+                      "endLine": 301,
+                      "line": 301
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/expect/src/jest-extend.ts",
+          {
+            "column": 4,
+            "endColumn": 20,
+            "endLine": 53,
+            "filePath": "<project>/packages/expect/src/jest-extend.ts",
+            "language": "ts",
+            "line": 53,
+            "message": "'suppressedErrors' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/browser/src/client/tester/context.ts",
+          {
+            "column": 8,
+            "endColumn": 43,
+            "endLine": 185,
+            "filePath": "<project>/packages/browser/src/client/tester/context.ts",
+            "language": "ts",
+            "line": 185,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 15,
+                      "endColumn": 43,
+                      "endLine": 185,
+                      "line": 185
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/ui/client/composables/module-graph.ts",
+          {
+            "column": 6,
+            "endColumn": 59,
+            "endLine": 96,
+            "filePath": "<project>/packages/ui/client/composables/module-graph.ts",
+            "language": "ts",
+            "line": 81,
+            "message": "The type arguments for this generic call may be inferred from the assertion. Specify them explicitly instead.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vitest/src/integrations/env/loader.ts",
+          {
+            "column": 10,
+            "endColumn": 64,
+            "endLine": 67,
+            "filePath": "<project>/packages/vitest/src/integrations/env/loader.ts",
+            "language": "ts",
+            "line": 67,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 27,
+                      "endColumn": 64,
+                      "endLine": 67,
+                      "line": 67
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    },
+    "ant-design": {
+      "missing": [
+        [
+          "components/table/hooks/useSelection.tsx",
+          {
+            "column": 32,
+            "endColumn": 61,
+            "endLine": 154,
+            "filePath": "<project>/components/table/hooks/useSelection.tsx",
+            "language": "ts",
+            "line": 154,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 32,
+                      "endColumn": 61,
+                      "endLine": 154,
+                      "line": 154
+                    },
+                    "text": "data"
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "components/locale-provider/LocaleReceiver.tsx",
+          {
+            "column": 42,
+            "endColumn": 60,
+            "endLine": 63,
+            "filePath": "<project>/components/locale-provider/LocaleReceiver.tsx",
+            "language": "ts",
+            "line": 63,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 48,
+                      "endColumn": 60,
+                      "endLine": 63,
+                      "line": 63
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ],
+      "added": [
+        [
+          "components/table/hooks/useSelection.tsx",
+          {
+            "column": 32,
+            "endColumn": 61,
+            "endLine": 154,
+            "filePath": "<project>/components/table/hooks/useSelection.tsx",
+            "language": "ts",
+            "line": 154,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 47,
+                      "endColumn": 61,
+                      "endLine": 154,
+                      "line": 154
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    },
+    "vuetify": {
+      "missing": [],
+      "added": [
+        [
+          "packages/api-generator/src/utils.ts",
+          {
+            "column": 6,
+            "endColumn": 12,
+            "endLine": 101,
+            "filePath": "<project>/packages/api-generator/src/utils.ts",
+            "language": "ts",
+            "line": 101,
+            "message": "'assert' is deprecated.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["deprecation"],
+            "ruleId": "S1874",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vuetify/src/components/VList/VList.tsx",
+          {
+            "column": 24,
+            "endColumn": 68,
+            "endLine": 199,
+            "filePath": "<project>/packages/vuetify/src/components/VList/VList.tsx",
+            "language": "ts",
+            "line": 197,
+            "message": "The type arguments for this generic call may be inferred from the assertion. Specify them explicitly instead.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vuetify/src/components/VDialog/VDialog.tsx",
+          {
+            "column": 26,
+            "endColumn": 104,
+            "endLine": 66,
+            "filePath": "<project>/packages/vuetify/src/components/VDialog/VDialog.tsx",
+            "language": "ts",
+            "line": 64,
+            "message": "The type arguments for this generic call may be inferred from the assertion. Specify them explicitly instead.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "packages/vuetify/src/components/VSlideGroup/VSlideGroup.tsx",
+          {
+            "column": 26,
+            "endColumn": 70,
+            "endLine": 255,
+            "filePath": "<project>/packages/vuetify/src/components/VSlideGroup/VSlideGroup.tsx",
+            "language": "ts",
+            "line": 253,
+            "message": "The type arguments for this generic call may be inferred from the assertion. Specify them explicitly instead.",
+            "quickFixes": [],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    }
+  }
+}

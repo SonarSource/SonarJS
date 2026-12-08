@@ -1,0 +1,866 @@
+{
+  "candidateProvider": "tsgo-ipc",
+  "date": "2026-12-07",
+  "host": "Darwin 27.2.0 arm64",
+  "cpu": "Apple M2 Pro",
+  "physicalMemoryBytes": 34359738368,
+  "sonarjsCommit": "a1bffd6be4ccaa0e8442320217ff7da576357072",
+  "lockfileSha256": "660ed7c8b81bd1b7ac845bdc052869b4f882f7af085f6f8ab8029561ca330737",
+  "corpusCommit": "81a52e2c0180fc6e555b2c3efc44729fb46539d9",
+  "versions": {
+    "ts6": "6.0.3",
+    "tsgo-ipc": "7.1.1-rc"
+  },
+  "node": "v24.16.0",
+  "repetitions": 3,
+  "projects": [
+    {
+      "project": "backbone",
+      "files": 23,
+      "ts6Issues": 648,
+      "candidateIssues": 648,
+      "identicalIssues": 648,
+      "missingIssues": 0,
+      "addedIssues": 0,
+      "timeRatio": 1.8525148348863494,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [1545.3868340000004, 1592.5073749999997, 1550.4926669999995],
+          "startupAndSetupMs": [3296.476318359375, 2718.85498046875, 2706.935791015625],
+          "medianMs": 1550.4926669999995,
+          "nodePeakRssBytes": [735920128, 747732992, 736968704],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 15,
+              "peakRssBytes": 785498112,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 16,
+              "peakRssBytes": 799604736,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 16,
+              "peakRssBytes": 795213824,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null, null, null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [2872.3106669999997, 4304.137583, 2490.9331250000005],
+          "startupAndSetupMs": [2556.400634765625, 2576.7783203125, 2642.166015625],
+          "medianMs": 2872.3106669999997,
+          "nodePeakRssBytes": [888160256, 886013952, 891256832],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 28,
+              "peakRssBytes": 1053163520,
+              "peakGoRssBytes": 112951296
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 42,
+              "peakRssBytes": 1046183936,
+              "peakGoRssBytes": 113475584
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 24,
+              "peakRssBytes": 1055588352,
+              "peakGoRssBytes": 112951296
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 6128,
+              "roundTripMs": 377.8984900000246,
+              "bytesSent": 309793,
+              "bytesReceived": 12740574,
+              "serverTimeMs": 178.52062999999973,
+              "transportOverheadMs": 199.37786000002487,
+              "nodesMaterialized": 61193,
+              "sourceFilesFetched": 49,
+              "nodesFetched": 240837
+            },
+            {
+              "requestCount": 6128,
+              "roundTripMs": 901.2042120000078,
+              "bytesSent": 309793,
+              "bytesReceived": 12740574,
+              "serverTimeMs": 259.40820899999903,
+              "transportOverheadMs": 641.7960030000088,
+              "nodesMaterialized": 61193,
+              "sourceFilesFetched": 49,
+              "nodesFetched": 240837
+            },
+            {
+              "requestCount": 6128,
+              "roundTripMs": 323.3738819999953,
+              "bytesSent": 309793,
+              "bytesReceived": 12740574,
+              "serverTimeMs": 153.12596599999884,
+              "transportOverheadMs": 170.24791599999648,
+              "nodesMaterialized": 61193,
+              "sourceFilesFetched": 49,
+              "nodesFetched": 240837
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "underscore",
+      "files": 17,
+      "ts6Issues": 348,
+      "candidateIssues": 348,
+      "identicalIssues": 348,
+      "missingIssues": 0,
+      "addedIssues": 0,
+      "timeRatio": 1.5934738832485307,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [1386.4798340000002, 1381.7956669999999, 1386.1166669999998],
+          "startupAndSetupMs": [2729.337646484375, 2773.729248046875, 2810.302001953125],
+          "medianMs": 1386.1166669999998,
+          "nodePeakRssBytes": [717619200, 704348160, 704774144],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 13,
+              "peakRssBytes": 766754816,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 14,
+              "peakRssBytes": 762167296,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 14,
+              "peakRssBytes": 755056640,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null, null, null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [2208.7407080000003, 2236.5524580000006, 2149.234041],
+          "startupAndSetupMs": [2597.068359375, 2703.890869140625, 2630.961181640625],
+          "medianMs": 2208.7407080000003,
+          "nodePeakRssBytes": [826523648, 815988736, 825360384],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 22,
+              "peakRssBytes": 980434944,
+              "peakGoRssBytes": 104480768
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 22,
+              "peakRssBytes": 972521472,
+              "peakGoRssBytes": 108969984
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 21,
+              "peakRssBytes": 981532672,
+              "peakGoRssBytes": 106889216
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 6296,
+              "roundTripMs": 339.6700459999943,
+              "bytesSent": 314365,
+              "bytesReceived": 12640724,
+              "serverTimeMs": 143.80278899999854,
+              "transportOverheadMs": 195.86725699999573,
+              "nodesMaterialized": 51109,
+              "sourceFilesFetched": 36,
+              "nodesFetched": 229799
+            },
+            {
+              "requestCount": 6296,
+              "roundTripMs": 305.38675900002363,
+              "bytesSent": 314365,
+              "bytesReceived": 12640724,
+              "serverTimeMs": 147.93171399999886,
+              "transportOverheadMs": 157.45504500002477,
+              "nodesMaterialized": 51109,
+              "sourceFilesFetched": 36,
+              "nodesFetched": 229799
+            },
+            {
+              "requestCount": 6296,
+              "roundTripMs": 269.22532500002444,
+              "bytesSent": 314365,
+              "bytesReceived": 12640724,
+              "serverTimeMs": 138.25448699999865,
+              "transportOverheadMs": 130.9708380000258,
+              "nodesMaterialized": 51109,
+              "sourceFilesFetched": 36,
+              "nodesFetched": 229799
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "redux",
+      "files": 132,
+      "ts6Issues": 1801,
+      "candidateIssues": 1801,
+      "identicalIssues": 1801,
+      "missingIssues": 0,
+      "addedIssues": 0,
+      "timeRatio": 1.2133087716815076,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [2622.57925, 2569.142083, 2498.969292],
+          "startupAndSetupMs": [3144.0029296875, 2736.62060546875, 2749.935302734375],
+          "medianMs": 2569.142083,
+          "nodePeakRssBytes": [906870784, 917700608, 925057024],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 26,
+              "peakRssBytes": 963952640,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 25,
+              "peakRssBytes": 965574656,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 24,
+              "peakRssBytes": 959889408,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null, null, null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [3131.5358340000002, 3117.162625, 3056.939709],
+          "startupAndSetupMs": [2668.435791015625, 2685.798583984375, 2670.21533203125],
+          "medianMs": 3117.162625,
+          "nodePeakRssBytes": [934871040, 939311104, 935477248],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 31,
+              "peakRssBytes": 1102659584,
+              "peakGoRssBytes": 112541696
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 31,
+              "peakRssBytes": 1093156864,
+              "peakGoRssBytes": 109494272
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 30,
+              "peakRssBytes": 1083146240,
+              "peakGoRssBytes": 110624768
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 7028,
+              "roundTripMs": 464.1233600000028,
+              "bytesSent": 378163,
+              "bytesReceived": 12839559,
+              "serverTimeMs": 269.3305040000004,
+              "transportOverheadMs": 194.79285600000236,
+              "nodesMaterialized": 29597,
+              "sourceFilesFetched": 165,
+              "nodesFetched": 209286
+            },
+            {
+              "requestCount": 7028,
+              "roundTripMs": 514.7033349999651,
+              "bytesSent": 378163,
+              "bytesReceived": 12839559,
+              "serverTimeMs": 314.09688200000045,
+              "transportOverheadMs": 200.6064529999647,
+              "nodesMaterialized": 29597,
+              "sourceFilesFetched": 165,
+              "nodesFetched": 209286
+            },
+            {
+              "requestCount": 7028,
+              "roundTripMs": 482.36947699997154,
+              "bytesSent": 378163,
+              "bytesReceived": 12839559,
+              "serverTimeMs": 260.73325199999897,
+              "transportOverheadMs": 221.63622499997257,
+              "nodesMaterialized": 29597,
+              "sourceFilesFetched": 165,
+              "nodesFetched": 209286
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "ag-grid",
+      "files": 163,
+      "ts6Issues": 6594,
+      "candidateIssues": 6595,
+      "identicalIssues": 6594,
+      "missingIssues": 0,
+      "addedIssues": 1,
+      "timeRatio": 1.5983651667579746,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": true,
+      "timings": {
+        "ts6": {
+          "analysisMs": [6979.713959000001, 6910.515541000001, 6992.843208],
+          "startupAndSetupMs": [2979.42578125, 4002.22802734375, 3036.396484375],
+          "medianMs": 6979.713959000001,
+          "nodePeakRssBytes": [1279852544, 1241432064, 1169358848],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 69,
+              "peakRssBytes": 1337704448,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 69,
+              "peakRssBytes": 1299415040,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 69,
+              "peakRssBytes": 1227243520,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null, null, null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [11191.846083, 10975.803125, 11156.131666],
+          "startupAndSetupMs": [2674.095947265625, 3722.667236328125, 2854.079833984375],
+          "medianMs": 11156.131666,
+          "nodePeakRssBytes": [1480605696, 1727578112, 1457373184],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 111,
+              "peakRssBytes": 1692483584,
+              "peakGoRssBytes": 158105600
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 109,
+              "peakRssBytes": 1926692864,
+              "peakGoRssBytes": 153272320
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 110,
+              "peakRssBytes": 1658650624,
+              "peakGoRssBytes": 155107328
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 63149,
+              "roundTripMs": 1931.7701610001254,
+              "bytesSent": 3503179,
+              "bytesReceived": 31028913,
+              "serverTimeMs": 701.0107199999826,
+              "transportOverheadMs": 1230.759441000143,
+              "nodesMaterialized": 159537,
+              "sourceFilesFetched": 315,
+              "nodesFetched": 369827
+            },
+            {
+              "requestCount": 63149,
+              "roundTripMs": 1928.0790220001581,
+              "bytesSent": 3503179,
+              "bytesReceived": 31028913,
+              "serverTimeMs": 638.2073839999862,
+              "transportOverheadMs": 1289.871638000172,
+              "nodesMaterialized": 159537,
+              "sourceFilesFetched": 315,
+              "nodesFetched": 369827
+            },
+            {
+              "requestCount": 63149,
+              "roundTripMs": 1972.4491859999353,
+              "bytesSent": 3503179,
+              "bytesReceived": 31028913,
+              "serverTimeMs": 666.5125949999896,
+              "transportOverheadMs": 1305.9365909999456,
+              "nodesMaterialized": 159537,
+              "sourceFilesFetched": 315,
+              "nodesFetched": 369827
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    },
+    {
+      "project": "rxjs",
+      "files": 730,
+      "ts6Issues": 6249,
+      "candidateIssues": 6257,
+      "identicalIssues": 6249,
+      "missingIssues": 0,
+      "addedIssues": 8,
+      "timeRatio": 1.717369686413962,
+      "sameFiles": true,
+      "sameErrors": true,
+      "sameWarnings": true,
+      "sameProgramSelection": true,
+      "sameProgramRecords": false,
+      "timings": {
+        "ts6": {
+          "analysisMs": [13318.487665999999, 12589.882125, 12434.5825],
+          "startupAndSetupMs": [4004.441650390625, 3783.6064453125, 2644.06396484375],
+          "medianMs": 12589.882125,
+          "nodePeakRssBytes": [2170765312, 2257731584, 2142306304],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 132,
+              "peakRssBytes": 2229321728,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 125,
+              "peakRssBytes": 2313748480,
+              "peakGoRssBytes": 0
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 123,
+              "peakRssBytes": 2200567808,
+              "peakGoRssBytes": 0
+            }
+          ],
+          "ipc": [null, null, null],
+          "errors": [],
+          "deterministic": true
+        },
+        "candidate": {
+          "analysisMs": [22103.411791, 21621.481916999997, 20442.481334],
+          "startupAndSetupMs": [3923.0888671875, 3951.8115234375, 2557.341552734375],
+          "medianMs": 21621.481916999997,
+          "nodePeakRssBytes": [2813657088, 2760359936, 2870870016],
+          "processTreeMemory": [
+            {
+              "sampleIntervalMs": 100,
+              "samples": 220,
+              "peakRssBytes": 3080749056,
+              "peakGoRssBytes": 209158144
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 214,
+              "peakRssBytes": 3008004096,
+              "peakGoRssBytes": 203915264
+            },
+            {
+              "sampleIntervalMs": 100,
+              "samples": 203,
+              "peakRssBytes": 3151200256,
+              "peakGoRssBytes": 222199808
+            }
+          ],
+          "ipc": [
+            {
+              "requestCount": 60070,
+              "roundTripMs": 3314.983156000182,
+              "bytesSent": 3656921,
+              "bytesReceived": 72371185,
+              "serverTimeMs": 1832.0442910000206,
+              "transportOverheadMs": 1482.9388650001615,
+              "nodesMaterialized": 421388,
+              "sourceFilesFetched": 1351,
+              "nodesFetched": 933547
+            },
+            {
+              "requestCount": 60070,
+              "roundTripMs": 3033.5634319995975,
+              "bytesSent": 3656921,
+              "bytesReceived": 72371185,
+              "serverTimeMs": 1712.719297000048,
+              "transportOverheadMs": 1320.8441349995494,
+              "nodesMaterialized": 421388,
+              "sourceFilesFetched": 1351,
+              "nodesFetched": 933547
+            },
+            {
+              "requestCount": 60070,
+              "roundTripMs": 2896.6207289995064,
+              "bytesSent": 3656921,
+              "bytesReceived": 72371185,
+              "serverTimeMs": 1726.5587120000446,
+              "transportOverheadMs": 1170.0620169994618,
+              "nodesMaterialized": 421388,
+              "sourceFilesFetched": 1351,
+              "nodesFetched": 933547
+            }
+          ],
+          "errors": [],
+          "deterministic": true
+        }
+      }
+    }
+  ],
+  "differences": {
+    "backbone": {
+      "missing": [],
+      "added": []
+    },
+    "underscore": {
+      "missing": [],
+      "added": []
+    },
+    "redux": {
+      "missing": [],
+      "added": []
+    },
+    "ag-grid": {
+      "missing": [],
+      "added": [
+        [
+          "src/ts/headerRendering/headerRowComp.ts",
+          {
+            "column": 12,
+            "endColumn": 38,
+            "endLine": 238,
+            "filePath": "<project>/src/ts/headerRendering/headerRowComp.ts",
+            "language": "ts",
+            "line": 238,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 12,
+                      "endColumn": 18,
+                      "endLine": 238,
+                      "line": 238
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    },
+    "rxjs": {
+      "missing": [],
+      "added": [
+        [
+          "src/Subscriber.ts",
+          {
+            "column": 55,
+            "endColumn": 95,
+            "endLine": 81,
+            "filePath": "<project>/src/Subscriber.ts",
+            "language": "ts",
+            "line": 81,
+            "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 55,
+                      "endColumn": 77,
+                      "endLine": 81,
+                      "line": 81
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/util/toSubscriber.ts",
+          {
+            "column": 14,
+            "endColumn": 44,
+            "endLine": 12,
+            "filePath": "<project>/src/util/toSubscriber.ts",
+            "language": "ts",
+            "line": 12,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 14,
+                      "endColumn": 29,
+                      "endLine": 12,
+                      "line": 12
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/observable/combineLatest.ts",
+          {
+            "column": 18,
+            "endColumn": 56,
+            "endLine": 157,
+            "filePath": "<project>/src/observable/combineLatest.ts",
+            "language": "ts",
+            "line": 157,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 18,
+                      "endColumn": 42,
+                      "endLine": 157,
+                      "line": 157
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/operator/concat.ts",
+          {
+            "column": 13,
+            "endColumn": 31,
+            "endLine": 176,
+            "filePath": "<project>/src/operator/concat.ts",
+            "language": "ts",
+            "line": 176,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 13,
+                      "endColumn": 20,
+                      "endLine": 176,
+                      "line": 176
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/operator/concat.ts",
+          {
+            "column": 11,
+            "endColumn": 40,
+            "endLine": 182,
+            "filePath": "<project>/src/operator/concat.ts",
+            "language": "ts",
+            "line": 182,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 11,
+                      "endColumn": 26,
+                      "endLine": 182,
+                      "line": 182
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/operator/merge.ts",
+          {
+            "column": 11,
+            "endColumn": 40,
+            "endLine": 164,
+            "filePath": "<project>/src/operator/merge.ts",
+            "language": "ts",
+            "line": 164,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 11,
+                      "endColumn": 26,
+                      "endLine": 164,
+                      "line": 164
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/operator/onErrorResumeNext.ts",
+          {
+            "column": 18,
+            "endColumn": 61,
+            "endLine": 109,
+            "filePath": "<project>/src/operator/onErrorResumeNext.ts",
+            "language": "ts",
+            "line": 109,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 18,
+                      "endColumn": 47,
+                      "endLine": 109,
+                      "line": 109
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ],
+        [
+          "src/observable/dom/WebSocketSubject.ts",
+          {
+            "column": 26,
+            "endColumn": 49,
+            "endLine": 215,
+            "filePath": "<project>/src/observable/dom/WebSocketSubject.ts",
+            "language": "ts",
+            "line": 215,
+            "message": "This assertion is unnecessary since it does not change the type of the expression.",
+            "quickFixes": [
+              {
+                "edits": [
+                  {
+                    "loc": {
+                      "column": 26,
+                      "endColumn": 44,
+                      "endLine": 215,
+                      "line": 215
+                    },
+                    "text": ""
+                  }
+                ],
+                "message": "Remove type assertion"
+              }
+            ],
+            "ruleESLintKeys": ["no-unnecessary-type-assertion"],
+            "ruleId": "S4325",
+            "secondaryLocations": []
+          }
+        ]
+      ]
+    }
+  }
+}
