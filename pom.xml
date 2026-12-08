@@ -67,7 +67,7 @@
     <mockito.version>5.25.0</mockito.version>
     <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
     <sonar.version>26.12.0.136340</sonar.version>
-    <scanner-engine.version>13.23.0.7057</scanner-engine.version>
+    <scanner-engine.version>13.24.0.7203</scanner-engine.version>
     <sonar.api.version>14.4.0.5671</sonar.api.version>
     <sonar-orchestrator.version>6.4.5.4956</sonar-orchestrator.version>
     <sonar.sca.exclusions>its/**,packages/**/*.fixture.*,packages/**/fixtures/**/*</sonar.sca.exclusions>
