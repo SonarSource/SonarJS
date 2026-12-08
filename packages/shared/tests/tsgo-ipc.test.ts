@@ -249,7 +249,7 @@ it('TSGo invalidates a failed transport without retrying stale program operation
       closed++;
     }
   }
-  const runtime = createRuntime(FakeAPI, {}, process.execPath);
+  const runtime = createRuntime(() => new FakeAPI(), {}, process.execPath);
   const stale = runtime.bind({});
   stale(() => undefined);
   assert.throws(

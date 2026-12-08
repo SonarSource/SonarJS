@@ -61,5 +61,7 @@ SONARJS_TYPESCRIPT_BACKEND=tsgo-ipc node tools/compiler-comparison/compare.mjs \
 
 The runner's IPC request column counts SDK requests. With WASM these are
 in-process transport calls, and the compiler memory is part of Node.js RSS.
+The [Windows RC report](tsgo-wasm-rc-benchmark.md) compares official WASM,
+native IPC, TS6 and the legacy WASM provider on the same five projects.
 The [earlier comparison](tsgo-wasm-comparison.md) measured the unofficial
 October build with a worker-based transport.
