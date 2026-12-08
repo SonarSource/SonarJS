@@ -45,6 +45,7 @@ const provider = createProvider({
   runtime,
   libraryDirectory,
   version: metadata.version,
+  batchSourceFiles: process.env.SONARJS_TSGO_IPC_BATCH_SOURCE_FILES === '1',
 });
 export const { close, timing } = provider;
 export const { createProgram, createSourceFile } = provider.compiler;

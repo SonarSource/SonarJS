@@ -29,17 +29,44 @@ import { createConfiguration } from './config.mjs';
  * native: typeof import('typescript-go/ast'),
  * runtime: ReturnType<typeof import('./runtime.mjs').createRuntime>,
  * libraryDirectory: string,
+ * batchSourceFiles?: boolean,
  * version: string
  * }} dependencies
  */
-export function createProvider({ sdk, native, runtime, libraryDirectory, version }) {
+export function createProvider({
+  sdk,
+  native,
+  runtime,
+  libraryDirectory,
+  version,
+  batchSourceFiles = false,
+}) {
+  const sourceFileBatchSize = 32;
+  let sourceFileBatchCalls = 0;
+  let sourceFileBatchCandidates = 0;
   const finalizers = new FinalizationRegistry(({ call, snapshot }) => {
     try {
       call(() => snapshot.dispose());
     } catch {}
   });
-  const close = () => runtime.close();
-  const timing = () => runtime.timing();
+  function close() {
+    try {
+      runtime.close();
+    } finally {
+      sourceFileBatchCalls = 0;
+      sourceFileBatchCandidates = 0;
+    }
+  }
+  function timing() {
+    return {
+      ...runtime.timing(),
+      sourceFileBatching: {
+        enabled: batchSourceFiles,
+        calls: sourceFileBatchCalls,
+        candidates: sourceFileBatchCandidates,
+      },
+    };
+  }
   const config = createConfiguration(runtime);
   const getDefaultLibFilePath = (options = {}) => {
     const target = options.target ?? ts.ScriptTarget.ESNext;
@@ -156,15 +183,39 @@ export function createProvider({ sdk, native, runtime, libraryDirectory, version
           .map(value => diagnostic(value, getSourceFile)),
     });
     function getSourceFile(file) {
-      const rawFile = checked(() => raw.getSourceFile(nativePath(file)));
+      return wrapSourceFile(checked(() => raw.getSourceFile(nativePath(file))));
+    }
+    function wrapSourceFile(rawFile) {
       const wrapped = objects.wrap(rawFile);
       if (wrapped) wrapped.fileName = hostPath(rawFile.fileName);
       return wrapped;
     }
+    function getSourceFiles() {
+      const files = checked(() => raw.getSourceFileNames());
+      if (!batchSourceFiles || files.length < 2) return files.map(getSourceFile);
+
+      // The caller already requests every source file. Limit each batch to avoid
+      // putting the encoded ASTs of an entire project in one response.
+      const result = [];
+      for (let start = 0; start < files.length; start += sourceFileBatchSize) {
+        const chunk = files.slice(start, start + sourceFileBatchSize);
+        if (chunk.length === 1) {
+          result.push(getSourceFile(chunk[0]));
+        } else {
+          const fetched = checked(api => {
+            sourceFileBatchCalls++;
+            sourceFileBatchCandidates += chunk.length;
+            return api.batch(...chunk.map(file => raw.getSourceFile.gen(nativePath(file))));
+          });
+          result.push(...fetched.map(wrapSourceFile));
+        }
+      }
+      return result;
+    }
     const program = {
       getSourceFile,
       getSourceFileByPath: getSourceFile,
-      getSourceFiles: () => checked(() => raw.getSourceFileNames()).map(getSourceFile),
+      getSourceFiles,
       getRootFileNames: () => input.rootNames,
       getCompilerOptions: () => input.options ?? {},
       getCurrentDirectory: () => cwd,
