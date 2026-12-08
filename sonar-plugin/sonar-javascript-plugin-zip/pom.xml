@@ -42,7 +42,7 @@
       <plugin>
         <groupId>org.sonarsource.sonar-packaging-maven-plugin</groupId>
         <artifactId>sonar-packaging-maven-plugin</artifactId>
-        <version>2.1.0.13092</version>
+        <version>2.1.1.13105</version>
         <extensions>true</extensions>
         <configuration>
           <resourcesDirectory>${project.build.directory}/downloads/runtimes</resourcesDirectory>
