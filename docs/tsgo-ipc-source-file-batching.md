@@ -64,3 +64,26 @@ node tools/compiler-comparison/compare.mjs $corpus target/ipc-batched 3 backbone
 The focused IPC test exercises a real wire batch, reduces four exchanges to
 two for three virtual source files, and checks exact typed-rule findings and
 node identity. [Per-run Windows measurements](tsgo-ipc-results/source-file-batching-windows.json)
+
+## Checker-only comparison
+
+A separate SDK test requested the types of the same 384 expressions across six
+ag-grid files. Each mode used a fresh native RC process and prepared its source
+nodes before timing. The timed work queried types. The check of type flags,
+error state and rendered answers ran after timing.
+
+| Mode                                         | Exchanges | Median of three runs |
+| -------------------------------------------- | --------: | -------------------: |
+| Individual `getTypeAtLocation`               |       384 |              59.3 ms |
+| `API.batch` with 32 `.gen()` calls per group |        12 |              19.8 ms |
+
+All 384 type answers matched in every pair. The batch mode was faster in all
+three pairs. The median query phase took one third as long. This measures a
+fixed list of independent queries. The existing synchronous ESLint rules do
+not submit that list, so the result does not predict an analyzer speedup.
+
+```powershell
+node tools/compiler-comparison/checker-batch.mjs (Join-Path $corpus 'ag-grid') 3
+```
+
+[Checker query samples](tsgo-ipc-results/checker-batching-windows.json)
