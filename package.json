@@ -107,8 +107,8 @@
   "dependencies": {
     "@angular-eslint/eslint-plugin": "22.8.0",
     "@angular-eslint/utils": "22.8.0",
-    "@babel/core": "8.1.4",
-    "@babel/eslint-parser": "8.1.2",
+    "@babel/core": "8.1.5",
+    "@babel/eslint-parser": "8.1.5",
     "@csstools/css-calc": "3.4.4",
     "@csstools/css-parser-algorithms": "4.0.3",
     "@csstools/css-tokenizer": "4.0.3",
