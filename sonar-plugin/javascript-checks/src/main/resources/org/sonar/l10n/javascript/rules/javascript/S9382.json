@@ -27,7 +27,12 @@
     "js",
     "ts"
   ],
-  "defaultQualityProfiles": [
-    "Sonar way"
-  ]
+  "defaultQualityProfiles": [],
+  "sonarWayRemoval": {
+    "candidateProfiles": [
+      "performance",
+      "decision-model"
+    ],
+    "rationale": "In many cases, it cannot be statically determined whether running the awaited operations concurrently preserves the behavior or intent of the code. Users may deliberately await promises sequentially, for example to enforce ordering, respect rate limits, or avoid overloading a resource."
+  }
 }
