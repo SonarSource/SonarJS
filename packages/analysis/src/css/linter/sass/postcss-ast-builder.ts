@@ -74,7 +74,7 @@ export class PostcssAstBuilder {
       // Sass omits @charset from its AST. Keep such source-only statements for metrics/highlighting.
       const offset = cursor;
       // Snapshot the children: append removes each node from its parsed parent.
-      const skipped = scss.parse(text).nodes.slice();
+      const skipped = scss.parse(text, { map: false }).nodes.slice();
       for (const node of skipped) {
         const bounds = this.nodeOffsets(node);
         node.source = this.source({
@@ -203,7 +203,7 @@ export class PostcssAstBuilder {
 
   private tokenizeHeader(text: string, range: Bounds, insertedPrefix: number): Root {
     try {
-      return scss.parse(text);
+      return scss.parse(text, { map: false });
     } catch (error) {
       if (error.name !== 'CssSyntaxError' || typeof error.input?.offset !== 'number') {
         throw error;

@@ -222,29 +222,71 @@ describe('LinterWrapper', () => {
     const bundlerRuntime =
       '"/*# sourceMappingURL=data:application/json;charset=utf-8;base64,".concat(base64, " */")';
     const bogusAnnotation = '/*# sourceMappingURL=data:application/json;base64,hello-world */';
-    const rules = [{ key: 'block-no-empty', configurations: [] }];
+    const rules = [{ key: 'color-no-invalid-hex', configurations: [] }];
     const cases = [
       {
         name: 'an inline script of an HTML file',
         file: 'index.html',
-        code: `<style>a {}</style>\n<script>var m = ${bundlerRuntime};</script>`,
+        code: `<style>a { color: #ggg }</style>\n<script>var m = ${bundlerRuntime};</script>`,
+        line: 1,
       },
       {
         name: 'a style block of an HTML file',
         file: 'index.html',
-        code: `<style>a {}\n${bogusAnnotation}</style>`,
+        code: `<style>a { color: #ggg }\n${bogusAnnotation}</style>`,
+        line: 1,
       },
-      { name: 'a CSS file', file: 'input.css', code: `a {}\n${bogusAnnotation}` },
-      { name: 'an SCSS file', file: 'input.scss', code: `a {}\n${bogusAnnotation}` },
-      { name: 'a Less file', file: 'input.less', code: `a {}\n${bogusAnnotation}` },
+      {
+        name: 'a Sass style block of an HTML file',
+        file: 'index.html',
+        code: `<style lang="sass">\na\n  color: #ggg ${bogusAnnotation}\n</style>`,
+        line: 3,
+      },
+      {
+        name: 'a CSS file',
+        file: 'input.css',
+        code: `a { color: #ggg }\n${bogusAnnotation}`,
+        line: 1,
+      },
+      {
+        name: 'an SCSS file',
+        file: 'input.scss',
+        code: `a { color: #ggg }\n${bogusAnnotation}`,
+        line: 1,
+      },
+      {
+        name: 'a Less file',
+        file: 'input.less',
+        code: `a { color: #ggg }\n${bogusAnnotation}`,
+        line: 1,
+      },
+      // On the declaration line, the annotation also reaches the Sass fragment parser.
+      {
+        name: 'a Sass file',
+        file: 'input.sass',
+        code: `a\n  color: #ggg ${bogusAnnotation}\n`,
+        line: 2,
+      },
     ];
-    for (const { name, file, code } of cases) {
+    for (const { name, file, code, line } of cases) {
       it(`in ${name}`, async () => {
         const linter = new LinterWrapper();
         linter.initialize(rules);
         const { issues } = await linter.lint(normalizeToAbsolutePath(file), code);
-        expect(issues).toEqual([expect.objectContaining({ ruleId: 'block-no-empty', line: 1 })]);
+        expect(issues).toEqual([expect.objectContaining({ ruleId: 'color-no-invalid-hex', line })]);
       });
     }
+  });
+
+  it('reports syntax errors in templated style attributes', async () => {
+    const linter = new LinterWrapper();
+    linter.initialize([{ key: 'color-no-invalid-hex', configurations: [] }]);
+    const { issues } = await linter.lint(
+      normalizeToAbsolutePath('index.html'),
+      '<div style="color: {{ theme.color }}; broken;"></div>',
+    );
+    expect(issues).toEqual([
+      expect.objectContaining({ ruleId: 'CssSyntaxError', message: 'Unknown word broken' }),
+    ]);
   });
 });

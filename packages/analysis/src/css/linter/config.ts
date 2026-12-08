@@ -61,16 +61,9 @@ function withoutPreviousSourceMap(syntax: Syntax, lang?: CssDialect): Syntax {
   };
 }
 
-const embeddedSyntax = withoutPreviousSourceMap(
-  postcssHtml(
-    Object.fromEntries(
-      Object.entries(parsers).map(([dialect, syntax]) => [
-        dialect,
-        withoutPreviousSourceMap(syntax),
-      ]),
-    ),
-  ),
-);
+// postcss-html already passes `map: false` to each extracted block, and it picks its strict template
+// parser by comparing the CSS parser with PostCSS's own `parse`, so the inner parsers stay unwrapped.
+const embeddedSyntax = withoutPreviousSourceMap(postcssHtml(parsers));
 // Keep the actual source filename and expose the selected dialect just as postcss-html does.
 const syntaxes = Object.fromEntries(
   Object.entries(parsers).map(([dialect, syntax]) => [
