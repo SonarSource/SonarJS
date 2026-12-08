@@ -33,7 +33,12 @@ const executable = path.join(
   libraryDirectory,
   `tsc-${process.platform}-${process.arch}${process.platform === 'win32' ? '.exe' : ''}`,
 );
-const runtime = createRuntime(sdk.API, serverFS, executable, metadata.version);
+const runtime = createRuntime(
+  options => new sdk.API({ ...options, tsserverPath: executable }),
+  serverFS,
+  executable,
+  metadata.version,
+);
 const provider = createProvider({
   sdk,
   native,

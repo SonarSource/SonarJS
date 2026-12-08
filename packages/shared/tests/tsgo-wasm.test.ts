@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { it } from 'node:test';
 
-it('WASM streams large ASTs in process, terminates its worker and restarts cleanly', () => {
+it('WASM analyzes in process and restarts its reactor after closing', () => {
   execFileSync(
     process.execPath,
     [
@@ -30,20 +30,7 @@ it('WASM streams large ASTs in process, terminates its worker and restarts clean
     for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'])
       processes[name] = () => { throw new Error('WASM must not spawn a compiler child'); };
     const workers = require('node:worker_threads');
-    const ActualWorker = workers.Worker;
-    const started = [], terminated = [];
-    let failStartup = true;
-    workers.Worker = class extends ActualWorker {
-      constructor(filename, options) {
-        if (failStartup) {
-          options.workerData.executable += '.missing';
-          failStartup = false;
-        }
-        super(filename, options);
-        started.push(this.threadId);
-      }
-      terminate() { terminated.push(this.threadId); return super.terminate(); }
-    };
+    workers.Worker = function() { throw new Error('WASM must not start a worker'); };
     Module.syncBuiltinESMExports();
     const load = Module._load;
     Module._load = function(name, ...args) {
@@ -52,33 +39,30 @@ it('WASM streams large ASTs in process, terminates its worker and restarts clean
       return load.call(this, name, ...args);
     };
     const ts = require('typescript'), lifecycle = require('typescript/lifecycle');
-    assert.throws(
-      () => ts.createSourceFile('/virtual/startup.ts', 'const x = 1;', ts.ScriptTarget.Latest),
-      /TSGo WASM channel is closed: Error: ENOENT/,
-    );
-    assert.equal(started.length, 1);
-    assert.deepEqual(terminated, started);
-    started.length = terminated.length = 0;
+    assert.equal(lifecycle.metadata.compilerVersion, '7.1.1-rc');
     const text = 'export const value = "' + 'x'.repeat(2 * 1024 * 1024) + '";';
     const file = ts.createSourceFile('/virtual/large.ts', text, ts.ScriptTarget.Latest, true);
     assert.equal(file.text, text);
     assert.equal(file.statements[0].declarationList.declarations[0].initializer.text.length, 2 * 1024 * 1024);
-    assert.equal(started.length, 1);
-    assert.ok(started[0] > 0);
+    const name = '/virtual/check.ts', source = 'export const value = Promise.resolve(1);';
+    const options = { target: ts.ScriptTarget.ESNext };
+    const host = ts.createCompilerHost(options);
+    host.getSourceFileText = file => file === name ? source : undefined;
+    const program = ts.createProgram({ rootNames: [name], options, host });
+    const value = program.getSourceFile(name).statements[0].declarationList.declarations[0];
+    const checker = program.getTypeChecker();
+    assert.equal(checker.typeToString(checker.getTypeAtLocation(value)), 'Promise<number>');
+    assert.equal(program.getSemanticDiagnostics().length, 0);
     lifecycle.close();
-    assert.deepEqual(terminated, started);
+    assert.throws(() => program.getSourceFile(name), /TSGo session was closed/);
     assert.equal(ts.createSourceFile('/virtual/restart.ts', 'const x = 1;', ts.ScriptTarget.Latest).statements.length, 1);
-    assert.equal(started.length, 2);
     lifecycle.close();
-    assert.deepEqual(terminated, started);
   `,
     ],
     {
       env: {
         ...process.env,
         SONARJS_TYPESCRIPT_BACKEND: 'tsgo-wasm',
-        // Real CI environments exceed Go's 8 KiB argv/environment allocation.
-        SONARJS_WASM_TEST_ENV: 'x'.repeat(20_000),
       },
       timeout: 30_000,
       stdio: 'pipe',

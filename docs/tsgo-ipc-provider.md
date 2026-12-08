@@ -1,7 +1,7 @@
 # TSGo IPC provider (experimental)
 
 This draft implements the [provider plan](tsgo-ipc-provider-plan.md) with the public
-synchronous API shipped in `typescript@7.1.0-beta` (published October 20, 2026).
+synchronous API shipped in [`typescript@7.1.1-rc`](https://github.com/microsoft/TypeScript/releases/tag/v7.1-rc).
 The npm alias `typescript-go` pins the JavaScript client and matching Go executable.
 The shared infrastructure PR keeps TS6 as its default; this provider PR selects
 `tsgo-ipc` so ordinary analyzer tests exercise it. Vercel's provider is independent.
@@ -30,7 +30,7 @@ SonarJS's existing compatibility module owns constants and stateless syntax
 operations. The adapter maps native enum names and AST/type shapes to that contract.
 The facade advertises contract version **6.0.3**, which typescript-eslint understands;
 this does not describe the underlying compiler. The native SDK and executable are
-both **7.1.0-beta**, and their versions are verified before starting the child.
+both **7.1.1-rc**, and their versions are verified before starting the child.
 Upstream rules receive native-backed programs/checkers and facade syntax helpers.
 A regression test runs an external typed rule while blocking TS6 runtime imports.
 
@@ -110,10 +110,10 @@ against the committed package-lock integrity before extraction. SDK/package vers
 must match. The bundle contains one selected provider plus its native assets and
 excludes the TS6 SDK. The source tree retains the TS6 reference provider.
 
-The pinned beta's JavaScript scanner does not advance past a bare `#` followed by
+The RC's JavaScript scanner does not advance past a bare `#` followed by
 a non-identifier character. Native token traversal encounters this in JSDoc links
 such as `{@link $compile#-bindtocontroller-}`, causing an unbounded token array.
-`patches/typescript-go+7.1.0-beta.patch` advances that branch by one character;
+`patches/typescript-go+7.1.1-rc.patch` advances that branch by one character;
 the provider regression test covers scanner progress and parsing the full comment.
 Remove this patch when an SDK upgrade includes the upstream correction.
 
@@ -129,8 +129,9 @@ provider, or `tsgo-ipc` for this provider. Provider selection is fixed per proce
 
 ## Validation and measurements
 
-The independent TS6/native comparison is recorded in
-[tsgo-ipc-comparison.md](tsgo-ipc-comparison.md). The comparison tool keeps project
+The [RC benchmark](tsgo-ipc-rc-benchmark.md) includes a matched beta rerun.
+The [historical beta comparison](tsgo-ipc-comparison.md) records the original campaign.
+The comparison tool keeps project
 sources and rule versions fixed and compares full findings, including messages,
 locations, secondary locations and fixes. It runs providers sequentially in fresh
 processes and alternates order. Native IPC timing and sampled process-tree memory

@@ -14,10 +14,12 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import * as sdk from 'typescript-go-wasm/sync';
-import * as native from 'typescript-go-wasm/ast';
-import { serverFS } from 'typescript-go-wasm/fs';
-import metadata from 'typescript-go-wasm/package.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
+import * as sdk from 'typescript-go/sync';
+import * as native from 'typescript-go/ast';
+import { serverFS } from 'typescript-go/fs';
+import { instantiateWasmSync, WasmTransport } from 'typescript-go/wasm';
+import metadata from 'typescript-go/package.json' with { type: 'json' };
 import configuration from '../../providers.json' with { type: 'json' };
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,32 +30,30 @@ const descriptor = configuration.providers['tsgo-wasm'];
 const packaged = typeof __SONARJS_COMPILER_BUNDLE__ !== 'undefined';
 const libraryDirectory = packaged
   ? path.resolve(__dirname, descriptor.libraryDestination)
-  : // The preparation step emits this module beside assets/.
-    fileURLToPath(new URL('./assets/', import.meta.url));
-class WasmAPI extends sdk.API {
-  constructor(options) {
-    super({
-      ...options,
-      fs: Object.fromEntries(
-        Object.entries(options.fs).map(([name, callback]) => [
-          name,
-          typeof callback === 'function'
-            ? (file, ...args) =>
-                file === 'bundled:///libs' || file.startsWith('bundled:///libs/')
-                  ? serverFS.useOS
-                  : callback(file, ...args)
-            : callback,
-        ]),
-      ),
-    });
-  }
+  : fileURLToPath(new URL('../../' + descriptor.libraries + '/', import.meta.url));
+const executable = path.join(libraryDirectory, 'tsc.wasm');
+
+function createWasmAPI({ fs, ...options }) {
+  const instance = instantiateWasmSync(new WebAssembly.Module(readFileSync(executable)));
+  const transport = new WasmTransport({ ...options, instance });
+  return new sdk.API({
+    ...options,
+    transport,
+    fs: Object.fromEntries(
+      Object.entries(fs).map(([name, callback]) => [
+        name,
+        typeof callback === 'function'
+          ? (file, ...args) =>
+              // The reactor serves its embedded libraries from this namespace.
+              file === 'bundled:///libs' || file.startsWith('bundled:///libs/')
+                ? serverFS.useOS
+                : callback(file, ...args)
+          : callback,
+      ]),
+    ),
+  });
 }
-const runtime = createRuntime(
-  WasmAPI,
-  serverFS,
-  path.join(libraryDirectory, 'tsgo.wasm'),
-  metadata.version,
-);
+const runtime = createRuntime(createWasmAPI, serverFS, executable, metadata.version);
 export default createProvider({
   sdk,
   native,

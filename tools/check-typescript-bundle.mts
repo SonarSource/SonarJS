@@ -114,7 +114,9 @@ try {
     ['websensor-multi-module', 'tsconfig.moduleB.json', 'moduleB/src/main.ts'],
     ['typechecker-config/solution-tsconfig', undefined, 'library/index.ts'],
   ]) {
-    const baseDir = fileURLToPath(new URL(`../its/plugin/projects/${project}/`, import.meta.url));
+    const baseDir = fileURLToPath(
+      new URL(`../its/plugin/projects/${project}/`, import.meta.url),
+    ).replaceAll('\\', '/');
     const response = await requestAnalysis(
       proto.AnalyzeProjectRequest.create({
         configuration: {

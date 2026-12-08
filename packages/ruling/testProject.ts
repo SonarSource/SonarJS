@@ -30,6 +30,7 @@ import { SonarMeta } from '../analysis/src/jsts/rules/helpers/generate-meta.js';
 import { cssRulesMeta } from '../analysis/src/css/rules/metadata.js';
 import type { RuleConfig as CssRuleConfig } from '../analysis/src/css/linter/config.js';
 import type { FsCacheSession } from '../shared/src/fs-cache/hook.js';
+import { ProgramSelectionArchive } from '../analysis/src/program-selection/archive.js';
 
 const currentPath = normalizePath(import.meta.dirname);
 
@@ -46,6 +47,7 @@ const RULING_FILESYSTEM_CACHE_CONDITION = '--conditions=sonarjs-ruling-fs-cache'
 export type TestProjectOptions = {
   filesystemCacheArchive?: string;
   baseDir?: string;
+  programSelectionArchive?: string;
   onAnalysis?: (results: ProjectAnalysisOutput, analysisMs: number) => void;
 };
 
@@ -93,6 +95,9 @@ export async function testProject(projectName: string, options: TestProjectOptio
     testExclusions: defaultTestExclusions,
     exclusions: exclusions ? DEFAULT_EXCLUSIONS.concat(exclusions.split(',')) : DEFAULT_EXCLUSIONS,
   });
+  const programSelection = options.programSelectionArchive
+    ? new ProgramSelectionArchive(options.programSelectionArchive, baseDir, 'record')
+    : undefined;
 
   const filesystemCacheSession = await beginFilesystemCacheSession(
     options.filesystemCacheArchive ?? configuredFilesystemCacheArchive(name),
@@ -108,10 +113,12 @@ export async function testProject(projectName: string, options: TestProjectOptio
         rules,
         cssRules: buildCssRules(),
         bundles: [],
+        programSelection,
       },
       configuration,
     );
     options.onAnalysis?.(results, performance.now() - started);
+    programSelection?.end();
   } finally {
     filesystemCacheSession?.end();
   }

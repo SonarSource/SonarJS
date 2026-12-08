@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { CompilerContractError } from '../../errors.cjs';
 import { sys, entries } from './filesystem.mjs';
 
-export function createRuntime(API, serverFS, executable, expectedVersion) {
+export function createRuntime(createAPI, serverFS, executable, expectedVersion) {
   let api,
     activeHost = sys,
     generation = 0;
@@ -48,8 +48,7 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
         );
     }
     if (!api)
-      api = new API({
-        tsserverPath: executable,
+      api = createAPI({
         cwd: sys.getCurrentDirectory(),
         useCaseSensitiveFileNames: sys.useCaseSensitiveFileNames,
         collectTiming: true,
@@ -111,7 +110,8 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
     } catch (cause) {
       if (cause instanceof CompilerContractError) throw cause;
       if (
-        /Unexpected EOF|EPIPE|EBADF|ECONNRESET|channel is closed|channel timed out|callback|^panic:/i.test(
+        cause instanceof WebAssembly.RuntimeError ||
+        /Unexpected EOF|EPIPE|EBADF|ECONNRESET|channel is closed|channel timed out|callback|WASM (?:transport (?:is closed|failed)|server stopped|runtime exited)|^panic:/i.test(
           cause.message ?? '',
         )
       ) {

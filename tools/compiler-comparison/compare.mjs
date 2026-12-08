@@ -14,7 +14,8 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
-import { spawn, execFile } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { comparisonReport } from './report.mjs';
@@ -42,6 +43,12 @@ const summary = {
   candidateProvider,
   date: new Date().toISOString().slice(0, 10),
   host: `${os.type()} ${os.release()} ${os.arch()}`,
+  cpu: os.cpus()[0]?.model,
+  physicalMemoryBytes: os.totalmem(),
+  sonarjsCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  lockfileSha256: createHash('sha256')
+    .update(await readFile('package-lock.json'))
+    .digest('hex'),
   corpusCommit,
   versions: Object.fromEntries(
     ['ts6', candidateProvider].map(name => [
@@ -83,10 +90,31 @@ function subtract(left, right) {
   );
 }
 function errors(run) {
-  return run.files
-    .filter(file => file.error || file.parsingErrors?.length)
-    .map(file => ({ file: file.file, error: file.error, parsingErrors: file.parsingErrors }));
+  return canonical(
+    run.files
+      .filter(file => file.error || file.parsingErrors?.length)
+      .map(({ file, error, parsingErrors }) => ({ file, error, parsingErrors }))
+      .sort((a, b) => a.file.localeCompare(b.file)),
+    run.baseDir,
+  );
 }
+function programSelection(run, includeOptions = true) {
+  return canonical(
+    {
+      programs: run.programs
+        .map(({ compilerOptions, ...selection }) =>
+          includeOptions ? { ...selection, compilerOptions } : selection,
+        )
+        .sort((a, b) => a.files[0].localeCompare(b.files[0])),
+      noProgram: run.noProgram,
+    },
+    run.baseDir,
+  );
+}
+function analyzedFiles(run) {
+  return run.files.map(file => file.file).sort();
+}
+const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 for (const project of projects) {
   const runs = { ts6: [], candidate: [] };
   for (let index = 0; index < Number(repetitions); index++) {
@@ -97,6 +125,7 @@ for (const project of projects) {
         samples = [];
       let monitor;
       let sampling = Promise.resolve();
+      const startedAt = performance.timeOrigin + performance.now();
       await new Promise((resolve, reject) => {
         const child = spawn(
           process.execPath,
@@ -122,7 +151,8 @@ for (const project of projects) {
             sampling = sampling.then(
               () =>
                 new Promise(resolve => {
-                  execFile('ps', ['-eo', 'pid=,ppid=,rss=,comm='], (error, stdout) => {
+                  const sampledAt = performance.timeOrigin + performance.now();
+                  execFile('ps', ['-eo', 'pid=,ppid=,rss=,ucomm='], (error, stdout) => {
                     if (!error) {
                       const rows = stdout
                         .trim()
@@ -147,7 +177,7 @@ for (const project of projects) {
                           }
                       }
                       samples.push({
-                        at: Date.now(),
+                        at: sampledAt,
                         rss: rows
                           .filter(row => descendants.has(row.pid))
                           .reduce((sum, row) => sum + row.rss, 0),
@@ -167,13 +197,15 @@ for (const project of projects) {
           clearInterval(monitor);
           reject(error);
         });
-        child.once('close', async code => {
+        child.once('close', async (code, signal) => {
           clearInterval(monitor);
           try {
             await sampling;
             await writeFile(filename.replace(/\.json$/, '.log'), Buffer.concat(log));
-            if (code)
-              reject(new Error(`${project}/${backend} exited ${code}; see logs in ${output}`));
+            if (code !== 0)
+              reject(
+                new Error(`${project}/${backend} exited ${signal ?? code}; see logs in ${output}`),
+              );
             else resolve();
           } catch (error) {
             reject(error);
@@ -181,11 +213,18 @@ for (const project of projects) {
         });
       });
       const result = JSON.parse(await readFile(filename, 'utf8'));
+      const expectedVersion =
+        summary.versions[backend === 'candidate' ? candidateProvider : backend];
+      if (result.compilerVersion !== expectedVersion)
+        throw new Error(
+          `${project}/${backend} reported compiler ${result.compilerVersion}, expected ${expectedVersion}`,
+        );
+      const analysisStartedAt = result.analysisEndedAt - result.analysisMs;
+      result.startupAndSetupMs = analysisStartedAt - startedAt;
       const analysisSamples = samples.filter(
-        sample =>
-          sample.at >= result.analysisEndedAt - result.analysisMs &&
-          sample.at <= result.analysisEndedAt,
+        sample => sample.at >= analysisStartedAt && sample.at <= result.analysisEndedAt,
       );
+      result.rssSamples = samples;
       result.processTreeMemory = analysisSamples.length
         ? {
             sampleIntervalMs: 100,
@@ -211,16 +250,22 @@ for (const project of projects) {
       backend,
       {
         analysisMs: values.map(run => run.analysisMs),
+        startupAndSetupMs: values.map(run => run.startupAndSetupMs),
         medianMs: median(values.map(run => run.analysisMs)),
         nodePeakRssBytes: values.map(run => run.peakRssBytes),
         processTreeMemory: values.map(run => run.processTreeMemory),
         ipc: values.map(run => run.ipc?.totals),
         errors: errors(values[0]),
-        deterministic: values.every(
-          run =>
-            JSON.stringify([...findings(run)].sort()) ===
-            JSON.stringify([...findings(values[0])].sort()),
-        ),
+        deterministic: values
+          .slice(1)
+          .every(
+            run =>
+              same([...findings(run)].sort(), [...findings(values[0])].sort()) &&
+              same(analyzedFiles(run), analyzedFiles(values[0])) &&
+              same(errors(run), errors(values[0])) &&
+              same(programSelection(run), programSelection(values[0])) &&
+              same(run.warnings, values[0].warnings),
+          ),
       },
     ]),
   );
@@ -233,6 +278,14 @@ for (const project of projects) {
     missingIssues: missing.length,
     addedIssues: added.length,
     timeRatio: timings.candidate.medianMs / timings.ts6.medianMs,
+    sameFiles: same(analyzedFiles(runs.ts6[0]), analyzedFiles(runs.candidate[0])),
+    sameErrors: same(timings.ts6.errors, timings.candidate.errors),
+    sameWarnings: same(runs.ts6[0].warnings, runs.candidate[0].warnings),
+    sameProgramSelection: same(
+      programSelection(runs.ts6[0], false),
+      programSelection(runs.candidate[0], false),
+    ),
+    sameProgramRecords: same(programSelection(runs.ts6[0]), programSelection(runs.candidate[0])),
     timings,
   };
   await writeFile(

@@ -30,6 +30,7 @@ export function comparisonReport(summary) {
     '',
     `Candidate: ${summary.candidateProvider}. Node: ${summary.node}. Repetitions: ${summary.repetitions}.`,
     ...(summary.date ? [`Measured: ${summary.date}. Host: ${summary.host}.`] : []),
+    ...(summary.sonarjsCommit ? [`SonarJS commit: ${summary.sonarjsCommit}.`] : []),
     ...(summary.corpusCommit ? [`Corpus commit: ${summary.corpusCommit}.`] : []),
     ...(summary.versions
       ? [
@@ -75,6 +76,25 @@ export function comparisonReport(summary) {
     lines.push(
       `| ${p.project} | ${memory('ts6', 'peakRssBytes')} | ${memory('candidate', 'peakRssBytes')} | ${memory('candidate', 'peakGoRssBytes')} | ${p.timings.candidate.ipc[0]?.requestCount ?? 'unavailable'} |`,
     );
+  }
+  if (projects[0]?.timings.ts6.startupAndSetupMs) {
+    lines.push(
+      '',
+      '## Startup and analysis coverage',
+      '',
+      'Startup and setup include launching the worker, loading modules and initializing file stores.',
+      'Program assignments compare the selected config or orphan group for each recorded file.',
+      'Compiler options and warnings are also retained in the per-run JSON.',
+      '',
+      '| Project | TS6 startup/setup ms | Candidate startup/setup ms | Same files | Same errors | Same program assignments | Same program records including options |',
+      '| --- | ---: | ---: | --- | --- | --- | --- |',
+    );
+    for (const p of projects) {
+      const answer = value => (value ? 'yes' : 'no');
+      lines.push(
+        `| ${p.project} | ${median(p.timings.ts6.startupAndSetupMs).toFixed(0)} | ${median(p.timings.candidate.startupAndSetupMs).toFixed(0)} | ${answer(p.sameFiles)} | ${answer(p.sameErrors)} | ${answer(p.sameProgramSelection)} | ${answer(p.sameProgramRecords)} |`,
+      );
+    }
   }
   lines.push(
     '',
