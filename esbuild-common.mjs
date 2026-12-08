@@ -91,6 +91,25 @@ export async function buildBundle({ entryPoint, outfile, additionalAssets = [], 
           }));
         },
       },
+      {
+        name: 'omit-grpc-dynamic-proto-loader',
+        setup(build) {
+          // SonarJS registers services with generated codecs. Only gRPC's optional Channelz
+          // and ORCA services load schemas at runtime; neither is used by the bridge.
+          const namespace = 'unsupported-grpc-proto-loader';
+          build.onResolve({ filter: /^@grpc\/proto-loader$/ }, ({ importer, path }) => {
+            if (
+              /[/\\]@grpc[/\\]grpc-js[/\\]build[/\\]src[/\\](?:channelz|orca)\.js$/.test(importer)
+            ) {
+              return { path, namespace };
+            }
+          });
+          build.onLoad({ filter: /.*/, namespace }, () => ({
+            contents:
+              'throw new Error("The SonarJS bridge does not support dynamic gRPC schemas");',
+          }));
+        },
+      },
       textReplace({
         include: entryPointRegex,
         pattern: [['new URL(import.meta.url)', '__filename']],
@@ -287,6 +306,15 @@ export async function buildBundle({ entryPoint, outfile, additionalAssets = [], 
   });
 
   if (metafilePath !== undefined) {
+    for (const input of Object.keys(result.metafile.inputs)) {
+      if (
+        /(?:^|[/\\])node_modules[/\\](?:@grpc[/\\]proto-loader[/\\]|protobufjs[/\\](?:ext[/\\]descriptor[/\\]|dist[/\\](?:light[/\\])?protobuf(?:\.min)?\.js$|(?:src[/\\])?(?:index(?:-light)?|light|root)\.js$))/.test(
+          input,
+        )
+      ) {
+        throw new Error(`Unexpected dynamic protobuf schema loader in the bridge: ${input}`);
+      }
+    }
     await mkdir(dirname(metafilePath), { recursive: true });
     await writeFile(metafilePath, JSON.stringify(result.metafile));
   }
