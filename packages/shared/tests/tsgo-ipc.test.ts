@@ -20,12 +20,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { it } from 'node:test';
 
-function probe(script: string) {
-  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+function probe(script: string, env: NodeJS.ProcessEnv = {}) {
+  return execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
     encoding: 'utf8',
     stdio: 'pipe',
     timeout: 30_000,
-    env: { ...process.env, SONARJS_TYPESCRIPT_BACKEND: 'tsgo-ipc' },
+    env: { ...process.env, SONARJS_TYPESCRIPT_BACKEND: 'tsgo-ipc', ...env },
   });
 }
 
@@ -100,6 +100,75 @@ it('TSGo keeps external typed rules on the facade with the TS6 runtime blocked',
     assert.equal(findings[0].fatal,undefined);
     const {createRequire}=await import('node:module');createRequire(process.cwd()+'/package.json')('./packages/typescript/providers/tsgo-ipc/index.mjs').close();
   `);
+});
+
+it('TSGo batches source-file requests and preserves typed findings', () => {
+  const parser = new URL('../../analysis/src/jsts/frontend/parser.js', import.meta.url).href;
+  const script = `
+    import assert from 'node:assert/strict';
+    import path from 'node:path';
+    import ts from 'typescript';
+    import { getTiming, disposeProgram, close } from 'typescript/lifecycle';
+    import { Linter } from 'eslint';
+    import plugin from '@typescript-eslint/eslint-plugin';
+    import * as parser from ${JSON.stringify(parser)};
+
+    const directory = path.resolve('virtual-batching').split(path.sep).join('/');
+    const name = directory + '/main.ts';
+    const code = 'export async function main() { await 42; }';
+    const files = new Map([
+      [name, code],
+      [directory + '/a.ts', 'export const a = 1;'],
+      [directory + '/b.ts', 'export const b = 2;'],
+    ]);
+    const host = {
+      ...ts.createCompilerHost({ noLib: true }),
+      readFile: file => files.get(file),
+      fileExists: file => files.has(file),
+      directoryExists: () => true,
+    };
+    const program = ts.createProgram({ rootNames: [...files.keys()], options: { noLib: true }, host });
+    try {
+      const before = getTiming().totals;
+      const sources = program.getSourceFiles();
+      const after = getTiming();
+      assert.equal(sources.length, 3);
+      for (const source of sources) assert.equal(program.getSourceFile(source.fileName), source);
+      const findings = new Linter().verify(code, {
+        files: ['**/*.ts'],
+        languageOptions: { parser, parserOptions: { filePath: name, programs: [program] } },
+        plugins: { ts: plugin },
+        rules: { 'ts/await-thenable': 'error' },
+      }, { filename: name });
+      assert.equal(findings.length, 1);
+      assert.equal(findings[0].ruleId, 'ts/await-thenable');
+      console.log(JSON.stringify({
+        exchanges: after.totals.requestCount - before.requestCount,
+        fetched: after.totals.sourceFilesFetched - before.sourceFilesFetched,
+        wireBatch: after.recentRequests.some(request => request.method === 'batchRequests'),
+        batching: after.sourceFileBatching,
+        sources: sources.map(source => [source.fileName, source.text]),
+        findings,
+      }));
+    } finally {
+      disposeProgram(program);
+      assert.throws(() => program.getSourceFiles(), /disposed/);
+      close();
+    }
+  `;
+  const run = (enabled: boolean) =>
+    JSON.parse(probe(script, { SONARJS_TSGO_IPC_BATCH_SOURCE_FILES: enabled ? '1' : '0' }));
+  const ordinary = run(false);
+  const batched = run(true);
+  assert.equal(ordinary.wireBatch, false);
+  assert.equal(batched.wireBatch, true);
+  assert.deepEqual(batched.batching, { enabled: true, calls: 1, candidates: 3 });
+  assert.equal(ordinary.exchanges, 4);
+  assert.equal(batched.exchanges, 2);
+  assert.equal(ordinary.fetched, 3);
+  assert.equal(batched.fetched, 3);
+  assert.deepEqual(batched.sources, ordinary.sources);
+  assert.deepEqual(batched.findings, ordinary.findings);
 });
 
 it('TSGo token traversal terminates for JSDoc links containing a bare hash', () => {
