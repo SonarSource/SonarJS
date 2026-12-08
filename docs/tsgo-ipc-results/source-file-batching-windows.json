@@ -1,0 +1,1617 @@
+{
+  "host": {
+    "platform": "Windows_NT",
+    "release": "10.0.26200",
+    "arch": "x64",
+    "cpu": "Intel(R) Core(TM) Ultra 7 165H",
+    "physicalMemoryBytes": 68137205760,
+    "node": "v24.22.1"
+  },
+  "results": [
+    {
+      "project": "backbone",
+      "mode": "ts6",
+      "round": 1,
+      "compilerVersion": "6.0.3",
+      "files": 23,
+      "analysisMs": 3634.6142,
+      "nodePeakRssBytes": 704135168,
+      "wallMs": 24961.558837890625,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 6469.4497999999985,
+      "nodePeakRssBytes": 823635968,
+      "wallMs": 17500.2607421875,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 1321.5705000000125,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 463.6546999999998,
+        "transportOverheadMs": 857.9158000000127,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc-batched",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 6840.32,
+      "nodePeakRssBytes": 808701952,
+      "wallMs": 17507.510009765625,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 1445.463500000058,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 499.80350000000044,
+        "transportOverheadMs": 945.6600000000576,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 6896.636,
+      "nodePeakRssBytes": 837226496,
+      "wallMs": 16771.699951171875,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 1137.0524999999307,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 402.8998999999999,
+        "transportOverheadMs": 734.1525999999308,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc-batched",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 6830.900399999999,
+      "nodePeakRssBytes": 852742144,
+      "wallMs": 17603.71875,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 1103.1450000000386,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 376.5701000000001,
+        "transportOverheadMs": 726.5749000000385,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ts6",
+      "round": 2,
+      "compilerVersion": "6.0.3",
+      "files": 23,
+      "analysisMs": 3044.381599999999,
+      "nodePeakRssBytes": 706772992,
+      "wallMs": 13815.255126953125,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc-batched",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 5501.245999999999,
+      "nodePeakRssBytes": 853286912,
+      "wallMs": 16210.7275390625,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 840.280699999983,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 330.31230000000016,
+        "transportOverheadMs": 509.9683999999828,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ts6",
+      "round": 3,
+      "compilerVersion": "6.0.3",
+      "files": 23,
+      "analysisMs": 3096.739599999999,
+      "nodePeakRssBytes": 690114560,
+      "wallMs": 13257.704833984375,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "backbone",
+      "mode": "ipc",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 23,
+      "analysisMs": 6482.692300000001,
+      "nodePeakRssBytes": 789860352,
+      "wallMs": 17009.10400390625,
+      "findings": 648,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6128,
+        "roundTripMs": 988.6566999999977,
+        "bytesSent": 312397,
+        "bytesReceived": 12813870,
+        "serverTimeMs": 363.06680000000034,
+        "transportOverheadMs": 625.5898999999974,
+        "nodesMaterialized": 61193,
+        "sourceFilesFetched": 49,
+        "nodesFetched": 240837
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 4540.666799999999,
+      "nodePeakRssBytes": 758251520,
+      "wallMs": 13543.069091796875,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 822.2362999999859,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 283.8892000000001,
+        "transportOverheadMs": 538.3470999999859,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc-batched",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 4353.001200000001,
+      "nodePeakRssBytes": 768991232,
+      "wallMs": 14690.869873046875,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 753.4624999999851,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 275.7435,
+        "transportOverheadMs": 477.7189999999851,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ts6",
+      "round": 1,
+      "compilerVersion": "6.0.3",
+      "files": 17,
+      "analysisMs": 2706.825500000001,
+      "nodePeakRssBytes": 664399872,
+      "wallMs": 12930.63037109375,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc-batched",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 4498.813099999999,
+      "nodePeakRssBytes": 783822848,
+      "wallMs": 13953.903076171875,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 769.5259999999926,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 267.02269999999993,
+        "transportOverheadMs": 502.50329999999263,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ts6",
+      "round": 2,
+      "compilerVersion": "6.0.3",
+      "files": 17,
+      "analysisMs": 3207.2019999999993,
+      "nodePeakRssBytes": 664608768,
+      "wallMs": 13703.487060546875,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 4469.377799999999,
+      "nodePeakRssBytes": 802041856,
+      "wallMs": 12832.4619140625,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 725.2232000000467,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 250.5553000000001,
+        "transportOverheadMs": 474.66790000004664,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ts6",
+      "round": 3,
+      "compilerVersion": "6.0.3",
+      "files": 17,
+      "analysisMs": 3312.610999999999,
+      "nodePeakRssBytes": 663232512,
+      "wallMs": 13993.7626953125,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 5084.759899999999,
+      "nodePeakRssBytes": 787603456,
+      "wallMs": 14589.52099609375,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 934.6929999999284,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 310.2246000000002,
+        "transportOverheadMs": 624.4683999999281,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "underscore",
+      "mode": "ipc-batched",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 17,
+      "analysisMs": 5069.5504,
+      "nodePeakRssBytes": 773451776,
+      "wallMs": 15390.45263671875,
+      "findings": 348,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 6296,
+        "roundTripMs": 970.6232999999575,
+        "bytesSent": 316885,
+        "bytesReceived": 12771381,
+        "serverTimeMs": 323.60090000000014,
+        "transportOverheadMs": 647.0223999999573,
+        "nodesMaterialized": 51109,
+        "sourceFilesFetched": 36,
+        "nodesFetched": 229799
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc-batched",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 7104.3979,
+      "nodePeakRssBytes": 907120640,
+      "wallMs": 16498.759521484375,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1747.455199999893,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 1058.5113,
+        "transportOverheadMs": 688.9438999998931,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ts6",
+      "round": 1,
+      "compilerVersion": "6.0.3",
+      "files": 132,
+      "analysisMs": 4883.1906,
+      "nodePeakRssBytes": 867684352,
+      "wallMs": 14266.531494140625,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 7283.752199999999,
+      "nodePeakRssBytes": 781594624,
+      "wallMs": 16164.038818359375,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1556.0488000000132,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 753.8196000000004,
+        "transportOverheadMs": 802.2292000000128,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ts6",
+      "round": 2,
+      "compilerVersion": "6.0.3",
+      "files": 132,
+      "analysisMs": 4769.293699999998,
+      "nodePeakRssBytes": 869523456,
+      "wallMs": 14566.138671875,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 6453.1432,
+      "nodePeakRssBytes": 767062016,
+      "wallMs": 16254.562255859375,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1589.1122000000687,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 897.9139000000006,
+        "transportOverheadMs": 691.1983000000681,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc-batched",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 6062.7396,
+      "nodePeakRssBytes": 749711360,
+      "wallMs": 14662.88525390625,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1359.2328999999754,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 727.3702999999995,
+        "transportOverheadMs": 631.8625999999759,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 6956.122800000001,
+      "nodePeakRssBytes": 905998336,
+      "wallMs": 17137.053955078125,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1557.2696999999844,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 808.3981000000009,
+        "transportOverheadMs": 748.8715999999835,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ipc-batched",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 132,
+      "analysisMs": 8626.65,
+      "nodePeakRssBytes": 782475264,
+      "wallMs": 18056.44873046875,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 7029,
+        "roundTripMs": 1958.1541000000107,
+        "bytesSent": 400056,
+        "bytesReceived": 12998552,
+        "serverTimeMs": 990.6675,
+        "transportOverheadMs": 967.4866000000106,
+        "nodesMaterialized": 29597,
+        "sourceFilesFetched": 165,
+        "nodesFetched": 209286
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "redux",
+      "mode": "ts6",
+      "round": 3,
+      "compilerVersion": "6.0.3",
+      "files": 132,
+      "analysisMs": 6512.4933,
+      "nodePeakRssBytes": 878419968,
+      "wallMs": 15598.07080078125,
+      "findings": 1801,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ts6",
+      "round": 1,
+      "compilerVersion": "6.0.3",
+      "files": 163,
+      "analysisMs": 16474.2675,
+      "nodePeakRssBytes": 1182441472,
+      "wallMs": 26075.674072265625,
+      "findings": 6594,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 1,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 27713.045800000004,
+      "nodePeakRssBytes": 1415905280,
+      "wallMs": 38465.964599609375,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 63149,
+        "roundTripMs": 7369.285399999473,
+        "bytesSent": 3595563,
+        "bytesReceived": 32834664,
+        "serverTimeMs": 1851.7750999999964,
+        "transportOverheadMs": 5517.510299999477,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc-batched",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 25822.4723,
+      "nodePeakRssBytes": 1381855232,
+      "wallMs": 34860.993408203125,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 62953,
+        "roundTripMs": 7111.3503000000255,
+        "bytesSent": 3603172,
+        "bytesReceived": 38277970,
+        "serverTimeMs": 1807.9187000000002,
+        "transportOverheadMs": 5303.431600000025,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 14,
+        "candidates": 406
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 32812.8673,
+      "nodePeakRssBytes": 1457991680,
+      "wallMs": 42053.149169921875,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 63149,
+        "roundTripMs": 9108.681499999855,
+        "bytesSent": 3595563,
+        "bytesReceived": 32834664,
+        "serverTimeMs": 2253.856899999998,
+        "transportOverheadMs": 6854.824599999857,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc-batched",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 23993.2076,
+      "nodePeakRssBytes": 1445076992,
+      "wallMs": 35213.327392578125,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 62953,
+        "roundTripMs": 6483.022400000327,
+        "bytesSent": 3603172,
+        "bytesReceived": 38277970,
+        "serverTimeMs": 1764.5758999999928,
+        "transportOverheadMs": 4718.446500000335,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 14,
+        "candidates": 406
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ts6",
+      "round": 2,
+      "compilerVersion": "6.0.3",
+      "files": 163,
+      "analysisMs": 15809.4029,
+      "nodePeakRssBytes": 1200685056,
+      "wallMs": 27865.61572265625,
+      "findings": 6594,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 1,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc-batched",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 33322.193199999994,
+      "nodePeakRssBytes": 1443696640,
+      "wallMs": 43217.636474609375,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 62953,
+        "roundTripMs": 9009.732000000175,
+        "bytesSent": 3603172,
+        "bytesReceived": 38277970,
+        "serverTimeMs": 2186.331599999999,
+        "transportOverheadMs": 6823.400400000175,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 14,
+        "candidates": 406
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ts6",
+      "round": 3,
+      "compilerVersion": "6.0.3",
+      "files": 163,
+      "analysisMs": 15378.234100000001,
+      "nodePeakRssBytes": 1267216384,
+      "wallMs": 26623.693359375,
+      "findings": 6594,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 1,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "ag-grid",
+      "mode": "ipc",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 163,
+      "analysisMs": 29028.215899999996,
+      "nodePeakRssBytes": 1421512704,
+      "wallMs": 40206.259033203125,
+      "findings": 6595,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 1,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 63149,
+        "roundTripMs": 7692.951200000522,
+        "bytesSent": 3595563,
+        "bytesReceived": 32834664,
+        "serverTimeMs": 2001.4849999999967,
+        "transportOverheadMs": 5691.466200000525,
+        "nodesMaterialized": 159537,
+        "sourceFilesFetched": 315,
+        "nodesFetched": 369827
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 49863.058000000005,
+      "nodePeakRssBytes": 2714963968,
+      "wallMs": 64080.215576171875,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 60070,
+        "roundTripMs": 11644.512299999747,
+        "bytesSent": 3848057,
+        "bytesReceived": 76342494,
+        "serverTimeMs": 5609.367099999998,
+        "transportOverheadMs": 6035.14519999975,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc-batched",
+      "round": 1,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 53250.452600000004,
+      "nodePeakRssBytes": 2846314496,
+      "wallMs": 64507.143798828125,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 59544,
+        "roundTripMs": 13268.306300000013,
+        "bytesSent": 3868437,
+        "bytesReceived": 87664497,
+        "serverTimeMs": 6905.886699999984,
+        "transportOverheadMs": 6362.419600000029,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 36,
+        "candidates": 1088
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ts6",
+      "round": 1,
+      "compilerVersion": "6.0.3",
+      "files": 730,
+      "analysisMs": 28213.1826,
+      "nodePeakRssBytes": 2018320384,
+      "wallMs": 41214.480224609375,
+      "findings": 6249,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 8,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc-batched",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 44365.687099999996,
+      "nodePeakRssBytes": 2861678592,
+      "wallMs": 54231.780517578125,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 59544,
+        "roundTripMs": 10191.125799999938,
+        "bytesSent": 3868437,
+        "bytesReceived": 87664497,
+        "serverTimeMs": 5255.3516999999965,
+        "transportOverheadMs": 4935.774099999941,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 36,
+        "candidates": 1088
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ts6",
+      "round": 2,
+      "compilerVersion": "6.0.3",
+      "files": 730,
+      "analysisMs": 22482.215,
+      "nodePeakRssBytes": 2020622336,
+      "wallMs": 32133.228271484375,
+      "findings": 6249,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 8,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc",
+      "round": 2,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 51987.411700000004,
+      "nodePeakRssBytes": 2885111808,
+      "wallMs": 60961.460693359375,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 60070,
+        "roundTripMs": 12187.891999999329,
+        "bytesSent": 3848057,
+        "bytesReceived": 76342494,
+        "serverTimeMs": 5895.8561999999765,
+        "transportOverheadMs": 6292.035799999352,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ts6",
+      "round": 3,
+      "compilerVersion": "6.0.3",
+      "files": 730,
+      "analysisMs": 34986.197100000005,
+      "nodePeakRssBytes": 2024271872,
+      "wallMs": 47877.837890625,
+      "findings": 6249,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 8,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 77298.24650000001,
+      "nodePeakRssBytes": 2744926208,
+      "wallMs": 94809.71948242188,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 60070,
+        "roundTripMs": 21660.39080000094,
+        "bytesSent": 3848057,
+        "bytesReceived": 76342494,
+        "serverTimeMs": 10492.380800000006,
+        "transportOverheadMs": 11168.010000000933,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": false,
+        "calls": 0,
+        "candidates": 0
+      }
+    },
+    {
+      "project": "rxjs",
+      "mode": "ipc-batched",
+      "round": 3,
+      "compilerVersion": "7.1.1-rc",
+      "files": 730,
+      "analysisMs": 77740.1095,
+      "nodePeakRssBytes": 2853179392,
+      "wallMs": 95755.03100585938,
+      "findings": 6257,
+      "comparedToTs6": {
+        "missing": 0,
+        "added": 8,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "comparedToIpc": {
+        "missing": 0,
+        "added": 0,
+        "sameFiles": true,
+        "sameErrors": true,
+        "sameAssignments": true
+      },
+      "ipc": {
+        "requestCount": 59544,
+        "roundTripMs": 20044.239000000696,
+        "bytesSent": 3868437,
+        "bytesReceived": 87664497,
+        "serverTimeMs": 8875.180599999996,
+        "transportOverheadMs": 11169.0584000007,
+        "nodesMaterialized": 421388,
+        "sourceFilesFetched": 1350,
+        "nodesFetched": 931698
+      },
+      "batching": {
+        "enabled": true,
+        "calls": 36,
+        "candidates": 1088
+      }
+    }
+  ]
+}
