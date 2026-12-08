@@ -78,6 +78,28 @@ describe('LinterWrapper', () => {
     }
   });
 
+  it('preserves the default node_modules exclusion for paths containing line terminators', async () => {
+    const linter = new LinterWrapper();
+    linter.initialize([{ key: 'block-no-empty', configurations: [] }]);
+
+    for (const terminator of ['\n', '\r', '\u2028', '\u2029']) {
+      for (const segments of [
+        [`before${terminator}dir`, 'node_modules', 'input.css'],
+        ['node_modules', `after${terminator}dir`, 'input.css'],
+        ['node_modules', `input${terminator}.css`],
+      ]) {
+        const filePath = normalizeToAbsolutePath(path.join(os.tmpdir(), ...segments));
+        const result = await linter.lint(filePath, 'a {}');
+        expect(result).toEqual({ issues: [], root: undefined });
+      }
+
+      const regularFile = normalizeToAbsolutePath(
+        path.join(os.tmpdir(), `before${terminator}dir`, 'not_node_modules', 'input.css'),
+      );
+      expect((await linter.lint(regularFile, 'a {}')).issues).toHaveLength(1);
+    }
+  });
+
   it('should throw when linter is not initialized', async () => {
     const filePath = normalizeToAbsolutePath(
       path.join(import.meta.dirname, './fixtures/block.css'),
