@@ -1,5 +1,5 @@
 {
-  "defaultProvider": "tsgo-ipc",
+  "defaultProvider": "tsgo-wasm",
   "providers": {
     "tsgo-ipc": {
       "module": "./providers/tsgo-ipc/index.mjs",
@@ -31,6 +31,20 @@
         "projectService": true
       },
       "legacyModuleResolution": true
+    },
+    "tsgo-wasm": {
+      "module": "./providers/tsgo-wasm/index.mjs",
+      "libraries": "../../target/tsgo-wasm/official",
+      "sdk": "typescript-go",
+      "libraryDestination": "tsgo-wasm",
+      "bundleLibraries": true,
+      "prepare": "tools/prepare-tsgo-wasm-provider.mjs",
+      "legacyModuleResolution": false,
+      "capabilities": {
+        "watchPrograms": false,
+        "projectService": false
+      },
+      "wasmPackage": "@typescript/typescript-wasip1-wasm"
     }
   }
 }

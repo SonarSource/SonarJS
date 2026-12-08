@@ -20,18 +20,18 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { it } from 'node:test';
 
-function probe(script: string, env: NodeJS.ProcessEnv = {}) {
+function probe(script: string, backend = 'tsgo-ipc', env: NodeJS.ProcessEnv = {}) {
   return execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
     encoding: 'utf8',
     stdio: 'pipe',
     timeout: 30_000,
-    env: { ...process.env, SONARJS_TYPESCRIPT_BACKEND: 'tsgo-ipc', ...env },
+    env: { ...process.env, SONARJS_TYPESCRIPT_BACKEND: backend, ...env },
   });
 }
 
 it('TSGo preserves virtual POSIX, Windows and UNC path namespaces on every host', async () => {
   const { normalize, nativePaths, restorePaths, nativeFileSystem } = await import(
-    pathToFileURL(path.resolve('packages/typescript/providers/tsgo-ipc/filesystem.mjs')).href
+    pathToFileURL(path.resolve('packages/typescript/providers/tsgo/filesystem.mjs')).href
   );
   for (const [file, cwd, expected] of [
     ['/virtual/main.ts', 'C:/analyzer', '/virtual/main.ts'],
@@ -73,33 +73,6 @@ it('TSGo preserves virtual POSIX, Windows and UNC path namespaces on every host'
     '/server/share/project/main.ts',
   ]);
   assert.equal(callbacks.getCurrentDirectory(), '/server/share/project');
-});
-
-it('TSGo keeps external typed rules on the facade with the TS6 runtime blocked', () => {
-  const parser = new URL('../../analysis/src/jsts/frontend/parser.js', import.meta.url).href;
-  const factory = new URL('../../analysis/src/jsts/program/factory.js', import.meta.url).href;
-  probe(`
-    import assert from 'node:assert/strict';
-    import Module from 'node:module';
-    const load=Module._load;
-    Module._load=function(name,...args){
-      if(name==='typescript-classic'||name.startsWith('typescript-classic/')) throw new Error('TS6 runtime was loaded');
-      return load.call(this,name,...args);
-    };
-    const {Linter}=await import('eslint');
-    const {default:plugin}=await import('@typescript-eslint/eslint-plugin');
-    const parser=await import(${JSON.stringify(parser)});
-    const {createProgramFromSingleFile}=await import(${JSON.stringify(factory)});
-    const name=process.cwd()+'/virtual-external-rule.ts',code='Promise.resolve(1);';
-    const program=createProgramFromSingleFile(name,code,{strict:true,target:99});
-    const findings=new Linter().verify(code,{
-      files:['**/*.ts'],languageOptions:{parser,parserOptions:{filePath:name,programs:[program]}},
-      plugins:{ts:plugin},rules:{'ts/no-floating-promises':'error'}
-    },{filename:name});
-    assert.equal(findings.length,1);assert.equal(findings[0].ruleId,'ts/no-floating-promises');
-    assert.equal(findings[0].fatal,undefined);
-    const {createRequire}=await import('node:module');createRequire(process.cwd()+'/package.json')('./packages/typescript/providers/tsgo-ipc/index.mjs').close();
-  `);
 });
 
 it('TSGo batches source-file requests and preserves typed findings', () => {
@@ -157,7 +130,9 @@ it('TSGo batches source-file requests and preserves typed findings', () => {
     }
   `;
   const run = (enabled: boolean) =>
-    JSON.parse(probe(script, { SONARJS_TSGO_IPC_BATCH_SOURCE_FILES: enabled ? '1' : '0' }));
+    JSON.parse(
+      probe(script, 'tsgo-ipc', { SONARJS_TSGO_IPC_BATCH_SOURCE_FILES: enabled ? '1' : '0' }),
+    );
   const ordinary = run(false);
   const batched = run(true);
   assert.equal(ordinary.wireBatch, false);
@@ -171,9 +146,41 @@ it('TSGo batches source-file requests and preserves typed findings', () => {
   assert.deepEqual(batched.findings, ordinary.findings);
 });
 
-it('TSGo token traversal terminates for JSDoc links containing a bare hash', () => {
-  const parser = new URL('../../analysis/src/jsts/frontend/parser.js', import.meta.url).href;
-  probe(`
+for (const backend of ['tsgo-ipc', 'tsgo-wasm']) {
+  it(`TSGo ${backend} keeps external typed rules on the facade with the TS6 runtime blocked`, () => {
+    const parser = new URL('../../analysis/src/jsts/frontend/parser.js', import.meta.url).href;
+    const factory = new URL('../../analysis/src/jsts/program/factory.js', import.meta.url).href;
+    probe(
+      `
+    import assert from 'node:assert/strict';
+    import Module from 'node:module';
+    const load=Module._load;
+    Module._load=function(name,...args){
+      if(name==='typescript-classic'||name.startsWith('typescript-classic/')) throw new Error('TS6 runtime was loaded');
+      return load.call(this,name,...args);
+    };
+    const {Linter}=await import('eslint');
+    const {default:plugin}=await import('@typescript-eslint/eslint-plugin');
+    const parser=await import(${JSON.stringify(parser)});
+    const {createProgramFromSingleFile}=await import(${JSON.stringify(factory)});
+    const name=process.cwd()+'/virtual-external-rule.ts',code='Promise.resolve(1);';
+    const program=createProgramFromSingleFile(name,code,{strict:true,target:99});
+    const findings=new Linter().verify(code,{
+      files:['**/*.ts'],languageOptions:{parser,parserOptions:{filePath:name,programs:[program]}},
+      plugins:{ts:plugin},rules:{'ts/no-floating-promises':'error'}
+    },{filename:name});
+    assert.equal(findings.length,1);assert.equal(findings[0].ruleId,'ts/no-floating-promises');
+    assert.equal(findings[0].fatal,undefined);
+    const {createRequire}=await import('node:module');createRequire(process.cwd()+'/package.json')('typescript/lifecycle').close();
+  `,
+      backend,
+    );
+  });
+
+  it(`TSGo ${backend} token traversal terminates for JSDoc links containing a bare hash`, () => {
+    const parser = new URL('../../analysis/src/jsts/frontend/parser.js', import.meta.url).href;
+    probe(
+      `
     import assert from 'node:assert/strict';
     import * as native from 'typescript-go/ast';
     for (const text of ['#', '#-member', '# member']) {
@@ -194,16 +201,19 @@ it('TSGo token traversal terminates for JSDoc links containing a bare hash', () 
       assert.equal(ast.comments[0].value,'* See {@link $compile#-bindtocontroller- bindings}. ');
       assert.deepEqual(ast.comments[0].range,[0,text.indexOf('\\n')]);
     } finally {
-      (await import('./packages/typescript/providers/tsgo-ipc/index.mjs')).close();
+      (await import('typescript/lifecycle')).close();
     }
-  `);
-});
+  `,
+      backend,
+    );
+  });
 
-it('TSGo scopes queries to snapshots, releases programs and starts a fresh session', () => {
-  probe(`
+  it(`TSGo ${backend} scopes queries to snapshots, releases programs and starts a fresh session`, () => {
+    probe(
+      `
     import assert from 'node:assert/strict';
     import ts from 'typescript';
-    import {createRequire} from 'node:module';const {close}=createRequire(process.cwd()+'/package.json')('./packages/typescript/providers/tsgo-ipc/index.mjs');
+    import {createRequire} from 'node:module';const {close}=createRequire(process.cwd()+'/package.json')('typescript/lifecycle');
     const name='/virtual/overlays/main.ts',dependency='/virtual/overlays/imported.ts';
     const files=new Map([[name,"import { value } from './imported'; export const result=value;"],[dependency,'export const value=42;']]);
     const host={...ts.createCompilerHost({noLib:true}),readFile:file=>files.get(file),fileExists:file=>files.has(file),
@@ -218,12 +228,15 @@ it('TSGo scopes queries to snapshots, releases programs and starts a fresh sessi
     original.dispose();original.dispose();assert.throws(()=>value(original),/disposed/);
     close();assert.throws(()=>value(edited),/session was closed/);
     const restarted=create();assert.equal(value(restarted),'"edited"');restarted.dispose();close();close();
-  `);
-});
+  `,
+      backend,
+    );
+  });
+}
 
 it('TSGo invalidates a failed transport without retrying stale program operations', async () => {
   const runtimeModule = pathToFileURL(
-    path.resolve('packages/typescript/providers/tsgo-ipc/runtime.mjs'),
+    path.resolve('packages/typescript/providers/tsgo/runtime.mjs'),
   ).href;
   const { createRuntime } = await import(runtimeModule);
   let opened = 0,
@@ -236,7 +249,7 @@ it('TSGo invalidates a failed transport without retrying stale program operation
       closed++;
     }
   }
-  const runtime = createRuntime(FakeAPI, {}, process.execPath);
+  const runtime = createRuntime(() => new FakeAPI(), {}, process.execPath);
   const stale = runtime.bind({});
   stale(() => undefined);
   assert.throws(

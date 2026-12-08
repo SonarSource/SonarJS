@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { CompilerContractError } from '../../errors.cjs';
 import { sys, entries } from './filesystem.mjs';
 
-export function createRuntime(API, serverFS, executable, expectedVersion) {
+export function createRuntime(createAPI, serverFS, executable, expectedVersion) {
   let api,
     activeHost = sys,
     generation = 0;
@@ -48,8 +48,7 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
         );
     }
     if (!api)
-      api = new API({
-        tsserverPath: executable,
+      api = createAPI({
         cwd: sys.getCurrentDirectory(),
         useCaseSensitiveFileNames: sys.useCaseSensitiveFileNames,
         collectTiming: true,
@@ -101,9 +100,9 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
   }
   function invoke(host, operation, expectedGeneration = generation) {
     if (inCallback)
-      throw new CompilerContractError('TSGo IPC cannot be re-entered from a filesystem callback');
+      throw new CompilerContractError('TSGo cannot be re-entered from a filesystem callback');
     if (expectedGeneration !== generation)
-      throw new CompilerContractError('TSGo IPC session was closed; recreate the program');
+      throw new CompilerContractError('TSGo session was closed; recreate the program');
     const previous = activeHost;
     activeHost = host ?? sys;
     try {
@@ -111,7 +110,8 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
     } catch (cause) {
       if (cause instanceof CompilerContractError) throw cause;
       if (
-        /Unexpected EOF|EPIPE|EBADF|ECONNRESET|channel is closed|callback|^panic:/i.test(
+        cause instanceof WebAssembly.RuntimeError ||
+        /Unexpected EOF|EPIPE|EBADF|ECONNRESET|channel is closed|channel timed out|callback|WASM (?:transport (?:is closed|failed)|server stopped|runtime exited)|^panic:/i.test(
           cause.message ?? '',
         )
       ) {
@@ -123,7 +123,7 @@ export function createRuntime(API, serverFS, executable, expectedVersion) {
           generation++;
         }
       }
-      const error = new CompilerContractError(`TSGo IPC: ${cause.message ?? cause}`);
+      const error = new CompilerContractError(`TSGo: ${cause.message ?? cause}`);
       error.cause = cause;
       throw error;
     } finally {
