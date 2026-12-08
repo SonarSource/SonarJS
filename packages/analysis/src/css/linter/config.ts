@@ -35,21 +35,40 @@ const parsers = {
   sass: postcssSass,
   less: postcssLess,
 } satisfies Record<CssDialect, Syntax>;
-const embeddedSyntax = postcssHtml(parsers);
+/**
+ * Disables PostCSS's loading of previous source maps for a syntax.
+ *
+ * PostCSS decodes the last `/*# sourceMappingURL=` annotation it finds and feeds it to
+ * `JSON.parse`. postcss-html applies that lookup to the whole document, including inline
+ * scripts, where bundler runtimes often build such annotations from string literals. The
+ * resulting garbage makes the whole file fail. Issues are always reported against the
+ * original source, so previous maps are never needed.
+ */
+function withoutPreviousSourceMap(syntax: Syntax, lang?: CssDialect): Syntax {
+  const { parse } = syntax;
+  if (!parse) {
+    return syntax;
+  }
+  return {
+    ...syntax,
+    parse: (css, opts) => {
+      const root = parse(css, { ...opts, map: false });
+      if (lang && root.source) {
+        Object.assign(root.source, { lang });
+      }
+      return root;
+    },
+  };
+}
+
+// postcss-html already passes `map: false` to each extracted block, and it picks its strict template
+// parser by comparing the CSS parser with PostCSS's own `parse`, so the inner parsers stay unwrapped.
+const embeddedSyntax = withoutPreviousSourceMap(postcssHtml(parsers));
 // Keep the actual source filename and expose the selected dialect just as postcss-html does.
 const syntaxes = Object.fromEntries(
   Object.entries(parsers).map(([dialect, syntax]) => [
     dialect,
-    {
-      ...syntax,
-      parse: (css, opts) => {
-        const root = syntax.parse(css, opts);
-        if (root.source) {
-          Object.assign(root.source, { lang: dialect });
-        }
-        return root;
-      },
-    } satisfies Syntax,
+    withoutPreviousSourceMap(syntax, dialect as CssDialect),
   ]),
 ) as Record<CssDialect, Syntax>;
 
