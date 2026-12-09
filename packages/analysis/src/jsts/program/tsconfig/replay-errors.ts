@@ -17,17 +17,17 @@
 import { isFsCacheReplayError } from '../../../../../shared/src/fs-cache/hook.js';
 
 /**
- * Runs a filesystem lookup like ts.sys does, mapping ordinary failures to `fallback`, except
+ * Runs a filesystem lookup like ts.sys does, returning undefined for ordinary failures, except
  * that filesystem cache replay errors propagate unchanged: ts.sys would swallow them.
  */
-export function lookUpFileSystem<T>(lookup: () => T, fallback: T): T {
+export function tryFileSystem<T>(lookup: () => T): T | undefined {
   try {
     return lookup();
   } catch (e) {
     if (isFsCacheReplayError(e)) {
       throw e;
     }
-    return fallback;
+    return undefined;
   }
 }
 

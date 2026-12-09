@@ -41,7 +41,7 @@ import {
   normalizeToAbsolutePath,
   type NormalizedAbsolutePath,
 } from '../../../../../shared/src/helpers/files.js';
-import { createReplayErrorTrap, lookUpFileSystem } from './replay-errors.js';
+import { createReplayErrorTrap, tryFileSystem } from './replay-errors.js';
 import { intersects } from 'semver';
 
 /**
@@ -473,10 +473,7 @@ function createBaseParseConfigHost(canAccessFileSystem: boolean): CustomParseCon
     },
     fileExists(path: string): boolean {
       if (canAccessFileSystem) {
-        return lookUpFileSystem(
-          () => fs.statSync(path, { throwIfNoEntry: false })?.isFile() ?? false,
-          false,
-        );
+        return tryFileSystem(() => fs.statSync(path, { throwIfNoEntry: false }))?.isFile() ?? false;
       } else {
         const normalizedPath = normalizeToAbsolutePath(path);
         return sourceFileStore.getFile(normalizedPath) !== undefined;
@@ -484,7 +481,7 @@ function createBaseParseConfigHost(canAccessFileSystem: boolean): CustomParseCon
     },
     readFile(path: string): string | undefined {
       if (canAccessFileSystem) {
-        return lookUpFileSystem(() => decodeFileContent(fs.readFileSync(path)), undefined);
+        return tryFileSystem(() => decodeFileContent(fs.readFileSync(path)));
       } else {
         const normalizedPath = normalizeToAbsolutePath(path);
         return sourceFileStore.getFile(normalizedPath)?.fileContent;
