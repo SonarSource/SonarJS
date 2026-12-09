@@ -548,11 +548,9 @@ export function createProgramOptionsFromEffectiveOptions(
  * The resolving of the files for a given TSConfig file is done
  * by invoking the TypeScript compiler.
  *
- * Filesystem cache replay errors (see isFsCacheReplayError) raised while reading the root
- * config or resolving inherited configs propagate unchanged, even though TypeScript would turn
- * them into config diagnostics or a missing-config fallback. Callers can therefore trigger
- * replay recovery without pre-reading any config. A recorded filesystem error, such as ENOENT,
- * is an ordinary lookup failure and keeps the usual diagnostic or missing-config behavior.
+ * Filesystem cache replay errors (see isFsCacheReplayError) propagate unchanged, including
+ * those raised while resolving inherited configs. Recorded filesystem errors, such as ENOENT,
+ * keep the usual diagnostic or missing-config behavior.
  *
  * @param tsConfig TSConfig to parse
  * @param tsconfigContents TSConfig contents that we want to provide to TSConfig. When undefined,
