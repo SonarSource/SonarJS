@@ -14,6 +14,7 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
+import fs from 'node:fs';
 import ts from 'typescript';
 import { readDirectory } from '../filesystem.js';
 import {
@@ -36,9 +37,11 @@ import { getCachedProgramOptions, setCachedProgramOptions } from '../cache/progr
 import { fileContentStore } from '../../../common/file-content-store.js';
 import { sourceFileStore } from '../../../file-stores/index.js';
 import {
+  decodeFileContent,
   normalizeToAbsolutePath,
   type NormalizedAbsolutePath,
 } from '../../../../../shared/src/helpers/files.js';
+import { createReplayErrorTrap, tryFileSystem } from './replay-errors.js';
 import { intersects } from 'semver';
 
 /**
@@ -444,7 +447,7 @@ export function groupFilesByResolvedLib(
 }
 
 /**
- * Creates a ParseConfigHost that uses either TypeScript's file system APIs
+ * Creates a ParseConfigHost that uses either the file system
  * or the sourceFileStore based on the canAccessFileSystem parameter.
  *
  * @param canAccessFileSystem - Whether file system access is available
@@ -470,7 +473,7 @@ function createBaseParseConfigHost(canAccessFileSystem: boolean): CustomParseCon
     },
     fileExists(path: string): boolean {
       if (canAccessFileSystem) {
-        return ts.sys.fileExists(path);
+        return tryFileSystem(() => fs.statSync(path, { throwIfNoEntry: false }))?.isFile() ?? false;
       } else {
         const normalizedPath = normalizeToAbsolutePath(path);
         return sourceFileStore.getFile(normalizedPath) !== undefined;
@@ -478,7 +481,7 @@ function createBaseParseConfigHost(canAccessFileSystem: boolean): CustomParseCon
     },
     readFile(path: string): string | undefined {
       if (canAccessFileSystem) {
-        return ts.sys.readFile(path);
+        return tryFileSystem(() => decodeFileContent(fs.readFileSync(path)));
       } else {
         const normalizedPath = normalizeToAbsolutePath(path);
         return sourceFileStore.getFile(normalizedPath)?.fileContent;
@@ -545,8 +548,13 @@ export function createProgramOptionsFromEffectiveOptions(
  * The resolving of the files for a given TSConfig file is done
  * by invoking the TypeScript compiler.
  *
+ * Filesystem cache replay errors (see isFsCacheReplayError) propagate unchanged, including
+ * those raised while resolving inherited configs. Recorded filesystem errors, such as ENOENT,
+ * keep the usual diagnostic or missing-config behavior.
+ *
  * @param tsConfig TSConfig to parse
- * @param tsconfigContents TSConfig contents that we want to provide to TSConfig
+ * @param tsconfigContents TSConfig contents that we want to provide to TSConfig. When undefined,
+ *        the contents are resolved through the existing caches and file loading.
  * @param canAccessFileSystem Whether file system access is available.
  *        Callers should pass the result of canAccessFileSystem() from analysis/src/common/configuration.js
  * @returns the resolved TSConfig files
@@ -567,12 +575,13 @@ export function createProgramOptions(
   let missingTsConfig = false;
   const tsconfigContentCache = getTsConfigContentCache();
   const baseParseConfigHost = createBaseParseConfigHost(canAccessFileSystem);
+  const replayErrors = createReplayErrorTrap();
 
   // Set up parseConfigHost with tsconfig-specific logic (caching, missing file handling)
   const parseConfigHost: CustomParseConfigHost = {
     useCaseSensitiveFileNames: isFileSystemCaseSensitive(),
     readDirectory: baseParseConfigHost.readDirectory,
-    fileExists: file => {
+    fileExists: replayErrors.guard((file: string) => {
       debug(`TSConfig lookup while parsing ${tsConfig}: checking ${file}`);
       // When TypeScript checks for the very last tsconfig.json, we will always return true,
       // If the file does not exist in FS, we will return an empty configuration
@@ -580,8 +589,8 @@ export function createProgramOptions(
         return true;
       }
       return baseParseConfigHost.fileExists(file);
-    },
-    readFile: file => {
+    }),
+    readFile: replayErrors.guard((file: string) => {
       // 1. Check if we have specific content provided for this file
       if (tsConfig && pathsEqual(file, tsConfig) && typeof tsconfigContents === 'string') {
         return tsconfigContents;
@@ -614,12 +623,12 @@ export function createProgramOptions(
       }
 
       return fileContents;
-    },
+    }),
     missingTsConfig: () => missingTsConfig,
   };
 
   // Read the tsconfig file
-  const config = ts.readConfigFile(tsConfig, parseConfigHost.readFile);
+  const config = replayErrors.run(() => ts.readConfigFile(tsConfig, parseConfigHost.readFile));
 
   if (config.error) {
     error(`Failed to parse tsconfig: ${tsConfig} (${diagnosticToString(config.error)})`);
@@ -627,24 +636,26 @@ export function createProgramOptions(
   }
 
   const extendedConfigCache = new FileSystemMap<string, ts.ExtendedConfigCacheEntry>();
-  const parsedConfigFile = ts.parseJsonConfigFileContent(
-    config.config,
-    parseConfigHost,
-    dirname(tsConfig),
-    {
-      noEmit: true,
-      ...VUE_COMPILER_OPTIONS,
-    },
-    tsConfig,
-    undefined,
-    [
+  const parsedConfigFile = replayErrors.run(() =>
+    ts.parseJsonConfigFileContent(
+      config.config,
+      parseConfigHost,
+      dirname(tsConfig),
       {
-        extension: 'vue',
-        isMixedContent: true,
-        scriptKind: ts.ScriptKind.Deferred,
+        noEmit: true,
+        ...VUE_COMPILER_OPTIONS,
       },
-    ],
-    extendedConfigCache,
+      tsConfig,
+      undefined,
+      [
+        {
+          extension: 'vue',
+          isMixedContent: true,
+          scriptKind: ts.ScriptKind.Deferred,
+        },
+      ],
+      extendedConfigCache,
+    ),
   );
 
   if (shouldApplyLegacyStrictnessDefaults(baseDir)) {

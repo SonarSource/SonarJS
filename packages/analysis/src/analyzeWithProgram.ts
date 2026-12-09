@@ -21,13 +21,12 @@ import { error, info } from '../../shared/src/helpers/logging.js';
 import { reportMissingExtendedTsConfig } from './common/analysis-warnings.js';
 import { sourceFileStore, tsConfigStore } from './file-stores/index.js';
 import ts from 'typescript';
-import fs from 'node:fs';
 import type { ProgressReport } from './common/progress-report.js';
 import type { WsIncrementalResult } from './incremental-result.js';
 import { isAnalysisCancelled } from './analyzeProject.js';
 import { isJsTsFile, type JsTsConfigFields } from './common/configuration.js';
 import merge from 'lodash.merge';
-import { decodeFileContent, type NormalizedAbsolutePath } from '../../shared/src/helpers/files.js';
+import type { NormalizedAbsolutePath } from '../../shared/src/helpers/files.js';
 import { IncrementalCompilerHost } from './jsts/program/compilerHost.js';
 import {
   createProgramOptions,
@@ -527,9 +526,7 @@ function restoreSelectedProgram(
   const programOptions = isConfigured(selection.program)
     ? createProgramOptions(
         selection.program.tsconfig,
-        // Read outside TypeScript's config-error conversion so a missing observation
-        // retains its replay error and triggers source-only recovery.
-        decodeFileContent(fs.readFileSync(selection.program.tsconfig)),
+        undefined,
         canAccessFileSystem,
         jsTsConfigFields.ecmaScriptVersion,
         baseDir,
