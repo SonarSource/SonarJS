@@ -36,7 +36,10 @@ export const rule: Rule.RuleModule = {
     return {
       CallExpression: (node: estree.CallExpression) => {
         const fqn = getFullyQualifiedName(context, node);
-        if (SENSITIVE_METHODS.some(method => fqn === `child_process.${method}`)) {
+        if (
+          SENSITIVE_METHODS.some(method => fqn === `child_process.${method}`) &&
+          !hasLiteralPathOverride(context, node, fqn)
+        ) {
           const sensitiveArg = findSensitiveArgument(
             context,
             node.arguments as estree.Expression[],
@@ -73,4 +76,58 @@ function findSensitiveArgument(context: Rule.RuleContext, functionArgs: estree.E
     stringLiteral.value.startsWith(prefix),
   );
   return startsWithRequiredPrefix ? null : pathArg;
+}
+
+function hasLiteralPathOverride(
+  context: Rule.RuleContext,
+  node: estree.CallExpression,
+  fqn: string | null,
+) {
+  const secondArgument = node.arguments[1];
+  const optionsOrCallbackTypes = [
+    'ObjectExpression',
+    'FunctionExpression',
+    'ArrowFunctionExpression',
+    'FunctionDeclaration',
+  ] as const;
+  const hasOptionsOrCallback = optionsOrCallbackTypes.some(
+    type => getValueOfExpression(context, secondArgument, type) !== undefined,
+  );
+  const options =
+    fqn === 'child_process.exec' || fqn === 'child_process.execSync' || hasOptionsOrCallback
+      ? secondArgument
+      : (node.arguments[2] ?? secondArgument);
+  const env = getExplicitPropertyValue(options, 'env');
+  const path = getExplicitPropertyValue(env, 'PATH');
+  return path !== undefined && isStringLiteral(path);
+}
+
+function getExplicitPropertyValue(node: estree.Node | undefined, name: string) {
+  if (node?.type !== 'ObjectExpression') {
+    return undefined;
+  }
+  // Later spreads and dynamic keys can replace an earlier property.
+  for (const property of node.properties.toReversed()) {
+    if (property.type === 'SpreadElement') {
+      return undefined;
+    }
+    const propertyName = getStaticPropertyName(property);
+    if (propertyName === undefined) {
+      return undefined;
+    }
+    if (propertyName === name) {
+      return property.kind === 'init' && !property.method ? property.value : undefined;
+    }
+  }
+  return undefined;
+}
+
+function getStaticPropertyName(property: estree.Property) {
+  if (isStringLiteral(property.key)) {
+    return property.key.value;
+  }
+  if (!property.computed && property.key.type === 'Identifier') {
+    return property.key.name;
+  }
+  return undefined;
 }
