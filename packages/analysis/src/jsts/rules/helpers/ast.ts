@@ -463,10 +463,15 @@ function isInitializerBeforeReference(
   declaration: estree.VariableDeclarator,
   reference: estree.Node,
 ): boolean {
-  const ancestors = context.sourceCode.getAncestors(declaration);
+  const ancestors = context.sourceCode
+    .getAncestors(declaration)
+    .filter(ancestor => ancestor.type !== 'ExportNamedDeclaration');
   const container = last(ancestors.slice(0, -1));
   return (
-    (container?.type === 'Program' || container?.type === 'BlockStatement') &&
+    container !== undefined &&
+    ['Program', 'BlockStatement', 'SwitchCase', 'StaticBlock', 'TSModuleBlock'].includes(
+      container.type,
+    ) &&
     context.sourceCode.getAncestors(reference).includes(container) &&
     declaration.range !== undefined &&
     reference.range !== undefined &&

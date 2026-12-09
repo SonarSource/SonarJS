@@ -67,7 +67,7 @@ cp.execFileSync('git', { env: { PATH: '/usr/bin' } });
 const fixedPath = '/usr/bin';
 const pathKey = 'PATH';
 const fixedEnv = { [pathKey]: fixedPath };
-const fixedOptions = { 'env': fixedEnv };
+export const fixedOptions = { 'env': fixedEnv };
 cp.spawn('git', [], fixedOptions);
 cp.spawn('git', [], { ...fixedOptions });
 cp.spawn('git', [], { env: { PATH: dynamicPath, ...fixedEnv } });

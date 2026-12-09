@@ -204,6 +204,23 @@ for (const [name, languageOptions] of [
   });
 }
 
+for (const code of [
+  "export const value = 'value'; consume(value);",
+  "switch (key) { case 1: const value = 'value'; consume(value); }",
+  "class C { static { const value = 'value'; consume(value); } }",
+  "namespace N { export const value = 'value'; consume(value); }",
+]) {
+  test(`resolves an initializer in its statement container: ${code}`, () => {
+    expect(
+      resolveCallArgument(
+        code,
+        (context, node) => resolveSingleWriteExpression(context, node, true),
+        { parser },
+      ),
+    ).toMatchObject({ type: 'Literal', value: 'value' });
+  });
+}
+
 test('resolveSingleWriteExpression unwraps nested TypeScript assertions throughout aliases', () => {
   const resolved = resolveCallArgument(
     `const value = ('value' as string)!;
