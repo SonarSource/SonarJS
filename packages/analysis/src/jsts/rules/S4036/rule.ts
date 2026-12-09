@@ -89,20 +89,14 @@ function hasLiteralPathOverride(
   fqn: string | null,
 ) {
   const secondArgument = node.arguments[1];
-  const optionsOrCallbackTypes = [
-    'ObjectExpression',
-    'FunctionExpression',
-    'ArrowFunctionExpression',
-    'FunctionDeclaration',
-  ] as const;
-  const hasOptionsOrCallback = optionsOrCallbackTypes.some(
-    type => getValueOfExpression(context, secondArgument, type) !== undefined,
-  );
+  const hasArgumentsArray =
+    secondArgument &&
+    resolveSingleWriteExpression(context, secondArgument, true).type === 'ArrayExpression';
   const options =
-    fqn === 'child_process.exec' || fqn === 'child_process.execSync' || hasOptionsOrCallback
-      ? secondArgument
-      : (node.arguments[2] ?? secondArgument);
-  const env = getObjectPropertyValue(options, 'env', context);
-  const path = getObjectPropertyValue(env, 'PATH', context);
-  return path != null && isStringLiteral(resolveSingleWriteExpression(context, path));
+    fqn !== 'child_process.exec' && fqn !== 'child_process.execSync' && hasArgumentsArray
+      ? node.arguments[2]
+      : secondArgument;
+  const env = getObjectPropertyValue(options, 'env', context, true);
+  const path = getObjectPropertyValue(env, 'PATH', context, true);
+  return path != null && isStringLiteral(resolveSingleWriteExpression(context, path, true));
 }

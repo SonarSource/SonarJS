@@ -74,13 +74,13 @@ cp.spawn('git', [], { env: { PATH: dynamicPath, ...fixedEnv } });
 cp.spawn('git', [], { ...options, env: { ...process.env, PATH: '/usr/bin' } });
 cp.spawn('git', [], { env: { PATH: '/usr/bin', ...{ HOME: '/home/user' } } });
 
-// Arguments supplied through variables, parameters, or calls are not options.
+// Only resolved arrays establish the three-argument overload.
 const args = ['commit'];
 cp.spawn('git', args, fixedOptions);
 function runWithArguments(args) {
-    cp.execFile('git', args, fixedOptions, callback);
+    cp.execFile('git', args, fixedOptions, callback); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 }
-cp.spawnSync('git', getArgs(), fixedOptions);
+cp.spawnSync('git', getArgs(), fixedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 cp.execFile('git', () => {}, fixedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 cp.spawn('git', [{ env: { PATH: '/usr/bin' } }]); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 cp.spawn('git', [], {}, fixedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
@@ -100,3 +100,15 @@ reassignedEnv = getEnvironment();
 cp.spawn('git', [], { env: reassignedEnv }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 const recursiveEnvironment = { ...recursiveEnvironment };
 cp.spawn('git', [], { env: recursiveEnvironment }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+
+// A conditional assignment does not establish the active options or PATH.
+function checkGit(useFixedPath) {
+    let options, path;
+    if (useFixedPath) {
+        options = fixedOptions;
+        path = '/usr/bin';
+    }
+    cp.spawnSync('git', [], options); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+    cp.execSync('git', { env: { PATH: path } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+}
+cp.spawnSync('git', getOptions(), fixedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
