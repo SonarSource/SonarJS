@@ -107,7 +107,7 @@ function getExplicitPropertyValue(node: estree.Node | undefined, name: string) {
     return undefined;
   }
   // Later spreads and dynamic keys can replace an earlier property.
-  for (const property of node.properties.toReversed()) {
+  for (const property of node.properties.slice().reverse()) {
     if (property.type === 'SpreadElement') {
       return undefined;
     }
