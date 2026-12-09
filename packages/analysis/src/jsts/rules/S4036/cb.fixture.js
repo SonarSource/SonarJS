@@ -119,3 +119,9 @@ function checkConditionalInitializer(useFixedPath) {
     }
     cp.spawnSync('git', [], options); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 }
+
+runBeforeInitializer();
+var hoistedOptions = fixedOptions;
+function runBeforeInitializer() {
+    cp.spawnSync('git', [], hoistedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+}

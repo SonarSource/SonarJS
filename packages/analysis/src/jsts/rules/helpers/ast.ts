@@ -413,7 +413,7 @@ export function getUniqueWriteReference(
  * Unwraps TypeScript expressions and follows single-write variable aliases. Parameter defaults
  * and destructured bindings are not values of the whole binding, so they remain unresolved.
  * Self-referencing and mutually-referencing aliases terminate at an unresolved identifier.
- * With onlyInitializers, separate assignments remain unresolved because they may not execute.
+ * With onlyInitializers, separate assignments and hoisted var bindings remain unresolved.
  */
 export function resolveSingleWriteExpression(
   context: Rule.RuleContext,
@@ -447,7 +447,8 @@ export function resolveSingleWriteExpression(
     if (
       !write ||
       (onlyInitializers &&
-        (write !== definition.node.init ||
+        (definition.parent.kind === 'var' ||
+          write !== definition.node.init ||
           !isInitializerBeforeReference(context, definition.node, value as estree.Node)))
     ) {
       break;
