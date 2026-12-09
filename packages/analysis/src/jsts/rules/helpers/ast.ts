@@ -996,3 +996,78 @@ export function hasTypePredicateReturn(node: estree.Node): boolean {
   }
   return false;
 }
+
+/**
+ * Finds the last effective data property, resolving single-write aliases and spreads.
+ * Returns null when absent and undefined when an unknown override prevents resolution.
+ * Variable resolution does not track mutations of the referenced object.
+ */
+export function getObjectPropertyValue(
+  argument: TSESTree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+): TSESTree.Node | null | undefined;
+export function getObjectPropertyValue(
+  argument: estree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+): estree.Node | null | undefined;
+export function getObjectPropertyValue(
+  argument: Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+): Node | null | undefined {
+  return getObjectPropertyValueImpl(argument as TSESTree.Node | null | undefined, name, context);
+}
+
+function getObjectPropertyValueImpl(
+  argument: TSESTree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+  seen: Set<TSESTree.Node> = new Set(),
+): TSESTree.Node | null | undefined {
+  if (!argument) {
+    return null;
+  }
+  const value = resolveSingleWriteExpression(context, argument);
+  if (['Literal', 'TemplateLiteral', 'ArrayExpression'].includes(value.type)) {
+    return null;
+  }
+  if (value.type !== 'ObjectExpression' || seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+  for (let i = value.properties.length - 1; i >= 0; i--) {
+    const property = value.properties[i];
+    const result =
+      property.type === 'SpreadElement'
+        ? getObjectPropertyValueImpl(property.argument, name, context, seen)
+        : getPropertyValue(property, name, context);
+    if (result !== null) {
+      return result;
+    }
+  }
+  seen.delete(value);
+  return null;
+}
+
+function getPropertyValue(
+  property: TSESTree.Property,
+  name: string,
+  context: Rule.RuleContext,
+): TSESTree.Node | null | undefined {
+  const key = property.computed
+    ? resolveSingleWriteExpression(context, property.key)
+    : property.key;
+  const matchesName =
+    key.type === 'Literal'
+      ? key.value === name
+      : !property.computed && key.type === 'Identifier' && key.name === name;
+  if (matchesName) {
+    return property.kind === 'init' && !property.method ? property.value : undefined;
+  }
+  if (property.computed && key.type !== 'Literal') {
+    return undefined;
+  }
+  return null;
+}

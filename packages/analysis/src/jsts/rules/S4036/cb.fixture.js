@@ -116,3 +116,39 @@ cp.execFileSync('git', getArgs(), { env: { PATH: '/usr/bin' } });
 cp.execFile('git', () => {}, { env: { PATH: '/usr/bin' } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 const dynamicOptions = { env: { PATH: getPath() } };
 cp.spawn('git', dynamicOptions, { env: { PATH: '/usr/bin' } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+
+// Single-write aliases, spreads, and computed keys preserve the effective PATH.
+const fixedPath = '/usr/bin';
+const pathKey = 'PATH';
+const envKey = 'env';
+const fixedEnv = { [pathKey]: fixedPath };
+const fixedOptions = { [envKey]: fixedEnv };
+cp.exec('git', fixedOptions);
+cp.execSync('git', fixedOptions);
+cp.spawn('git', [], fixedOptions);
+cp.spawnSync('git', fixedOptions);
+cp.execFile('git', [], fixedOptions, callback);
+cp.execFileSync('git', fixedOptions);
+cp.spawn('git', [], { env: { ...fixedEnv } });
+cp.spawn('git', [], { ...fixedOptions });
+cp.spawn('git', [], { env: { PATH: dynamicPath, ...fixedEnv } });
+cp.spawn('git', [], { env: { PATH: '/usr/bin', ...{ HOME: '/home/user' } } });
+cp.spawn('git', [], { env: { PATH: '/usr/bin', ...{} } });
+
+// Unresolved aliases and overrides cannot establish a literal PATH.
+let reassignedPath = '/usr/bin';
+reassignedPath = getPath();
+cp.spawn('git', [], { env: { PATH: reassignedPath } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+let reassignedEnv = { PATH: '/usr/bin' };
+reassignedEnv = getEnvironment();
+cp.spawn('git', [], { env: reassignedEnv }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+cp.spawn('git', [], { env: { ...fixedEnv, [key]: dynamicPath } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+cp.spawn('git', [], { ...fixedOptions, env: { PATH: getPath() } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+cp.spawn('git', [], { env: { ...fixedEnv, get PATH() { return '/usr/bin'; } } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+cp.spawn('git', [], { env: { ...fixedEnv, PATH() { return '/usr/bin'; } } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+function withUnknownEnvironment(environment, path) {
+    cp.spawn('git', [], { env: { PATH: '/usr/bin', ...environment } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+    cp.spawn('git', [], { env: { PATH: path } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+}
+const recursiveEnvironment = { ...recursiveEnvironment };
+cp.spawn('git', [], { env: recursiveEnvironment }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}

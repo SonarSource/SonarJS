@@ -21,6 +21,7 @@ import type { JSXAttribute, JSXOpeningElement } from 'estree-jsx';
 import { parseDocument } from 'htmlparser2';
 import { getFullyQualifiedName } from '../helpers/module.js';
 import {
+  getObjectPropertyValue,
   getUniqueWriteReference,
   getVariableFromName,
   getStaticExpressionValue,
@@ -272,7 +273,7 @@ function hasContentProps(
       innerHtml.value.type === 'JSXExpressionContainer'
         ? innerHtml.value.expression
         : innerHtml.value;
-    const html = getSpreadValue(expression as TSESTree.Node, '__html', context, new Set());
+    const html = getObjectPropertyValue(expression as TSESTree.Node, '__html', context);
     if (html === undefined || (html !== null && hasHtmlContent(html, context, seen))) {
       return true;
     }
@@ -447,7 +448,7 @@ function getEffectiveAttribute(
         return attribute;
       }
     } else {
-      const value = getSpreadValue(attribute.argument as TSESTree.Node, name, context, new Set());
+      const value = getObjectPropertyValue(attribute.argument as TSESTree.Node, name, context);
       if (value === undefined) {
         return undefined;
       }
@@ -459,55 +460,6 @@ function getEffectiveAttribute(
         } as unknown as JSXAttribute;
       }
     }
-  }
-  return null;
-}
-
-function getSpreadValue(
-  argument: TSESTree.Node,
-  name: string,
-  context: Rule.RuleContext,
-  seen: Set<TSESTree.Node>,
-): TSESTree.Node | null | undefined {
-  const value = resolveSingleWriteExpression(context, argument);
-  if (['Literal', 'TemplateLiteral', 'ArrayExpression'].includes(value.type)) {
-    return null;
-  }
-  if (value.type !== 'ObjectExpression' || seen.has(value)) {
-    return undefined;
-  }
-  seen.add(value);
-  for (let i = value.properties.length - 1; i >= 0; i--) {
-    const property = value.properties[i];
-    const result =
-      property.type === 'SpreadElement'
-        ? getSpreadValue(property.argument, name, context, seen)
-        : getPropertyValue(property, name, context);
-    if (result !== null) {
-      return result;
-    }
-  }
-  seen.delete(value);
-  return null;
-}
-
-function getPropertyValue(
-  property: TSESTree.Property,
-  name: string,
-  context: Rule.RuleContext,
-): TSESTree.Node | null | undefined {
-  const key = property.computed
-    ? resolveSingleWriteExpression(context, property.key)
-    : property.key;
-  const matchesName =
-    key.type === 'Literal'
-      ? key.value === name
-      : !property.computed && key.type === 'Identifier' && key.name === name;
-  if (matchesName) {
-    return property.kind === 'init' && !property.method ? property.value : undefined;
-  }
-  if (property.computed && key.type !== 'Literal') {
-    return undefined;
   }
   return null;
 }

@@ -20,7 +20,12 @@ import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { getFullyQualifiedName } from '../helpers/module.js';
-import { getValueOfExpression, isStringLiteral } from '../helpers/ast.js';
+import {
+  getObjectPropertyValue,
+  getValueOfExpression,
+  isStringLiteral,
+  resolveSingleWriteExpression,
+} from '../helpers/ast.js';
 import * as meta from './generated-meta.js';
 
 const SENSITIVE_METHODS = ['exec', 'execSync', 'spawn', 'spawnSync', 'execFile', 'execFileSync'];
@@ -97,37 +102,7 @@ function hasLiteralPathOverride(
     fqn === 'child_process.exec' || fqn === 'child_process.execSync' || hasOptionsOrCallback
       ? secondArgument
       : (node.arguments[2] ?? secondArgument);
-  const env = getExplicitPropertyValue(options, 'env');
-  const path = getExplicitPropertyValue(env, 'PATH');
-  return path !== undefined && isStringLiteral(path);
-}
-
-function getExplicitPropertyValue(node: estree.Node | undefined, name: string) {
-  if (node?.type !== 'ObjectExpression') {
-    return undefined;
-  }
-  // Later spreads and dynamic keys can replace an earlier property.
-  for (const property of node.properties.slice().reverse()) {
-    if (property.type === 'SpreadElement') {
-      return undefined;
-    }
-    const propertyName = getStaticPropertyName(property);
-    if (propertyName === undefined) {
-      return undefined;
-    }
-    if (propertyName === name) {
-      return property.kind === 'init' && !property.method ? property.value : undefined;
-    }
-  }
-  return undefined;
-}
-
-function getStaticPropertyName(property: estree.Property) {
-  if (isStringLiteral(property.key)) {
-    return property.key.value;
-  }
-  if (!property.computed && property.key.type === 'Identifier') {
-    return property.key.name;
-  }
-  return undefined;
+  const env = getObjectPropertyValue(options, 'env', context);
+  const path = getObjectPropertyValue(env, 'PATH', context);
+  return path != null && isStringLiteral(resolveSingleWriteExpression(context, path));
 }
