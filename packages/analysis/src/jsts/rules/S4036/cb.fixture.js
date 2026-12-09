@@ -112,3 +112,10 @@ function checkGit(useFixedPath) {
     cp.execSync('git', { env: { PATH: path } }); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
 }
 cp.spawnSync('git', getOptions(), fixedOptions); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+
+function checkConditionalInitializer(useFixedPath) {
+    if (useFixedPath) {
+        var options = fixedOptions;
+    }
+    cp.spawnSync('git', [], options); // Noncompliant {{Make sure the "PATH" variable only contains fixed, unwriteable directories.}}
+}

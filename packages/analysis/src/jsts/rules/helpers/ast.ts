@@ -444,12 +444,33 @@ export function resolveSingleWriteExpression(
       break;
     }
     const write = getUniqueWriteReference(variable);
-    if (!write || (onlyInitializers && write !== definition.node.init)) {
+    if (
+      !write ||
+      (onlyInitializers &&
+        (write !== definition.node.init ||
+          !isInitializerBeforeReference(context, definition.node, value as estree.Node)))
+    ) {
       break;
     }
     value = unwrapTypeScriptExpression(write);
   }
   return value;
+}
+
+function isInitializerBeforeReference(
+  context: Rule.RuleContext,
+  declaration: estree.VariableDeclarator,
+  reference: estree.Node,
+): boolean {
+  const ancestors = context.sourceCode.getAncestors(declaration);
+  const container = last(ancestors.slice(0, -1));
+  return (
+    (container?.type === 'Program' || container?.type === 'BlockStatement') &&
+    context.sourceCode.getAncestors(reference).includes(container) &&
+    declaration.range !== undefined &&
+    reference.range !== undefined &&
+    declaration.range[1] < reference.range[0]
+  );
 }
 
 /**
