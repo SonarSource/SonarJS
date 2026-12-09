@@ -236,6 +236,33 @@ describe('self-contained PR context', () => {
     });
   }
 
+  it('falls back to source-only analysis when an inherited config observation is missing', async () => {
+    fs.writeFileSync(file('base.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+    fs.writeFileSync(
+      file('tsconfig.json'),
+      JSON.stringify({ extends: './base.json', files: ['cached.ts', 'changed.ts', 'values.ts'] }),
+    );
+    const pr = prRequest('pr');
+    await analyze(pr);
+    const snapshot = archive(pr);
+    // Failure injection: the standard context producer records every config it reads.
+    delete snapshot.entries.get(snapshot.keyFor(file('base.json'))!)!.content;
+    snapshot.archivePath = path.join(artifacts, 'sparse.pb.gz');
+    snapshot.mode = 'record';
+    snapshot.dirty = true;
+    snapshot.flush();
+    pr.filesystemCache!.archivePath = snapshot.archivePath;
+    fs.rmSync(project, { recursive: true });
+    fs.mkdirSync(project);
+
+    const result = await replay(pr, file('changed.ts'), source);
+    // Source-only analysis has no type information, so the type-aware rule raises nothing.
+    expect(result.files![file('changed.ts')].issues).toHaveLength(0);
+    expect(result.meta!.warnings).toEqual([
+      expect.stringContaining('falling back to source-only analysis'),
+    ]);
+  });
+
   for (const kind of ['configured', 'orphan', 'no program'] as const) {
     it('records fresh all-cached ' + kind + ' outcomes without a baseline', async () => {
       if (kind === 'orphan') fs.unlinkSync(file('tsconfig.json'));
