@@ -20,7 +20,12 @@ import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { getFullyQualifiedName } from '../helpers/module.js';
-import { getValueOfExpression, isStringLiteral } from '../helpers/ast.js';
+import {
+  getObjectPropertyValue,
+  getValueOfExpression,
+  isStringLiteral,
+  resolveSingleWriteExpression,
+} from '../helpers/ast.js';
 import * as meta from './generated-meta.js';
 
 const SENSITIVE_METHODS = ['exec', 'execSync', 'spawn', 'spawnSync', 'execFile', 'execFileSync'];
@@ -36,7 +41,10 @@ export const rule: Rule.RuleModule = {
     return {
       CallExpression: (node: estree.CallExpression) => {
         const fqn = getFullyQualifiedName(context, node);
-        if (SENSITIVE_METHODS.some(method => fqn === `child_process.${method}`)) {
+        if (
+          SENSITIVE_METHODS.some(method => fqn === `child_process.${method}`) &&
+          !hasLiteralPathOverride(context, node, fqn)
+        ) {
           const sensitiveArg = findSensitiveArgument(
             context,
             node.arguments as estree.Expression[],
@@ -73,4 +81,22 @@ function findSensitiveArgument(context: Rule.RuleContext, functionArgs: estree.E
     stringLiteral.value.startsWith(prefix),
   );
   return startsWithRequiredPrefix ? null : pathArg;
+}
+
+function hasLiteralPathOverride(
+  context: Rule.RuleContext,
+  node: estree.CallExpression,
+  fqn: string | null,
+) {
+  const secondArgument = node.arguments[1];
+  const hasArgumentsArray =
+    secondArgument &&
+    resolveSingleWriteExpression(context, secondArgument, true).type === 'ArrayExpression';
+  const options =
+    fqn !== 'child_process.exec' && fqn !== 'child_process.execSync' && hasArgumentsArray
+      ? node.arguments[2]
+      : secondArgument;
+  const env = getObjectPropertyValue(options, 'env', context, true);
+  const path = getObjectPropertyValue(env, 'PATH', context, true);
+  return path != null && isStringLiteral(resolveSingleWriteExpression(context, path, true));
 }
