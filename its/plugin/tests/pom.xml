@@ -15,6 +15,8 @@
     <surefire.argLine>-server</surefire.argLine>
     <sonar.sources/>
     <sonar.tests>src/test</sonar.tests>
+    <!-- Signs the requests to the private SQAA context API of SonarQube Server. Own version numbers, not the server's -->
+    <sonar-agentic-signing.version>1.30.0.51020</sonar-agentic-signing.version>
   </properties>
 
   <dependencies>
@@ -30,6 +32,17 @@
     <dependency>
       <groupId>org.sonarsource.sonarqube</groupId>
       <artifactId>sonar-ws</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.sonarsource.sonarqube</groupId>
+      <artifactId>sonar-agentic-signing</artifactId>
+      <version>${sonar-agentic-signing.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
