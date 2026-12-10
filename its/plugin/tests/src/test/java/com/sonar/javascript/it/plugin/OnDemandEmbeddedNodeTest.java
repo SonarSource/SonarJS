@@ -57,7 +57,8 @@ class OnDemandEmbeddedNodeTest {
     assertThat(result.isSuccess()).isTrue();
     assertThat(result.getLogsLines(l -> l.contains("Using embedded Node.js runtime."))).hasSize(1);
     assertThat(result.getLogsLines(l -> l.startsWith("ERROR"))).isEmpty();
-    assertThat(Files.exists(scannerHome.resolve("js").resolve("node-runtime"))).isTrue();
-    assertThat(Files.exists(scannerHome.resolve("js/node-runtime/version.txt"))).isTrue();
+    try (var platforms = Files.list(scannerHome.resolve("js/node-runtime"))) {
+      assertThat(platforms.map(path -> path.resolve("version.txt"))).anyMatch(Files::isRegularFile);
+    }
   }
 }

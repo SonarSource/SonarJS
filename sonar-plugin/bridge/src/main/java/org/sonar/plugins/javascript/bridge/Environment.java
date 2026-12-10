@@ -19,6 +19,8 @@ package org.sonar.plugins.javascript.bridge;
 import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -65,7 +67,21 @@ public class Environment {
     return System.getProperty("os.arch");
   }
 
-  public boolean isAlpine() {
-    return Files.exists(Path.of("/etc/alpine-release"));
+  public boolean isMusl(String loaderArchitecture) {
+    var loader = Path.of("/lib", "ld-musl-" + loaderArchitecture + ".so.1");
+    return isMusl(Path.of("/etc/alpine-release"), Path.of("/proc/self/maps"), loader);
+  }
+
+  static boolean isMusl(Path alpineRelease, Path processMaps, Path muslLoader) {
+    if (Files.exists(alpineRelease)) {
+      return true;
+    }
+    try (var mappings = Files.lines(processMaps)) {
+      // Resolve aliases such as ld-musl-aarch64.so.1 -> libc.so. A glibc host may have musl installed too.
+      var mappedLoader = " " + muslLoader.toRealPath();
+      return mappings.anyMatch(mapping -> mapping.endsWith(mappedLoader));
+    } catch (IOException | UncheckedIOException e) {
+      return false;
+    }
   }
 }

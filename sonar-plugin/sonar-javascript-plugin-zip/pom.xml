@@ -87,7 +87,7 @@
             <configuration>
               <rules>
                 <!--
-                  Loose bound: the ZIP contains the slim plugin jar plus all 6 platforms' Node.js runtime
+                  Loose bound: the ZIP contains the slim plugin jar plus the supported platforms' Node.js runtime
                   binaries, so it should land somewhere around 100-250MB. Its only job is to catch a gross
                   regression (resources missing/empty, or an unexpectedly huge file), not to pin an exact size.
                 -->

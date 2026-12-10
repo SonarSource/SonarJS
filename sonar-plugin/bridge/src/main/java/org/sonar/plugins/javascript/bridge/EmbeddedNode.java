@@ -43,7 +43,7 @@ import org.tukaani.xz.XZInputStream;
 public abstract class EmbeddedNode {
 
   public static final String VERSION_FILENAME = "version.txt";
-  private static final String DEPLOY_LOCATION = Path.of("js", "node-runtime").toString();
+  private static final Path DEPLOY_LOCATION = Path.of("js", "node-runtime");
   private static final long EXTRACTION_LOCK_WAIT_TIME_MILLIS = 10000;
   private static final Logger LOG = LoggerFactory.getLogger(EmbeddedNode.class);
   private final Path deployLocation;
@@ -53,89 +53,77 @@ public abstract class EmbeddedNode {
   private boolean isAvailable;
 
   enum Platform {
-    WIN_X64,
-    LINUX_ARM64,
-    LINUX_X64,
-    LINUX_X64_MUSL,
-    DARWIN_ARM64,
-    DARWIN_X64,
-    UNSUPPORTED;
+    WIN_X64("win-x64"),
+    LINUX_ARM64("linux-arm64"),
+    LINUX_ARM64_MUSL("linux-arm64-musl"),
+    LINUX_X64("linux-x64"),
+    LINUX_X64_MUSL("linux-x64-musl"),
+    DARWIN_ARM64("darwin-arm64"),
+    DARWIN_X64("darwin-x64"),
+    UNSUPPORTED("");
+
+    private final String resourceDirectory;
+
+    Platform(String resourceDirectory) {
+      this.resourceDirectory = resourceDirectory;
+    }
 
     /**
-     * Resource paths for {@link ScannerEmbeddedNode}, relative to the resources
-     * directory of the ZIP. The compressed binary (but not
-     * {@code version.txt}) sits under a {@code bin/} folder on every platform except Windows - that mirrors the
-     * layout of the unpacked {@code nodejs-runtime} artifact
-     * ({@code target/downloads/runtimes/<platform>/...}), which the ZIP's {@code resources/} folder copies
-     * verbatim.
+     * Resource paths are relative to the ZIP's resources directory. The Node binary is under
+     * bin/ on Unix platforms and at the root of the platform directory on Windows.
      */
     String archiveResourcePath() {
       return switch (this) {
-        case WIN_X64 -> "win-x64/node.exe.xz";
-        case LINUX_ARM64 -> "linux-arm64/bin/node.xz";
-        case LINUX_X64 -> "linux-x64/bin/node.xz";
-        case LINUX_X64_MUSL -> "linux-x64-musl/bin/node.xz";
-        case DARWIN_ARM64 -> "darwin-arm64/bin/node.xz";
-        case DARWIN_X64 -> "darwin-x64/bin/node.xz";
-        default -> "";
+        case UNSUPPORTED -> "";
+        case WIN_X64 -> resourceDirectory + "/node.exe.xz";
+        default -> resourceDirectory + "/bin/node.xz";
       };
     }
 
     String versionResourcePath() {
-      return switch (this) {
-        case WIN_X64 -> "win-x64/" + VERSION_FILENAME;
-        case LINUX_ARM64 -> "linux-arm64/" + VERSION_FILENAME;
-        case LINUX_X64 -> "linux-x64/" + VERSION_FILENAME;
-        case LINUX_X64_MUSL -> "linux-x64-musl/" + VERSION_FILENAME;
-        case DARWIN_ARM64 -> "darwin-arm64/" + VERSION_FILENAME;
-        case DARWIN_X64 -> "darwin-x64/" + VERSION_FILENAME;
-        default -> "";
-      };
-    }
-
-    /**
-     * @return the correct binary name depending on the platform: `node` or `node.exe`
-     */
-    String binary() {
-      if (this == WIN_X64) {
-        return "node.exe";
-      } else {
-        return "node";
+      if (this == UNSUPPORTED) {
+        return "";
       }
+      return resourceDirectory + "/" + VERSION_FILENAME;
     }
 
-    /**
-     * @return The platform where this code is running
-     */
+    String binary() {
+      return this == WIN_X64 ? "node.exe" : "node";
+    }
+
     static Platform detect(Environment env) {
-      var osName = env.getOsName();
-      var lowerCaseOsName = osName.toLowerCase(Locale.ROOT);
-      if (osName.contains("Windows") && isX64(env)) {
+      var osName = env.getOsName().toLowerCase(Locale.ROOT);
+      var arch = env.getOsArch().toLowerCase(Locale.ROOT);
+      if (osName.contains("windows") && isX64(arch)) {
         return WIN_X64;
-      } else if (lowerCaseOsName.contains("linux") && isARM64(env)) {
-        return LINUX_ARM64;
-      } else if (lowerCaseOsName.contains("linux") && isX64(env)) {
-        return env.isAlpine() ? LINUX_X64_MUSL : LINUX_X64;
-      } else if (lowerCaseOsName.contains("mac os") && isARM64(env)) {
+      } else if (osName.contains("linux") && isArm64(arch)) {
+        return env.isMusl("aarch64") ? LINUX_ARM64_MUSL : LINUX_ARM64;
+      } else if (osName.contains("linux") && isX64(arch)) {
+        return env.isMusl("x86_64") ? LINUX_X64_MUSL : LINUX_X64;
+      } else if (osName.contains("mac os") && isArm64(arch)) {
         return DARWIN_ARM64;
-      } else if (lowerCaseOsName.contains("mac os") && isX64(env)) {
+      } else if (osName.contains("mac os") && isX64(arch)) {
         return DARWIN_X64;
       }
       return UNSUPPORTED;
     }
 
-    private static boolean isX64(Environment env) {
-      return env.getOsArch().contains("amd64");
+    private static boolean isX64(String arch) {
+      return "amd64".equals(arch) || "x86_64".equals(arch);
     }
 
-    private static boolean isARM64(Environment env) {
-      return env.getOsArch().contains("aarch64");
+    private static boolean isArm64(String arch) {
+      return "aarch64".equals(arch) || "arm64".equals(arch);
     }
   }
 
   protected EmbeddedNode(ProcessWrapper processWrapper, Environment env) {
     this.platform = Platform.detect(env);
-    this.deployLocation = runtimeCachePathFrom(env.getSonarUserHome());
+    // Different platforms can share a scanner home and use the same Node version.
+    this.deployLocation = env
+      .getSonarUserHome()
+      .resolve(DEPLOY_LOCATION)
+      .resolve(platform.resourceDirectory);
     this.env = env;
     this.processWrapper = processWrapper;
   }
@@ -148,13 +136,6 @@ public abstract class EmbeddedNode {
    */
   protected abstract InputStream openResource(String resourcePath) throws IOException;
 
-  /**
-   * @return a path to `DEPLOY_LOCATION` from the given `baseDir`
-   */
-  private static Path runtimeCachePathFrom(Path baseDir) {
-    return baseDir.resolve(DEPLOY_LOCATION);
-  }
-
   public boolean isAvailable() {
     return platform != UNSUPPORTED && isAvailable;
   }
@@ -166,13 +147,7 @@ public abstract class EmbeddedNode {
    * @throws IOException
    */
   public void deploy() throws IOException {
-    LOG.info(
-      "Detected os: {} arch: {} alpine: {}. Platform: {}",
-      env.getOsName(),
-      env.getOsArch(),
-      env.isAlpine(),
-      platform
-    );
+    LOG.info("Detected os: {} arch: {}. Platform: {}", env.getOsName(), env.getOsArch(), platform);
     if (platform == UNSUPPORTED) {
       LOG.debug(
         "Your platform is not supported for embedded Node.js. Falling back to host Node.js."
@@ -244,8 +219,11 @@ public abstract class EmbeddedNode {
     }
   }
 
-  private static boolean isUpToDate(Path targetRuntime, Path targetVersion, String availableVersion)
-    throws IOException {
+  private static boolean isUpToDate(
+    Path targetRuntime,
+    Path targetVersion,
+    String availableVersion
+  ) throws IOException {
     if (!Files.exists(targetRuntime) || !Files.exists(targetVersion)) {
       return false;
     }
