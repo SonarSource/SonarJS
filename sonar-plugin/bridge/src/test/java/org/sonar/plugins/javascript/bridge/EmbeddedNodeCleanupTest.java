@@ -46,7 +46,7 @@ class EmbeddedNodeCleanupTest {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn("Linux");
     when(env.getOsArch()).thenReturn("amd64");
-    when(env.isMusl("x86_64")).thenReturn(false);
+    when(env.isMusl()).thenReturn(false);
     when(env.getSonarUserHome()).thenReturn(tempDir);
 
     var resources = tempDir.resolve("resources");

@@ -19,7 +19,6 @@ package org.sonar.plugins.javascript.bridge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -140,7 +139,7 @@ class EmbeddedNodeTest {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn(osName);
     when(env.getOsArch()).thenReturn(osArch);
-    when(env.isMusl(anyString())).thenReturn(musl);
+    when(env.isMusl()).thenReturn(musl);
     when(env.getSonarUserHome()).thenReturn(tempDir);
 
     var platform = Platform.detect(env);
@@ -293,7 +292,7 @@ class EmbeddedNodeTest {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn("Linux");
     when(env.getOsArch()).thenReturn("amd64");
-    when(env.isMusl("x86_64")).thenReturn(false);
+    when(env.isMusl()).thenReturn(false);
     when(env.getSonarUserHome()).thenReturn(sonarUserHome);
     return env;
   }

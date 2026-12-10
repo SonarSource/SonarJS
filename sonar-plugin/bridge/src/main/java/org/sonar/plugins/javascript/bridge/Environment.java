@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.sonar.api.config.Configuration;
@@ -67,8 +68,20 @@ public class Environment {
     return System.getProperty("os.arch");
   }
 
-  public boolean isMusl(String loaderArchitecture) {
-    var loader = Path.of("/lib", "ld-musl-" + loaderArchitecture + ".so.1");
+  static String normalizeArchitecture(String architecture) {
+    return switch (architecture.toLowerCase(Locale.ROOT)) {
+      case "amd64", "x86_64" -> "x86_64";
+      case "aarch64", "arm64" -> "aarch64";
+      default -> "";
+    };
+  }
+
+  public boolean isMusl() {
+    var architecture = normalizeArchitecture(getOsArch());
+    if (architecture.isEmpty()) {
+      return false;
+    }
+    var loader = Path.of("/lib", "ld-musl-" + architecture + ".so.1");
     return isMusl(Path.of("/etc/alpine-release"), Path.of("/proc/self/maps"), loader);
   }
 

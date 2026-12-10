@@ -93,27 +93,21 @@ public abstract class EmbeddedNode {
 
     static Platform detect(Environment env) {
       var osName = env.getOsName().toLowerCase(Locale.ROOT);
-      var arch = env.getOsArch().toLowerCase(Locale.ROOT);
-      if (osName.contains("windows") && isX64(arch)) {
+      var arch = Environment.normalizeArchitecture(env.getOsArch());
+      boolean x64 = "x86_64".equals(arch);
+      boolean arm64 = "aarch64".equals(arch);
+      if (osName.contains("windows") && x64) {
         return WIN_X64;
-      } else if (osName.contains("linux") && isArm64(arch)) {
-        return env.isMusl("aarch64") ? LINUX_ARM64_MUSL : LINUX_ARM64;
-      } else if (osName.contains("linux") && isX64(arch)) {
-        return env.isMusl("x86_64") ? LINUX_X64_MUSL : LINUX_X64;
-      } else if (osName.contains("mac os") && isArm64(arch)) {
+      } else if (osName.contains("linux") && arm64) {
+        return env.isMusl() ? LINUX_ARM64_MUSL : LINUX_ARM64;
+      } else if (osName.contains("linux") && x64) {
+        return env.isMusl() ? LINUX_X64_MUSL : LINUX_X64;
+      } else if (osName.contains("mac os") && arm64) {
         return DARWIN_ARM64;
-      } else if (osName.contains("mac os") && isX64(arch)) {
+      } else if (osName.contains("mac os") && x64) {
         return DARWIN_X64;
       }
       return UNSUPPORTED;
-    }
-
-    private static boolean isX64(String arch) {
-      return "amd64".equals(arch) || "x86_64".equals(arch);
-    }
-
-    private static boolean isArm64(String arch) {
-      return "aarch64".equals(arch) || "arm64".equals(arch);
     }
   }
 

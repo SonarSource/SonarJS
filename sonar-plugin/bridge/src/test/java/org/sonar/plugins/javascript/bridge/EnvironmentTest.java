@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.sonar.scanner.plugin.api.impl.config.MapSettings;
 
@@ -30,6 +31,18 @@ class EnvironmentTest {
 
   @TempDir
   Path tempDir;
+
+  @ParameterizedTest
+  @CsvSource({
+    "amd64, x86_64",
+    "x86_64, x86_64",
+    "aarch64, aarch64",
+    "arm64, aarch64",
+    "i386, ''",
+  })
+  void normalizesArchitectureForPlatformAndMuslLoader(String reported, String expected) {
+    assertThat(Environment.normalizeArchitecture(reported)).isEqualTo(expected);
+  }
 
   @ParameterizedTest
   @ValueSource(strings = { "ld-musl-x86_64.so.1", "ld-musl-aarch64.so.1", "libc.so" })
