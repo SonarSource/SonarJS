@@ -19,6 +19,7 @@ package com.sonar.javascript.it.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ class OnDemandEmbeddedNodeTest {
   Path scannerHome;
 
   @Test
-  void should_download_node_runtime_from_server() {
+  void should_download_node_runtime_from_server() throws IOException {
     assumeTrue(
       OrchestratorStarter.isPluginInstalledFromZip(),
       "The server does not support ZIP-packaged plugins"
