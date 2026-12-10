@@ -576,7 +576,7 @@ public class ESTreeFactory {
     return new ESTree.BinaryExpression(
       fromLocation(node.getLoc()),
       ESTree.BinaryOperator.from(binaryExpression.getOperator()),
-      from(binaryExpression.getLeft(), ESTree.Expression.class),
+      from(binaryExpression.getLeft(), ESTree.ExpressionOrPrivateIdentifier.class),
       from(binaryExpression.getRight(), ESTree.Expression.class)
     );
   }
@@ -677,8 +677,8 @@ public class ESTreeFactory {
     ExportSpecifier exportSpecifier = node.getExportSpecifier();
     return new ESTree.ExportSpecifier(
       fromLocation(node.getLoc()),
-      from(exportSpecifier.getExported(), ESTree.Identifier.class),
-      from(exportSpecifier.getLocal(), ESTree.Identifier.class)
+      from(exportSpecifier.getExported(), ESTree.IdentifierOrLiteral.class),
+      from(exportSpecifier.getLocal(), ESTree.IdentifierOrLiteral.class)
     );
   }
 
@@ -734,7 +734,7 @@ public class ESTreeFactory {
     ImportSpecifier importSpecifier = node.getImportSpecifier();
     return new ESTree.ImportSpecifier(
       fromLocation(node.getLoc()),
-      from(importSpecifier.getImported(), ESTree.Identifier.class),
+      from(importSpecifier.getImported(), ESTree.IdentifierOrLiteral.class),
       from(importSpecifier.getLocal(), ESTree.Identifier.class)
     );
   }
@@ -977,7 +977,7 @@ public class ESTreeFactory {
     return new ESTree.TemplateElement(
       fromLocation(node.getLoc()),
       templateElement.getTail(),
-      templateElement.getCooked(),
+      templateElement.hasCooked() ? Optional.of(templateElement.getCooked()) : Optional.empty(),
       templateElement.getRaw()
     );
   }

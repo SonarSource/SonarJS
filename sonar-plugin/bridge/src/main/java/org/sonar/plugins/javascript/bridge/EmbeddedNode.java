@@ -124,7 +124,8 @@ public class EmbeddedNode {
     }
 
     private static boolean isX64(Environment env) {
-      return env.getOsArch().contains("amd64");
+      var arch = env.getOsArch();
+      return arch.contains("amd64") || arch.contains("x86_64");
     }
 
     private static boolean isARM64(Environment env) {
@@ -263,9 +264,17 @@ public class EmbeddedNode {
       if (lock != null) {
         try {
           LOG.debug("Lock acquired for extraction");
-          extract(source, targetRuntime);
-          var versionIs = getClass().getResourceAsStream(platform.versionPathInJar());
-          Files.copy(versionIs, deployLocation.resolve(VERSION_FILENAME), REPLACE_EXISTING);
+          var targetVersion = targetDirectory.resolve(VERSION_FILENAME);
+          var versionIsForCheck = getClass().getResourceAsStream(platform.versionPathInJar());
+          if (Files.exists(targetVersion) && !isDifferent(versionIsForCheck, targetVersion)) {
+            LOG.debug(
+              "Skipping node extraction. Deployed node has latest version already (installed by another process)."
+            );
+          } else {
+            extract(source, targetRuntime);
+            var versionIs = getClass().getResourceAsStream(platform.versionPathInJar());
+            Files.copy(versionIs, targetVersion, REPLACE_EXISTING);
+          }
         } finally {
           lock.release();
         }

@@ -111,6 +111,7 @@ public class BridgeServerImpl implements BridgeServer {
   private final EmbeddedNode embeddedNode;
   private Long latestOKIsAliveTimestamp;
   private ManagedChannel channel;
+  private int channelPort;
   private StreamObserver<LeaseRequest> leaseObserver;
   private volatile boolean leaseTerminated;
   /**
@@ -700,7 +701,7 @@ public class BridgeServerImpl implements BridgeServer {
   }
 
   private void openChannel() {
-    if (channel != null && !channel.isShutdown()) {
+    if (channel != null && !channel.isShutdown() && channelPort == port) {
       return;
     }
     // OkHttp keeps the transport classloading simple inside SonarQube/SonarLint plugin
@@ -709,6 +710,7 @@ public class BridgeServerImpl implements BridgeServer {
       .usePlaintext()
       .maxInboundMessageSize(MAX_INBOUND_GRPC_MESSAGE_SIZE)
       .build();
+    channelPort = port;
   }
 
   private void closeChannel() {
