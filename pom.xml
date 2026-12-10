@@ -78,7 +78,7 @@
     <rspec.branch>dogfood-automerge</rspec.branch>
     <sonarlint.plugin.api.version>12.5.0.88532</sonarlint.plugin.api.version>
 
-    <artifactsToPublish>${project.groupId}:sonar-javascript-plugin:jar,${project.groupId}:sonar-javascript-plugin:json:cyclonedx</artifactsToPublish>
+    <artifactsToPublish>${project.groupId}:sonar-javascript-plugin:jar,${project.groupId}:sonar-javascript-plugin:json:cyclonedx,${project.groupId}:sonar-javascript-plugin-zip:zip</artifactsToPublish>
     <maven.test.redirectTestOutputToFile>true</maven.test.redirectTestOutputToFile>
     <maven.compiler.release>21</maven.compiler.release>
     <jdk.min.version>21</jdk.min.version>
