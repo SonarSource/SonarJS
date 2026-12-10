@@ -14,11 +14,13 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
+import fs from 'node:fs';
 import path from 'node:path/posix';
 import { describe, it, beforeEach } from 'node:test';
 import { expect } from 'expect';
 import ts from 'typescript';
 import { normalizePath, normalizeToAbsolutePath } from '../../../../shared/src/helpers/files.js';
+import { isFsCacheReplayError } from '../../../../shared/src/fs-cache/hook.js';
 import {
   computeLibJson,
   createProgramOptions,
@@ -30,10 +32,40 @@ import {
   tsTargetToEsYear,
 } from '../../../src/jsts/program/tsconfig/options.js';
 import { clearProgramOptionsCache } from '../../../src/jsts/program/cache/programOptionsCache.js';
-import { clearTsConfigContentCache } from '../../../src/jsts/program/cache/tsconfigCache.js';
+import {
+  clearTsConfigContentCache,
+  getTsConfigContentCache,
+} from '../../../src/jsts/program/cache/tsconfigCache.js';
+import { pathsEqual } from '../../../src/common/filesystem.js';
 import { getTypeScriptVersionSignal } from '../../../src/jsts/rules/helpers/dependency-manifests/dependencies.js';
 
 const fixtures = normalizeToAbsolutePath(path.join(normalizePath(import.meta.dirname), 'fixtures'));
+
+/** Shaped like the filesystem cache's error for an archive without the needed observation. */
+function cacheMissError(file: string) {
+  return Object.assign(new Error(`Filesystem cache has no readFile observation for '${file}'`), {
+    name: 'FsCacheMissError',
+    code: 'ERR_SONARJS_FS_CACHE_MISS',
+    path: file,
+  });
+}
+
+/** Shaped like a recorded (and therefore ordinary) missing-file error. */
+function enoentError(file: string) {
+  return Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), {
+    code: 'ENOENT',
+    path: file,
+  });
+}
+
+function thrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('Expected the call to throw');
+}
 
 describe('createProgramOptions', () => {
   beforeEach(() => {
@@ -198,6 +230,139 @@ describe('createProgramOptions', () => {
         allowNonTsExtensions: true,
       });
       expect(programOptions.missingTsConfig).toBe(true);
+    });
+  });
+
+  describe('filesystem cache replay errors', () => {
+    const originalReadFileSync = fs.readFileSync;
+    const originalStatSync = fs.statSync;
+
+    function failReadFile(
+      mock: { method: typeof import('node:test').mock.method },
+      file: string,
+      failure: Error,
+    ) {
+      return mock.method(
+        fs,
+        'readFileSync',
+        (target: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+          if (pathsEqual(String(target), file)) {
+            throw failure;
+          }
+          return (originalReadFileSync as (...args: unknown[]) => unknown)(target, ...rest);
+        },
+      );
+    }
+
+    it('should propagate a replay error raised while reading the root tsconfig unchanged', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'tsconfig.json');
+      const failure = cacheMissError(tsConfig);
+      const readFileSync = failReadFile(mock, tsConfig, failure);
+
+      const thrown = thrownBy(() => createProgramOptions(tsConfig, undefined, true));
+
+      expect(thrown).toBe(failure);
+      expect(isFsCacheReplayError(thrown)).toBe(true);
+      expect(getTsConfigContentCache().has(tsConfig)).toBe(false);
+
+      // Neither the config content nor the program options cache retains the failed attempt.
+      readFileSync.mock.restore();
+      expect(createProgramOptions(tsConfig, undefined, true).rootNames).toContain(
+        path.join(fixtures, 'file.ts'),
+      );
+    });
+
+    it('should propagate a replay error raised while reading an inherited tsconfig unchanged', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'lib-inheritance', 'tsconfig.child.json');
+      const baseConfig = path.join(fixtures, 'lib-inheritance', 'tsconfig.base.json');
+      const failure = cacheMissError(baseConfig);
+      const readFileSync = failReadFile(mock, baseConfig, failure);
+
+      const thrown = thrownBy(() => createProgramOptions(tsConfig, undefined, true));
+
+      expect(thrown).toBe(failure);
+      expect(isFsCacheReplayError(thrown)).toBe(true);
+      expect(getTsConfigContentCache().has(baseConfig)).toBe(false);
+
+      readFileSync.mock.restore();
+      const result = createProgramOptions(tsConfig, undefined, true);
+      expect(result.missingTsConfig).toBe(false);
+      expect(result.options.lib).toEqual([
+        'lib.esnext.d.ts',
+        'lib.dom.d.ts',
+        'lib.dom.iterable.d.ts',
+      ]);
+    });
+
+    it('should propagate a replay error raised while checking that an inherited tsconfig exists', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'lib-inheritance', 'tsconfig.child.json');
+      const baseConfig = path.join(fixtures, 'lib-inheritance', 'tsconfig.base.json');
+      const failure = cacheMissError(baseConfig);
+      mock.method(fs, 'statSync', (target: fs.PathLike, ...rest: unknown[]) => {
+        if (pathsEqual(String(target), baseConfig)) {
+          throw failure;
+        }
+        return (originalStatSync as (...args: unknown[]) => unknown)(target, ...rest);
+      });
+
+      const thrown = thrownBy(() => createProgramOptions(tsConfig, undefined, true));
+
+      expect(thrown).toBe(failure);
+      expect(isFsCacheReplayError(thrown)).toBe(true);
+    });
+
+    it('should not replace a replay error for the last extended tsconfig lookup with an empty configuration', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'tsconfig_missing.json');
+      const lastLookup = normalizeToAbsolutePath(
+        '/node_modules/@tsconfig/node_missing/tsconfig.json',
+      );
+      const failure = cacheMissError(lastLookup);
+      const readFileSync = failReadFile(mock, lastLookup, failure);
+
+      const thrown = thrownBy(() => createProgramOptions(tsConfig, undefined, true));
+
+      expect(thrown).toBe(failure);
+      expect(isFsCacheReplayError(thrown)).toBe(true);
+      expect(getTsConfigContentCache().has(lastLookup)).toBe(false);
+
+      // A genuinely missing extended config still uses the empty-configuration fallback.
+      readFileSync.mock.restore();
+      expect(createProgramOptions(tsConfig, undefined, true).missingTsConfig).toBe(true);
+    });
+
+    it('should keep reporting an ordinary missing root tsconfig as a configuration error', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'tsconfig.json');
+      failReadFile(mock, tsConfig, enoentError(tsConfig));
+
+      const thrown = thrownBy(() => createProgramOptions(tsConfig, undefined, true));
+
+      expect(isFsCacheReplayError(thrown)).toBe(false);
+      expect((thrown as Error).message).toBe(`Cannot read file '${tsConfig}'.`);
+    });
+
+    it('should keep using the empty configuration for an ordinary missing extended tsconfig', ({
+      mock,
+    }) => {
+      const tsConfig = path.join(fixtures, 'tsconfig_missing.json');
+      const lastLookup = normalizeToAbsolutePath(
+        '/node_modules/@tsconfig/node_missing/tsconfig.json',
+      );
+      failReadFile(mock, lastLookup, enoentError(lastLookup));
+
+      const result = createProgramOptions(tsConfig, undefined, true);
+
+      expect(result.missingTsConfig).toBe(true);
+      expect(result.rootNames).toContain(path.join(fixtures, 'file.ts'));
     });
   });
 

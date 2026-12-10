@@ -260,12 +260,12 @@ After building the plugin locally, run:
 mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false verify
 ```
 
-Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`; set
-`SONARJS_ARTIFACT=<classifier>` (for example, `multi`) to select a plugin with an embedded Node
-runtime rather than the classifier-less JAR. In CI,
+Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`. In CI,
 `SONARSOURCE_QA=true` activates the existing Maven copy step, which uses the inherited project
-version to populate that directory from the downloaded Maven artifacts. The without-Node CI jobs
-set `SONARJS_ARTIFACT` to `multi` (or `linux-x64-musl` on Alpine) to select the artifact under test.
+version to populate that directory from the downloaded Maven artifacts. The plugin ships a
+single classifier-less JAR; its embedded Node.js runtime is fetched on demand from the
+`sonar-javascript-plugin-zip-<version>.zip` resources artifact, so the without-Node CI jobs
+no longer need to select a classifier to test that path.
 
 ## Optional minimal Ubuntu verification
 
@@ -644,7 +644,7 @@ Important details:
 - Alpine jobs pre-seed `BUILD_NUMBER` from `get_build_number` because the `get-build-number` action's GitHub cache approach is unreliable in Alpine-container context
 - `fast` jobs use `key-prefix: orchestrator-production-fast`
 - `DEV` jobs intentionally skip orchestrator cache because the target version changes too frequently
-- every step that runs `its/plugin/tests` receives the LicenseSpring staging secrets (`LICENSESPRING_LICENSE_KEY`, `SQ_LICENSESPRING_API_KEY`, `SQ_LICENSESPRING_SHARED_KEY`) and `SQ_LICENSESPRING_ENV=staging`. These steps share one `env` mapping, defined once with the YAML anchor `&plugin_qa_env` in `build.yml` and reused with `env: *plugin_qa_env`. GitHub Actions does not support YAML merge keys, so an alias cannot add keys: the steps that test a plugin artifact with an embedded Node.js set `SONARJS_ARTIFACT` with `export` in their script instead. `PRAnalysisTest` uses them with `activateLicenseSpringLicense()` to get the Agentic Analysis entitlement and test SQAA context collection ([ORCH-581](https://sonarsource.atlassian.net/browse/ORCH-581), [JS-3043](https://sonarsource.atlassian.net/browse/JS-3043)). It runs on `sonar.runtimeVersion` like the other plugin QA servers, which needs SonarQube Server 2026.6 or later: 2026.5 rejects the license. Each scan turns collection on or off with the scanner property `sonar.vortex.collection.enabled`, so the same server covers the JS/TS pull request analyses with and without collection. The other `PRAnalysisTest` scans disable it. The other plugin QA servers keep the legacy `activateLicense()` license, which grants no collection.
+- every step that runs `its/plugin/tests` receives the LicenseSpring staging secrets (`LICENSESPRING_LICENSE_KEY`, `SQ_LICENSESPRING_API_KEY`, `SQ_LICENSESPRING_SHARED_KEY`) and `SQ_LICENSESPRING_ENV=staging`. These steps share one `env` mapping, defined once with the YAML anchor `&plugin_qa_env` in `build.yml` and reused with `env: *plugin_qa_env`. `PRAnalysisTest` uses them with `activateLicenseSpringLicense()` to get the Agentic Analysis entitlement and test SQAA context collection ([ORCH-581](https://sonarsource.atlassian.net/browse/ORCH-581), [JS-3043](https://sonarsource.atlassian.net/browse/JS-3043)). It runs on `sonar.runtimeVersion` like the other plugin QA servers, which needs SonarQube Server 2026.6 or later: 2026.5 rejects the license. Each scan turns collection on or off with the scanner property `sonar.vortex.collection.enabled`, so the same server covers the JS/TS pull request analyses with and without collection. The other `PRAnalysisTest` scans disable it. The other plugin QA servers keep the legacy `activateLicense()` license, which grants no collection.
 - `PRAnalysisTest` checks less on Windows (`QA on Windows (2)`). Its server stores the context with `sonar.agentic.storage.type=FILESYSTEM`, so CI needs no S3 credentials. SonarQube Server supports that storage on Linux and macOS only, and requires S3 on Windows (SonarQube Server 2026.6 docs, _Deploying on Windows_, "Run SonarQube Server from a ZIP file"). On Windows, the server answers every context upload with HTTP 500 (`UnsupportedOperationException` from `Files.setPosixFilePermissions`), and the scan logs `Failed to publish context` without failing. So on Windows the test checks only that each analysis with collection records the context, and skips the publish and storage checks. On Linux, it also checks that the scan logs no `Failed to publish context`, and that the server registered the context and stored both items: `SqaaContextVerifier` reads the context back through the private SQAA context API (`/api/v2/a3s/private/a3s-frontend-context/contexts`) and checks its project, branch, analysis, kind, item IDs, hashes and metadata. That API only accepts requests signed with the `agentic-shared` key, so the test server gets a random instance secret through `sonar.agentic.signing.secretFile`, and the test signs with `com.sonarsource.sonarqube:sonar-agentic-signing`.
 
 #### `js_ts_ruling`
@@ -857,7 +857,7 @@ These are the most important reusable components in the current pipeline.
 | `SonarSource/ci-github-actions/get-build-number`           | 1                           | stable build number                                      | internally uses GitHub cache                           |
 | `./.github/actions/ruling_bot`                             | 1                           | repo-owned fix-PR automation for sonar-lits result trees | control-plane encapsulation, no direct cache semantics |
 | `./.github/actions/rule-api-cache`                         | 1                           | repo-owned rule-api cache policy                         | shared Sonar cache action, rolling prefix              |
-| `peter-evans/create-pull-request`                          | 1                           | nightly generated-files PR                               | none                                                   |
+| `step-security/create-pull-request`                          | 1                           | nightly generated-files PR                               | none                                                   |
 | `SonarSource/unified-dogfooding-actions/run-iris`          | 1                           | nightly cross-platform comparison                        | none                                                   |
 | `SonarSource/ci-github-actions/promote`                    | 1                           | Artifactory/Repox promotion                              | downstream of all build/test gates                     |
 | `SonarSource/gh-action_releasability/releasability-status` | 1                           | releasability commit status                              | none                                                   |

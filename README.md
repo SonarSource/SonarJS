@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-[![Quality Gate](https://next.sonarqube.com/sonarqube/api/project_badges/measure?project=org.sonarsource.javascript%3Ajavascript&metric=alert_status)](https://next.sonarqube.com/sonarqube/dashboard?id=org.sonarsource.javascript%3Ajavascript) [![Coverage](https://next.sonarqube.com/sonarqube/api/project_badges/measure?project=org.sonarsource.javascript%3Ajavascript&metric=coverage)](https://next.sonarqube.com/sonarqube/component_measures/domain/Coverage?id=org.sonarsource.javascript%3Ajavascript)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=SonarSource_SonarJS&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=SonarSource_SonarJS) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=SonarSource_SonarJS&metric=coverage)](https://sonarcloud.io/component_measures?id=SonarSource_SonarJS&metric=coverage)
 [![GitHub stars](https://img.shields.io/github/stars/SonarSource/SonarJS?style=flat)](https://github.com/SonarSource/SonarJS)
 [![License](https://img.shields.io/badge/license-SSALv1-blue)](#license)
 [![Community forum](https://img.shields.io/badge/community-forum-blue)](https://community.sonarsource.com/)

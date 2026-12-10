@@ -101,6 +101,12 @@ export class LinterWrapper {
       throw APIError.linterError(`Linter does not exist.`);
     }
 
+    // Stylelint's default node_modules glob uses picomatch globstars, which do not match line
+    // terminators in 4.0.7. Preserve the default exclusion until the upstream fix is released.
+    if (/[\n\r\u2028\u2029]/.test(filePath) && filePath.split('/').includes('node_modules')) {
+      return { issues: [], root: undefined };
+    }
+
     const syntax =
       !isCssFile(filePath, this.configuration?.cssSuffixes) &&
       isAlsoCssFile(filePath, this.configuration?.cssAdditionalSuffixes)

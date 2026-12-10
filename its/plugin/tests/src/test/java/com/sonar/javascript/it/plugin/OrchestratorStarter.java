@@ -50,33 +50,42 @@ public final class OrchestratorStarter
 {
 
   static final String SCANNER_VERSION = "5.0.1.3006";
-  static final URLLocation JAVASCRIPT_PLUGIN_LOCATION = artifact();
+
+  private static final Pattern PLUGIN_FILENAME_PATTERN = Pattern.compile(
+    "sonar-javascript-plugin-[0-9.]*(?:-SNAPSHOT)?\\.jar"
+  );
+  private static final Pattern PLUGIN_ZIP_FILENAME_PATTERN = Pattern.compile(
+    "sonar-javascript-plugin-zip-[0-9.]*(?:-SNAPSHOT)?\\.zip"
+  );
+
+  private static final boolean USE_PLUGIN_ZIP = "DEV".equals(
+    System.getProperty("sonar.runtimeVersion")
+  );
 
   /**
-   * This is used to test artifact with and without embedded runtime during plugin QA integration tests
-   *
+   * Starting with the SonarQube version that supports ZIP-packaged plugins (currently only DEV), the plugin is
+   * installed from the on-demand resources ZIP, so that the Node.js runtime is served by the server at
+   * {@code /static/javascript/...} and fetched by the scanner. Older servers only understand a plain JAR.
    */
-  private static URLLocation artifact() {
-    var target = Path.of("../../../sonar-plugin/sonar-javascript-plugin/target");
+  static final URLLocation JAVASCRIPT_PLUGIN_LOCATION = USE_PLUGIN_ZIP
+    ? artifact("sonar-javascript-plugin-zip", PLUGIN_ZIP_FILENAME_PATTERN)
+    : artifact("sonar-javascript-plugin", PLUGIN_FILENAME_PATTERN);
+
+  static boolean isPluginInstalledFromZip() {
+    return USE_PLUGIN_ZIP;
+  }
+
+  private static URLLocation artifact(String module, Pattern filenamePattern) {
+    var target = Path.of("../../../sonar-plugin", module, "target");
     try (var stream = Files.walk(target, 1)) {
       var plugin = stream
-        .filter(p -> pluginFilenameMatcher().matcher(p.getFileName().toString()).matches())
+        .filter(p -> filenamePattern.matcher(p.getFileName().toString()).matches())
         .findAny()
         .orElseThrow();
       return URLLocation.create(plugin.toUri().toURL());
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-  }
-
-  private static Pattern pluginFilenameMatcher() {
-    if (System.getenv("SONARJS_ARTIFACT") != null) {
-      return Pattern.compile(
-        String.format("sonar-javascript-plugin-.*-%s\\.jar", System.getenv("SONARJS_ARTIFACT"))
-      );
-    }
-
-    return Pattern.compile("sonar-javascript-plugin-[0-9.]*(?:-SNAPSHOT)?\\.jar");
   }
 
   public static final OrchestratorExtension ORCHESTRATOR = OrchestratorExtension.builderEnv()
@@ -207,7 +216,7 @@ public final class OrchestratorStarter
   @CheckForNull
   static Integer getMeasureAsInt(String componentKey, String metricKey) {
     Measure measure = getMeasure(componentKey, metricKey);
-    return (measure == null) ? null : Integer.parseInt(measure.getValue());
+    return measure == null ? null : Integer.parseInt(measure.getValue());
   }
 
   @CheckForNull
@@ -224,7 +233,7 @@ public final class OrchestratorStarter
     String pullRequest
   ) {
     var measure = getMeasure(orchestrator, componentKey, metricKey, branch, pullRequest);
-    return (measure == null) ? null : Double.parseDouble(measure.getValue());
+    return measure == null ? null : Double.parseDouble(measure.getValue());
   }
 
   static WsClient newWsClient(Orchestrator orchestrator) {

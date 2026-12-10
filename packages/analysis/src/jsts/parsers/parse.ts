@@ -16,6 +16,7 @@
  */
 import { APIError } from '../../contracts/error.js';
 import { SourceCode } from 'eslint';
+import ts from 'typescript';
 import type { Parser } from './eslint.js';
 import { isFsCacheReplayError } from '../../../../shared/src/fs-cache/hook.js';
 
@@ -35,7 +36,12 @@ export type ParseResult = {
 export function parse(code: string, parser: Parser, parserOptions: {}): ParseResult {
   try {
     const result = parser.parseForESLint(code, parserOptions);
-    const parserServices = 'services' in result ? result.services : {};
+    const services = ('services' in result ? result.services : undefined) ?? {};
+    const hasTypeScriptProgram = 'program' in services && services.program != null;
+    const parserServices = hasTypeScriptProgram
+      ? { ...services, sonarjs: { typescript: ts } }
+      : services;
+
     return {
       parser,
       parserOptions,

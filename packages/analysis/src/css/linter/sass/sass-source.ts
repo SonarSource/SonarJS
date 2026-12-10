@@ -40,7 +40,7 @@ export class SassSource {
         return line.slice(removed);
       })
       .join('\n');
-    this.parsedInput = new Input(this.code);
+    this.parsedInput = new Input(this.code, { map: false });
   }
 
   originalOffset(offset: number): number {

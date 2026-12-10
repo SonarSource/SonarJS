@@ -125,6 +125,11 @@ permissions:
   actions: read
 jobs:
   ruling-diff-comment:
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+      id-token: write
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]')
     runs-on: sonar-xs
     # Share the mutation lock with the updater and close/merge cleanup. Keep pending work.
@@ -139,10 +144,11 @@ jobs:
           ref: ${{ inputs.head-sha || github.sha }}
           fetch-depth: 2
           submodules: true
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
         with:
           version: 2026.11.14
           install_args: node
+          persist_github_token: false
       - name: Report results from the tested tree
         uses: ./.github/actions/ruling_bot/report
         with:

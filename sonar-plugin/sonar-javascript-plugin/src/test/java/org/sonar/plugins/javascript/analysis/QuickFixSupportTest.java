@@ -39,6 +39,7 @@ import org.sonar.scanner.plugin.api.impl.config.MapSettings;
 import org.sonar.api.issue.NoSonarFilter;
 import org.sonar.api.measures.FileLinesContextFactory;
 import org.sonar.api.rule.RuleKey;
+import org.sonar.api.scanner.HostPlatform;
 import org.sonar.api.utils.Version;
 import org.sonar.css.CssRules;
 import org.sonar.plugins.javascript.analyzeproject.grpc.AnalysisLanguage;
@@ -99,6 +100,7 @@ class QuickFixSupportTest {
         activeRules,
         sensorStorage,
         runtime,
+        mock(HostPlatform.class),
         mock(ProgressMonitor.class)
       )
     );

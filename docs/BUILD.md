@@ -96,6 +96,9 @@ mvn -Psbom -pl sonar-plugin/sonar-javascript-plugin -am package
 The `sbom` profile is intentionally opt-in for local builds. CI enables it on the Linux deploy and
 Windows verification builds. It generates the Maven and npm BOMs, hierarchically merges them,
 validates the result, and verifies that every npm package included by esbuild is represented.
+The bridge uses generated protobuf codecs and bundles the minimal protobuf.js runtime. The bundle
+excludes the dynamic schema loader used by gRPC's optional Channelz and ORCA services, which the
+bridge does not use. The build checks the esbuild metafile to catch reintroduction of the loader.
 
 The pinned CycloneDX CLI is stored under `${XDG_CACHE_HOME:-$HOME/.cache}/cyclonedx-cli` after its
 SHA-256 checksum is verified. Set `CYCLONEDX_CLI_CACHE_DIR` to override that location.
@@ -418,8 +421,11 @@ Explicit RSPEC refresh
 
 - compile Java sources
 - run unit tests
-- assemble plugin artifacts
-- run packaging checks
+- assemble plugin artifacts: a single `sonar-javascript-plugin-<version>.jar` (scanner code
+  and the bridge, no embedded Node.js runtime) plus a `sonar-javascript-plugin-zip-<version>.zip`
+  containing that jar under `plugin/` and the per-platform Node.js runtime binaries under
+  `resources/<platform>/...`, built by the `sonar-javascript-plugin-zip` module (`sonar-plugin-zip` packaging)
+- run packaging checks (jar and zip size enforcement)
 - install artifacts in the local Maven repository
 
 ## Notes

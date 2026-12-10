@@ -27,3 +27,4 @@ jobs:
           jira-user:    ${{ fromJSON(steps.secrets.outputs.vault).JIRA_USER }}
           jira-token:   ${{ fromJSON(steps.secrets.outputs.vault).JIRA_TOKEN }}
           fix-version: autodetect-lowest
+          skip-in-validation: ${{ github.event.pull_request.user.type == 'Bot' }}
