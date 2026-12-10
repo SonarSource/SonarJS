@@ -78,6 +78,15 @@ class EmbeddedNodeTest {
       ),
       Arguments.of(
         "Linux",
+        "aarch64",
+        true,
+        Platform.LINUX_ARM64_MUSL,
+        "linux-arm64-musl/bin/node.xz",
+        "linux-arm64-musl/version.txt",
+        "node"
+      ),
+      Arguments.of(
+        "Linux",
         "amd64",
         false,
         Platform.LINUX_X64,
@@ -105,7 +114,7 @@ class EmbeddedNodeTest {
       ),
       Arguments.of(
         "Mac OS X",
-        "amd64",
+        "x86_64",
         false,
         Platform.DARWIN_X64,
         "darwin-x64/bin/node.xz",
@@ -121,16 +130,17 @@ class EmbeddedNodeTest {
   void should_detect_platform_and_resolve_resource_paths(
     String osName,
     String osArch,
-    boolean alpine,
+    boolean musl,
     Platform expected,
     String archivePath,
     String versionPath,
     String binary
-  ) {
+  ) throws Exception {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn(osName);
     when(env.getOsArch()).thenReturn(osArch);
-    when(env.isAlpine()).thenReturn(alpine);
+    when(env.isMusl()).thenReturn(musl);
+    when(env.getSonarUserHome()).thenReturn(tempDir);
 
     var platform = Platform.detect(env);
 
@@ -138,6 +148,13 @@ class EmbeddedNodeTest {
     assertThat(platform.archiveResourcePath()).isEqualTo(archivePath);
     assertThat(platform.versionResourcePath()).isEqualTo(versionPath);
     assertThat(platform.binary()).isEqualTo(binary);
+    if (expected != Platform.UNSUPPORTED) {
+      var runtime = new ScannerEmbeddedNode(successfulProcessWrapper(), env);
+      var resourceDirectory = archivePath.substring(0, archivePath.indexOf('/'));
+      assertThat(runtime.binary()).isEqualTo(
+        tempDir.resolve("js/node-runtime").resolve(resourceDirectory).resolve(binary)
+      );
+    }
   }
 
   @Test
@@ -240,11 +257,14 @@ class EmbeddedNodeTest {
   }
 
   private Path deployDirectory() {
-    return tempDir.resolve("js").resolve("node-runtime");
+    return tempDir.resolve("js/node-runtime").resolve(isWindowsHost() ? "win-x64" : "linux-x64");
   }
 
-  private ResourceFetcher resourceFetcherFor(String archivePath, String versionPath, String version)
-    throws Exception {
+  private ResourceFetcher resourceFetcherFor(
+    String archivePath,
+    String versionPath,
+    String version
+  ) throws Exception {
     var compressed = new ByteArrayOutputStream();
     try (var xz = new XZOutputStream(compressed, new LZMA2Options())) {
       xz.write(("node-binary-" + version).getBytes(StandardCharsets.UTF_8));
@@ -272,7 +292,7 @@ class EmbeddedNodeTest {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn("Linux");
     when(env.getOsArch()).thenReturn("amd64");
-    when(env.isAlpine()).thenReturn(false);
+    when(env.isMusl()).thenReturn(false);
     when(env.getSonarUserHome()).thenReturn(sonarUserHome);
     return env;
   }
@@ -284,7 +304,7 @@ class EmbeddedNodeTest {
    * (failure-path) scenario.
    */
   private void seedUpToDateRuntime(Path sonarUserHome) throws Exception {
-    var runtimeDir = sonarUserHome.resolve("js").resolve("node-runtime");
+    var runtimeDir = sonarUserHome.resolve("js/node-runtime/linux-x64");
     Files.createDirectories(runtimeDir);
     Files.writeString(runtimeDir.resolve("node"), "pre-existing runtime binary");
     try (var versionInput = getClass().getResourceAsStream("/linux-x64/version.txt")) {

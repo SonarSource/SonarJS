@@ -46,7 +46,7 @@ class EmbeddedNodeCleanupTest {
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn("Linux");
     when(env.getOsArch()).thenReturn("amd64");
-    when(env.isAlpine()).thenReturn(false);
+    when(env.isMusl()).thenReturn(false);
     when(env.getSonarUserHome()).thenReturn(tempDir);
 
     var resources = tempDir.resolve("resources");
@@ -70,7 +70,7 @@ class EmbeddedNodeCleanupTest {
     // takes its "already up to date" branch and skips re-extracting the (dummy, non-XZ) archive fixture - the
     // validation failure below must come from running the (mocked) binary, not from extraction itself.
     var embeddedNode = new ScannerEmbeddedNode(processWrapper, env, resourceFetcher);
-    var runtimeDir = tempDir.resolve("js").resolve("node-runtime");
+    var runtimeDir = tempDir.resolve("js/node-runtime/linux-x64");
     var runtimeBinary = runtimeDir.resolve("node");
     var runtimeVersion = runtimeDir.resolve(EmbeddedNode.VERSION_FILENAME);
     Files.createDirectories(runtimeDir);

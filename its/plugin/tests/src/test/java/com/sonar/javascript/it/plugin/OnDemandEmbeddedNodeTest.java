@@ -19,7 +19,6 @@ package com.sonar.javascript.it.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +56,10 @@ class OnDemandEmbeddedNodeTest {
     assertThat(result.isSuccess()).isTrue();
     assertThat(result.getLogsLines(l -> l.contains("Using embedded Node.js runtime."))).hasSize(1);
     assertThat(result.getLogsLines(l -> l.startsWith("ERROR"))).isEmpty();
-    assertThat(Files.exists(scannerHome.resolve("js").resolve("node-runtime"))).isTrue();
-    assertThat(Files.exists(scannerHome.resolve("js/node-runtime/version.txt"))).isTrue();
+    // The scheduled DEV job runs on Ubuntu x64. Local runs can specify a different expected platform.
+    var expectedPlatform = System.getProperty("sonarjs.test.expectedNodePlatform", "linux-x64");
+    assertThat(
+      scannerHome.resolve("js/node-runtime").resolve(expectedPlatform).resolve("version.txt")
+    ).isRegularFile();
   }
 }
