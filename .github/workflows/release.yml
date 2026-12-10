@@ -19,7 +19,7 @@ jobs:
     permissions:
       id-token: write
       contents: write
-    uses: SonarSource/gh-action_release/.github/workflows/main.yaml@7.11.0
+    uses: SonarSource/gh-action_release/.github/workflows/main.yaml@7.12.0
     with:
       publishToBinaries: true
       mavenCentralSync: true
