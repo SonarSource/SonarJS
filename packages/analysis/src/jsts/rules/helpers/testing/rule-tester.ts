@@ -16,12 +16,15 @@
  */
 import type { Rule } from 'eslint';
 import type estree from 'estree';
+import { getParent } from '../ancestor.js';
 import {
   getObjectPropertyValue,
   getProperty,
+  getVariableFromName,
   isIdentifier,
   isMethodCall,
   resolveSingleWriteExpression,
+  unwrapTypeScriptExpression,
 } from '../ast.js';
 import { getFullyQualifiedName } from '../module.js';
 
@@ -57,11 +60,56 @@ export function hasRuleTesterCases(
   call: estree.CallExpression,
 ): boolean {
   const run = getRuleTesterRun(context, call);
+  if (!run) {
+    return false;
+  }
+
+  const options = unwrapTypeScriptExpression(call.arguments[2]);
+  const inlineGroups = run.groups.filter(group => {
+    const property = group && getParent(context, group);
+    return property?.type === 'Property' && getParent(context, property) === options;
+  });
+
+  return run.groups.some(group => {
+    if (group === null) {
+      return false;
+    }
+    if (!group || !inlineGroups.includes(group)) {
+      return true;
+    }
+    if (group.type === 'ArrayExpression') {
+      return group.elements.some(Boolean);
+    }
+    return !isIdentifier(group) || !isUnmodifiedEmptyArray(context, group, inlineGroups);
+  });
+}
+
+function isUnmodifiedEmptyArray(
+  context: Rule.RuleContext,
+  group: estree.Identifier,
+  inlineGroups: (estree.Node | null | undefined)[],
+): boolean {
+  const variable = getVariableFromName(context, group.name, group);
+  const definition = variable?.defs[0];
+  if (
+    !variable ||
+    definition?.type !== 'Variable' ||
+    definition.parent.kind !== 'const' ||
+    variable.scope.type === 'global' ||
+    getParent(context, definition.parent)?.type === 'ExportNamedDeclaration'
+  ) {
+    return false;
+  }
+
+  const initializer = definition.node.init && unwrapTypeScriptExpression(definition.node.init);
+  // A single write to the binding does not rule out changes to the array contents.
   return (
-    run?.groups.some(
-      group =>
-        group !== null && (group?.type !== 'ArrayExpression' || group.elements.some(Boolean)),
-    ) ?? false
+    initializer?.type === 'ArrayExpression' &&
+    initializer.elements.length === 0 &&
+    resolveSingleWriteExpression(context, group, true) === initializer &&
+    variable.references.every(
+      reference => !reference.isRead() || inlineGroups.includes(reference.identifier),
+    )
   );
 }
 

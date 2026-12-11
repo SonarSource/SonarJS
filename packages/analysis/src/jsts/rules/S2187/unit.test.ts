@@ -47,6 +47,28 @@ describe('S2187', () => {
     });
   });
 
+  it('counts a local case array as empty only when it cannot have changed', () => {
+    const setup =
+      "import { RuleTester } from '@typescript-eslint/rule-tester'; const tester = new RuleTester(); ";
+    const run = "tester.run('rule', rule, { valid: cases, invalid: [] });";
+    const filename = 'example.test.ts';
+    new NoTypeCheckingRuleTester().run('empty local case arrays', rule, {
+      valid: [
+        setup + "const cases = []; cases.push('foo'); " + run,
+        setup + 'const cases = []; populate(cases); ' + run,
+        setup + 'const cases = []; const alias = cases; alias[0] = "foo"; ' + run,
+        setup + 'export const cases = []; ' + run,
+        setup +
+          "const options = { valid: [], invalid: [] }; options.valid.push('foo'); tester.run('rule', rule, options);",
+      ].map(code => ({ code, filename })),
+      invalid: [
+        setup + 'const cases = []; ' + run,
+        setup +
+          "const cases: string[] = []; tester.run('rule', rule, { valid: cases, invalid: cases });",
+      ].map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
   it('recognizes AVA test declarations', () => {
     const filename = join(
       import.meta.dirname,
