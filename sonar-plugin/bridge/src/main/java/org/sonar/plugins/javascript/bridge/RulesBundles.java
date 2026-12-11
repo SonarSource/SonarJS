@@ -17,7 +17,9 @@
 package org.sonar.plugins.javascript.bridge;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -73,7 +75,12 @@ public class RulesBundles {
       try {
         Path location = Files.createTempDirectory(target, "custom-rules");
         LOG.debug("Deploying custom rules bundle {} to {}", bundle, location);
-        BundleUtils.extractFromClasspath(bundle.openStream(), location);
+        URLConnection connection = bundle.openConnection();
+        // Keep the plugin JAR out of the JVM-wide JAR URL cache.
+        connection.setUseCaches(false);
+        try (InputStream stream = connection.getInputStream()) {
+          BundleUtils.extractFromClasspath(stream, location);
+        }
         Path deployedBundle = location.resolve("package").toAbsolutePath();
         if (!Files.exists(deployedBundle)) {
           // Inside tgz we expect "package" directory, this is npm contract.
