@@ -67,7 +67,7 @@
     <mockito.version>5.25.0</mockito.version>
     <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
     <sonar.version>26.12.0.136340</sonar.version>
-    <scanner-engine.version>13.25.0.7217</scanner-engine.version>
+    <scanner-engine.version>13.26.0.7246</scanner-engine.version>
     <sonar.api.version>14.5.0.5698</sonar.api.version>
     <sonar-orchestrator.version>6.4.5.4956</sonar-orchestrator.version>
     <sonar.sca.exclusions>its/**,packages/**/*.fixture.*,packages/**/fixtures/**/*</sonar.sca.exclusions>
@@ -78,7 +78,7 @@
     <rspec.branch>dogfood-automerge</rspec.branch>
     <sonarlint.plugin.api.version>12.5.0.88532</sonarlint.plugin.api.version>
 
-    <artifactsToPublish>${project.groupId}:sonar-javascript-plugin:jar,${project.groupId}:sonar-javascript-plugin:json:cyclonedx</artifactsToPublish>
+    <artifactsToPublish>${project.groupId}:sonar-javascript-plugin:jar,${project.groupId}:sonar-javascript-plugin:json:cyclonedx,${project.groupId}:sonar-javascript-plugin-zip:zip</artifactsToPublish>
     <maven.test.redirectTestOutputToFile>true</maven.test.redirectTestOutputToFile>
     <maven.compiler.release>21</maven.compiler.release>
     <jdk.min.version>21</jdk.min.version>

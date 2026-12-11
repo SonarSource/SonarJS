@@ -64,7 +64,7 @@ artifact publication:
 ### What `.github/workflows/release.yml` does
 
 `release.yml` publishes the standard analyzer artifacts through
-`SonarSource/gh-action_release/.github/workflows/main.yaml@7.4.0` with:
+`SonarSource/gh-action_release/.github/workflows/main.yaml@7.12.0` with:
 
 - `publishToBinaries: true`
 - `mavenCentralSync: true`
@@ -81,9 +81,15 @@ The reusable workflow follows the v7 draft-first release model:
 6. Publish the draft GitHub release.
 7. Push release telemetry to Datadog.
 
-Because this is a draft-first flow, failures after the draft release exists are normally retried by
-rerunning the workflow. Do not create a new release version solely because one publication attempt
-failed.
+The release workflow uses the commit recorded in the Repox build metadata. If that metadata has
+no commit, the workflow can use the dispatch commit when a successful Repox status on that commit
+confirms the same promoted version. If the lookup fails, check the Repox build metadata before retrying.
+A dry run does not check this lookup.
+
+If Maven Central validation fails after publication, the workflow reports
+`maven_central_sync_pending=true`. Use the manual sync command from the job output.
+For other publication failures with an existing draft, normally rerun the workflow with the
+same version.
 
 ### What `.github/workflows/bump-versions.yml` does
 

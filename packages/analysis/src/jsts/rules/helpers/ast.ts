@@ -413,16 +413,23 @@ export function getUniqueWriteReference(
  * Unwraps TypeScript expressions and follows single-write variable aliases. Parameter defaults
  * and destructured bindings are not values of the whole binding, so they remain unresolved.
  * Self-referencing and mutually-referencing aliases terminate at an unresolved identifier.
+ * With onlyInitializers, separate assignments and hoisted var bindings remain unresolved.
  */
 export function resolveSingleWriteExpression(
   context: Rule.RuleContext,
   node: TSESTree.Node,
+  onlyInitializers?: boolean,
 ): TSESTree.Node;
 export function resolveSingleWriteExpression(
   context: Rule.RuleContext,
   node: estree.Node,
+  onlyInitializers?: boolean,
 ): estree.Node;
-export function resolveSingleWriteExpression(context: Rule.RuleContext, node: Node): Node {
+export function resolveSingleWriteExpression(
+  context: Rule.RuleContext,
+  node: Node,
+  onlyInitializers = false,
+): Node {
   const seen = new Set<Node>();
   let value = unwrapTypeScriptExpression(node);
   while (value.type === 'Identifier' && !seen.has(value)) {
@@ -437,12 +444,39 @@ export function resolveSingleWriteExpression(context: Rule.RuleContext, node: No
       break;
     }
     const write = getUniqueWriteReference(variable);
-    if (!write) {
+    if (
+      !write ||
+      (onlyInitializers &&
+        (definition.parent.kind === 'var' ||
+          write !== definition.node.init ||
+          !isInitializerBeforeReference(context, definition.node, value as estree.Node)))
+    ) {
       break;
     }
     value = unwrapTypeScriptExpression(write);
   }
   return value;
+}
+
+function isInitializerBeforeReference(
+  context: Rule.RuleContext,
+  declaration: estree.VariableDeclarator,
+  reference: estree.Node,
+): boolean {
+  const ancestors = context.sourceCode
+    .getAncestors(declaration)
+    .filter(ancestor => ancestor.type !== 'ExportNamedDeclaration');
+  const container = last(ancestors.slice(0, -1));
+  return (
+    container !== undefined &&
+    ['Program', 'BlockStatement', 'SwitchCase', 'StaticBlock', 'TSModuleBlock'].includes(
+      container.type,
+    ) &&
+    context.sourceCode.getAncestors(reference).includes(container) &&
+    declaration.range !== undefined &&
+    reference.range !== undefined &&
+    declaration.range[1] < reference.range[0]
+  );
 }
 
 /**
@@ -995,4 +1029,90 @@ export function hasTypePredicateReturn(node: estree.Node): boolean {
     return tsNode.returnType?.typeAnnotation?.type === 'TSTypePredicate';
   }
   return false;
+}
+
+/**
+ * Finds the last effective data property, resolving single-write aliases and spreads.
+ * Returns null when absent and undefined when an unknown override prevents resolution.
+ * Variable resolution does not track mutations of the referenced object.
+ * With onlyInitializers, resolve aliases only from declaration initializers.
+ */
+export function getObjectPropertyValue(
+  argument: TSESTree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+  onlyInitializers?: boolean,
+): TSESTree.Node | null | undefined;
+export function getObjectPropertyValue(
+  argument: estree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+  onlyInitializers?: boolean,
+): estree.Node | null | undefined;
+export function getObjectPropertyValue(
+  argument: Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+  onlyInitializers = false,
+): Node | null | undefined {
+  return getObjectPropertyValueImpl(
+    argument as TSESTree.Node | null | undefined,
+    name,
+    context,
+    onlyInitializers,
+  );
+}
+
+function getObjectPropertyValueImpl(
+  argument: TSESTree.Node | null | undefined,
+  name: string,
+  context: Rule.RuleContext,
+  onlyInitializers: boolean,
+  seen: Set<TSESTree.Node> = new Set(),
+): TSESTree.Node | null | undefined {
+  if (!argument) {
+    return null;
+  }
+  const value = resolveSingleWriteExpression(context, argument, onlyInitializers);
+  if (['Literal', 'TemplateLiteral', 'ArrayExpression'].includes(value.type)) {
+    return null;
+  }
+  if (value.type !== 'ObjectExpression' || seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+  for (let i = value.properties.length - 1; i >= 0; i--) {
+    const property = value.properties[i];
+    const result =
+      property.type === 'SpreadElement'
+        ? getObjectPropertyValueImpl(property.argument, name, context, onlyInitializers, seen)
+        : getPropertyValue(property, name, context, onlyInitializers);
+    if (result !== null) {
+      return result;
+    }
+  }
+  seen.delete(value);
+  return null;
+}
+
+function getPropertyValue(
+  property: TSESTree.Property,
+  name: string,
+  context: Rule.RuleContext,
+  onlyInitializers: boolean,
+): TSESTree.Node | null | undefined {
+  const key = property.computed
+    ? resolveSingleWriteExpression(context, property.key, onlyInitializers)
+    : property.key;
+  const matchesName =
+    key.type === 'Literal'
+      ? key.value === name
+      : !property.computed && key.type === 'Identifier' && key.name === name;
+  if (matchesName) {
+    return property.kind === 'init' && !property.method ? property.value : undefined;
+  }
+  if (property.computed && key.type !== 'Literal') {
+    return undefined;
+  }
+  return null;
 }

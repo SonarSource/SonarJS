@@ -19,8 +19,11 @@ package org.sonar.plugins.javascript.bridge;
 import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.sonar.api.config.Configuration;
@@ -65,7 +68,33 @@ public class Environment {
     return System.getProperty("os.arch");
   }
 
-  public boolean isAlpine() {
-    return Files.exists(Path.of("/etc/alpine-release"));
+  static String normalizeArchitecture(String architecture) {
+    return switch (architecture.toLowerCase(Locale.ROOT)) {
+      case "amd64", "x86_64" -> "x86_64";
+      case "aarch64", "arm64" -> "aarch64";
+      default -> "";
+    };
+  }
+
+  public boolean isMusl() {
+    var architecture = normalizeArchitecture(getOsArch());
+    if (architecture.isEmpty()) {
+      return false;
+    }
+    var loader = Path.of("/lib", "ld-musl-" + architecture + ".so.1");
+    return isMusl(Path.of("/etc/alpine-release"), Path.of("/proc/self/maps"), loader);
+  }
+
+  static boolean isMusl(Path alpineRelease, Path processMaps, Path muslLoader) {
+    if (Files.exists(alpineRelease)) {
+      return true;
+    }
+    try (var mappings = Files.lines(processMaps)) {
+      // Resolve aliases such as ld-musl-aarch64.so.1 -> libc.so. A glibc host may have musl installed too.
+      var mappedLoader = " " + muslLoader.toRealPath();
+      return mappings.anyMatch(mapping -> mapping.endsWith(mappedLoader));
+    } catch (IOException | UncheckedIOException e) {
+      return false;
+    }
   }
 }

@@ -15,6 +15,8 @@
     <surefire.argLine>-server</surefire.argLine>
     <sonar.sources/>
     <sonar.tests>src/test</sonar.tests>
+    <!-- Signs the requests to the private SQAA context API of SonarQube Server. Own version numbers, not the server's -->
+    <sonar-agentic-signing.version>1.30.0.51020</sonar-agentic-signing.version>
   </properties>
 
   <dependencies>
@@ -30,6 +32,17 @@
     <dependency>
       <groupId>org.sonarsource.sonarqube</groupId>
       <artifactId>sonar-ws</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.sonarsource.sonarqube</groupId>
+      <artifactId>sonar-agentic-signing</artifactId>
+      <version>${sonar-agentic-signing.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -98,36 +111,29 @@
                       <type>sonar-plugin</type>
                       <overWrite>true</overWrite>
                     </artifactItem>
+                  </artifactItems>
+                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin/target</outputDirectory>
+                  <overWriteReleases>true</overWriteReleases>
+                  <overWriteSnapshots>true</overWriteSnapshots>
+                </configuration>
+              </execution>
+              <execution>
+                <id>copy-plugin-zip</id>
+                <phase>generate-test-resources</phase>
+                <goals>
+                  <goal>copy</goal>
+                </goals>
+                <configuration>
+                  <artifactItems>
                     <artifactItem>
                       <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>win-x64</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>linux-x64</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>linux-x64-musl</classifier>
-                      <type>sonar-plugin</type>
-                      <overWrite>true</overWrite>
-                    </artifactItem>
-                    <artifactItem>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>sonar-javascript-plugin</artifactId>
-                      <classifier>multi</classifier>
-                      <type>sonar-plugin</type>
+                      <artifactId>sonar-javascript-plugin-zip</artifactId>
+                      <version>${project.version}</version>
+                      <type>zip</type>
                       <overWrite>true</overWrite>
                     </artifactItem>
                   </artifactItems>
-                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin/target</outputDirectory>
+                  <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin-zip/target</outputDirectory>
                   <overWriteReleases>true</overWriteReleases>
                   <overWriteSnapshots>true</overWriteSnapshots>
                 </configuration>
