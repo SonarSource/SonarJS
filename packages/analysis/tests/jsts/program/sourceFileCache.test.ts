@@ -24,6 +24,7 @@ import {
   getCachedSourceFile,
   setCachedSourceFile,
   invalidateParsedSourceFile,
+  clearParsedSourceFiles,
   clearSourceFileContentCache,
 } from '../../../src/jsts/program/cache/sourceFileCache.js';
 
@@ -322,6 +323,34 @@ describe('sourceFileCache', () => {
       it('should handle invalidating non-existent file', () => {
         // Should not throw
         invalidateParsedSourceFile('/project/src/nonexistent.ts');
+      });
+    });
+
+    describe('clearParsedSourceFiles', () => {
+      it('should drop parsed source files of every file and keep their contents', () => {
+        const cache = getSourceFileContentCache();
+        const otherFileName = '/project/src/other.ts';
+        cache.set(testFileName, testContent);
+        cache.set(otherFileName, 'const y = 2;');
+        setCachedSourceFile(
+          testFileName,
+          ts.ScriptTarget.ESNext,
+          '1',
+          createSourceFile(testFileName, testContent, ts.ScriptTarget.ESNext),
+        );
+        setCachedSourceFile(
+          otherFileName,
+          ts.ScriptTarget.ES2020,
+          '1',
+          createSourceFile(otherFileName, 'const y = 2;', ts.ScriptTarget.ES2020),
+        );
+
+        clearParsedSourceFiles();
+
+        expect(getCachedSourceFile(testFileName, ts.ScriptTarget.ESNext, '1')).toBeUndefined();
+        expect(getCachedSourceFile(otherFileName, ts.ScriptTarget.ES2020, '1')).toBeUndefined();
+        expect(cache.get(testFileName)).toBe(testContent);
+        expect(cache.get(otherFileName)).toBe('const y = 2;');
       });
     });
   });

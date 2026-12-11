@@ -40,7 +40,10 @@ import {
   type ProgramOptions,
 } from './jsts/program/tsconfig/options.js';
 import { getProgramCacheManager } from './jsts/program/cache/programCache.js';
-import { clearSourceFileContentCache } from './jsts/program/cache/sourceFileCache.js';
+import {
+  clearParsedSourceFiles,
+  clearSourceFileContentCache,
+} from './jsts/program/cache/sourceFileCache.js';
 import { createStandardProgram } from './jsts/program/factory.js';
 import { sanitizeProgramReferences } from './jsts/program/tsconfig/utils.js';
 import {
@@ -211,6 +214,9 @@ async function analyzeFilesFromDiscoveredPrograms(
       programSelection,
       incrementalResultsChannel,
     );
+    // Each program is dropped once its files are analyzed. Keeping its parsed SourceFiles
+    // would make the heap grow with the files of every tsconfig instead of the largest one.
+    clearParsedSourceFiles();
   }
 
   if (jsTsConfigFields.createTSProgramForOrphanFiles) {
@@ -329,6 +335,7 @@ async function analyzeFilesFromEntryPoint(
       ? withOverriddenLib(mergedBaseline, lib, baseDir)
       : createProgramOptionsFromJson({ ...defaultCompilerOptions, lib }, groupRootNames, baseDir);
     await runProgram(programOptions, groupRootNames, label);
+    clearParsedSourceFiles();
   }
 }
 
@@ -510,6 +517,7 @@ async function analyzeFilesFromProgramSelection(
         targetEsYear ?? undefined,
       );
     }
+    clearParsedSourceFiles();
   }
 }
 
