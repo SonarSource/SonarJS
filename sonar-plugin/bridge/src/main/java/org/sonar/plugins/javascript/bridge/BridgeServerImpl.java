@@ -704,6 +704,12 @@ public class BridgeServerImpl implements BridgeServer {
     if (channel != null && !channel.isShutdown() && channelPort == port) {
       return;
     }
+    if (channel != null) {
+      // The existing channel targets a previous Node.js process (or is shut down): release it and
+      // its lease so the replacement channel does not leak transports and can open its own lease.
+      closeLease();
+      closeChannel();
+    }
     // OkHttp keeps the transport classloading simple inside SonarQube/SonarLint plugin
     // classloaders and avoids the lazy shaded-Netty helper loading that broke Windows QA.
     channel = OkHttpChannelBuilder.forAddress(hostAddress, port)
