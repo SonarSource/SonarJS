@@ -20,6 +20,7 @@ import {
   FUNCTION_NODES,
   getUniqueWriteReference,
   getVariableFromScope,
+  hasStringFirstArgument,
   isIdentifier,
   isMethodInvocation,
   isStaticTemplateLiteral,
@@ -61,9 +62,13 @@ export function isJestSkippedTest(node: estree.CallExpression): boolean {
 }
 
 export function isMochaSkippedTest(node: estree.CallExpression, supportsTdd = true): boolean {
+  const skipsTddDeclaration =
+    supportsTdd &&
+    hasStringFirstArgument(node) &&
+    ['suite', 'test'].some(name => isMethodInvocation(node, name, 'skip', 0));
   return (
+    skipsTddDeclaration ||
     MOCHA_SKIP_FUNCTIONS.some(name => isMethodInvocation(node, name, 'skip', 0)) ||
-    (supportsTdd && ['suite', 'test'].some(name => isMethodInvocation(node, name, 'skip', 0))) ||
     isIdentifier(node.callee, 'xit', 'xdescribe', 'xcontext', 'xspecify')
   );
 }

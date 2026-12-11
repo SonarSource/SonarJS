@@ -47,6 +47,27 @@ describe('S2187', () => {
     });
   });
 
+  it('accepts unknown case lists from custom RuleTester wrappers', () => {
+    const setup =
+      "import { RuleTester } from '../rule-tester'; import cases from './cases'; " +
+      'const ruleTester = new RuleTester(); ';
+    const filename = 'example.test.ts';
+
+    new DefaultParserRuleTester().run('custom RuleTester case lists', rule, {
+      valid: ['cases', 'getCases()', '{ ...cases }'].map(options => ({
+        filename,
+        code: setup + "ruleTester.run('my-rule', rule, " + options + ');',
+      })),
+      invalid: [
+        {
+          filename,
+          code: setup + "ruleTester.run('my-rule', rule, { valid: [], invalid: [] });",
+          errors: [{ messageId: 'missingTest' }],
+        },
+      ],
+    });
+  });
+
   it('counts a local case array as empty only when it cannot have changed', () => {
     const setup =
       "import { RuleTester } from '@typescript-eslint/rule-tester'; const tester = new RuleTester(); ";

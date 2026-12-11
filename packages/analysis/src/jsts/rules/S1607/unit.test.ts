@@ -47,6 +47,36 @@ describe('S1607', () => {
     });
   });
 
+  it('distinguishes skipped test declarations from Playwright runtime skips in a mixed project', t => {
+    const project = fs.mkdtempSync(path.join(tmpdir(), 'sonarjs-mocha-playwright-'));
+    t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(project, '.git'));
+    fs.writeFileSync(
+      path.join(project, 'package.json'),
+      JSON.stringify({ devDependencies: { mocha: '^11.0.0', '@playwright/test': '^1.0.0' } }),
+    );
+    const filename = path.join(project, 'example.test.js');
+
+    new DefaultParserRuleTester().run('Mocha and Playwright skips', rule, {
+      valid: [
+        {
+          filename,
+          code: `import { test } from '@playwright/test';
+          test('login', async ({ browserName }) => {
+            test.skip(browserName === 'webkit', 'Not supported on WebKit');
+          });`,
+        },
+      ],
+      invalid: [
+        {
+          filename,
+          code: "test.skip('Mocha TDD test', () => {});",
+          errors: [{ messageId: 'removeOrExplainTest' }],
+        },
+      ],
+    });
+  });
+
   it('finds a package.json above the ESLint working directory for Node tests', t => {
     const project = fs.mkdtempSync(path.join(tmpdir(), 'sonarjs-node-test-'));
     t.after(() => fs.rmSync(project, { recursive: true, force: true }));

@@ -41,6 +41,7 @@ function getRuleTesterRun(context: Rule.RuleContext, call: estree.CallExpression
   const instance = resolveSingleWriteExpression(context, receiver, true);
   const binding =
     instance.type === 'NewExpression' ? getRuleTesterBinding(context, instance.callee) : undefined;
+  // Retain the conventional receiver name for custom wrappers.
   if (!binding && !isIdentifier(receiver, 'ruleTester')) {
     return undefined;
   }
@@ -48,10 +49,6 @@ function getRuleTesterRun(context: Rule.RuleContext, call: estree.CallExpression
   const groups = CASE_GROUPS.map(name =>
     getObjectPropertyValue(call.arguments[2], name, context, true),
   );
-  // Preserve support for custom testers with the conventional receiver and a visible case list.
-  if (!binding && groups.every(group => group == null)) {
-    return undefined;
-  }
   return { binding, groups };
 }
 
