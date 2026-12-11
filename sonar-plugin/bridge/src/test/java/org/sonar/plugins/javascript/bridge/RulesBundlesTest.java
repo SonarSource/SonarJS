@@ -50,6 +50,20 @@ class RulesBundlesTest {
   }
 
   @Test
+  void test_disabled_bundle_skips_archive_lookup() {
+    RulesBundle disabledBundle = new TestRulesBundle("missing.tgz") {
+      @Override
+      public boolean isEnabled() {
+        return false;
+      }
+    };
+
+    RulesBundles rulesBundles = new RulesBundles(new RulesBundle[] { disabledBundle });
+
+    assertThat(rulesBundles.deploy(tempDir)).isEmpty();
+  }
+
+  @Test
   void test_deploy_should_log_deployment_in_debug() {
     String filename = "/test-bundle.tgz";
     TestRulesBundle rulesBundle = new TestRulesBundle(filename);

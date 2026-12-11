@@ -23,6 +23,19 @@ import org.sonarsource.api.sonarlint.SonarLintSide;
 @SonarLintSide
 public interface RulesBundle {
   /**
+   * Indicates whether SonarJS should load this bundle.
+   *
+   * <p>Plugins can make this decision at runtime, for example based on a feature flag or analysis
+   * configuration. SonarJS calls this method before {@link #bundlePath()} and skips loading and
+   * deploying the archive when it returns {@code false}.
+   *
+   * @return {@code true} to load this bundle, which is the default
+   */
+  default boolean isEnabled() {
+    return true;
+  }
+
+  /**
    *
    * @return Path of the tgz bundle inside the plugin jar, should start with /
    */

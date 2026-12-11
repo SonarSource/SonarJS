@@ -51,6 +51,7 @@ public class RulesBundles {
   public RulesBundles(RulesBundle[] rulesBundles) {
     bundles = List.of(rulesBundles);
     bundleUrls = Arrays.stream(rulesBundles)
+      .filter(RulesBundle::isEnabled)
       .map(bundle -> {
         URL resource = bundle.getClass().getResource(bundle.bundlePath());
         if (resource == null) {
