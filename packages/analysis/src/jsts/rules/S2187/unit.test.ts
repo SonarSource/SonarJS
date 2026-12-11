@@ -23,6 +23,73 @@ import { rule } from './rule.js';
 import { describe, it } from 'node:test';
 
 describe('S2187', () => {
+  it('finds RuleTester cases without relying on the receiver name', () => {
+    const setup = "import { RuleTester as Tester } from '@typescript-eslint/rule-tester';";
+    const valid = [
+      setup +
+        "const checker = new Tester(); suite('rule', () => { checker.run('rule', rule, { valid: ['foo'], invalid: [] }); });",
+      "const { RuleTester } = require('eslint'); new RuleTester().run('rule', rule, { valid: [], invalid: [{ code: 'foo', errors: 1 }] });",
+      setup + "const checker = new Tester(); checker.run('rule', rule, importedCases);",
+      setup +
+        "const checker = new Tester(); const alias = checker; alias.run('rule', rule, { valid, invalid: [] } as const);",
+    ];
+    const invalid = [
+      setup +
+        "const ruleTester = new Tester(); ruleTester.run('rule', rule, { valid: [], invalid: [] });",
+      setup + "new Tester(); suite('rule', () => { setup(() => {}); });",
+      'const ruleTester = { run() {} }; ruleTester.run();',
+      "import { RuleTester } from './unrelated'; new RuleTester().run('rule', rule, { valid: ['foo'], invalid: [] });",
+    ];
+    const filename = 'example.test.ts';
+    new NoTypeCheckingRuleTester().run('RuleTester registrations', rule, {
+      valid: valid.map(code => ({ code, filename })),
+      invalid: invalid.map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
+  it('accepts unknown case lists from custom RuleTester wrappers', () => {
+    const setup =
+      "import { RuleTester } from '../rule-tester'; import cases from './cases'; " +
+      'const ruleTester = new RuleTester(); ';
+    const filename = 'example.test.ts';
+
+    new DefaultParserRuleTester().run('custom RuleTester case lists', rule, {
+      valid: ['cases', 'getCases()', '{ ...cases }'].map(options => ({
+        filename,
+        code: setup + "ruleTester.run('my-rule', rule, " + options + ');',
+      })),
+      invalid: [
+        {
+          filename,
+          code: setup + "ruleTester.run('my-rule', rule, { valid: [], invalid: [] });",
+          errors: [{ messageId: 'missingTest' }],
+        },
+      ],
+    });
+  });
+
+  it('counts a local case array as empty only when it cannot have changed', () => {
+    const setup =
+      "import { RuleTester } from '@typescript-eslint/rule-tester'; const tester = new RuleTester(); ";
+    const run = "tester.run('rule', rule, { valid: cases, invalid: [] });";
+    const filename = 'example.test.ts';
+    new NoTypeCheckingRuleTester().run('empty local case arrays', rule, {
+      valid: [
+        setup + "const cases = []; cases.push('foo'); " + run,
+        setup + 'const cases = []; populate(cases); ' + run,
+        setup + 'const cases = []; const alias = cases; alias[0] = "foo"; ' + run,
+        setup + 'export const cases = []; ' + run,
+        setup +
+          "const options = { valid: [], invalid: [] }; options.valid.push('foo'); tester.run('rule', rule, options);",
+      ].map(code => ({ code, filename })),
+      invalid: [
+        setup + 'const cases = []; ' + run,
+        setup +
+          "const cases: string[] = []; tester.run('rule', rule, { valid: cases, invalid: cases });",
+      ].map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
   it('recognizes AVA test declarations', () => {
     const filename = join(
       import.meta.dirname,

@@ -58,3 +58,8 @@ const someObject = {
     only: () => {}
 };
 someObject.only();
+
+suite.only('TDD suite', function() {}); // Noncompliant [[qf11]] {{Remove ".only()" from your test case.}}
+//    ^^^^
+// fix@qf11 {{Remove ."only()".}}
+// edit@qf11 {{suite('TDD suite', function() {});}}

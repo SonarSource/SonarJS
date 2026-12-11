@@ -39,3 +39,9 @@ describe.skip('foo', function() {
     done();
   });
 });
+
+// Noncompliant@46 {{Remove this unit test or explain why it is ignored.}}
+// Noncompliant@47 {{Remove this unit test or explain why it is ignored.}}
+
+suite.skip('TDD suite', function() {});
+test.skip('TDD test', function() {});
