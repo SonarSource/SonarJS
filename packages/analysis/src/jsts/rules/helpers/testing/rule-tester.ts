@@ -36,11 +36,9 @@ function getRuleTesterRun(context: Rule.RuleContext, call: estree.CallExpression
 
   const receiver = call.callee.object;
   const instance = resolveSingleWriteExpression(context, receiver, true);
-  const constructor =
-    instance.type === 'NewExpression' ? getFullyQualifiedName(context, instance.callee) : null;
-  const isKnownTester =
-    constructor === ESLINT_RULE_TESTER || constructor === TYPESCRIPT_ESLINT_RULE_TESTER;
-  if (!isKnownTester && !isIdentifier(receiver, 'ruleTester')) {
+  const binding =
+    instance.type === 'NewExpression' ? getRuleTesterBinding(context, instance.callee) : undefined;
+  if (!binding && !isIdentifier(receiver, 'ruleTester')) {
     return undefined;
   }
 
@@ -48,10 +46,10 @@ function getRuleTesterRun(context: Rule.RuleContext, call: estree.CallExpression
     getObjectPropertyValue(call.arguments[2], name, context, true),
   );
   // Preserve support for custom testers with the conventional receiver and a visible case list.
-  if (!isKnownTester && groups.every(group => group == null)) {
+  if (!binding && groups.every(group => group == null)) {
     return undefined;
   }
-  return { constructor, isKnownTester, groups };
+  return { binding, groups };
 }
 
 export function hasRuleTesterCases(
@@ -73,10 +71,7 @@ export function getRuleTesterCaseModifiers(
   modifier: 'only' | 'skip',
 ): { node: estree.Node; testCase: estree.Node }[] {
   const run = getRuleTesterRun(context, call);
-  if (
-    !run?.isKnownTester ||
-    (modifier === 'skip' && run.constructor !== TYPESCRIPT_ESLINT_RULE_TESTER)
-  ) {
+  if (!run?.binding || (modifier === 'skip' && run.binding !== TYPESCRIPT_ESLINT_RULE_TESTER)) {
     return [];
   }
 
@@ -87,31 +82,39 @@ export function getRuleTesterCaseModifiers(
       continue;
     }
     for (const element of cases.elements) {
-      if (!element || element.type === 'SpreadElement') {
-        continue;
-      }
-      const testCase = resolveSingleWriteExpression(context, element, true);
-      const onlyArgument = getOnlyArgument(context, testCase);
-      if (modifier === 'only' && onlyArgument) {
-        modifiers.push({ node: testCase, testCase });
-        continue;
-      }
-
-      const options = onlyArgument ?? testCase;
-      const value = getObjectPropertyValue(options, modifier, context, true);
-      if (value) {
-        const resolved = resolveSingleWriteExpression(context, value, true);
-        if (resolved.type === 'Literal' && resolved.value === true) {
-          const object = resolveSingleWriteExpression(context, options, true);
-          const property = getProperty(object, modifier, context);
-          if (property) {
-            modifiers.push({ node: property, testCase });
-          }
-        }
+      const finding = getCaseModifier(context, element, modifier);
+      if (finding) {
+        modifiers.push(finding);
       }
     }
   }
   return modifiers;
+}
+
+function getCaseModifier(
+  context: Rule.RuleContext,
+  element: estree.Expression | estree.SpreadElement | null,
+  modifier: 'only' | 'skip',
+) {
+  if (!element || element.type === 'SpreadElement') {
+    return undefined;
+  }
+
+  const testCase = resolveSingleWriteExpression(context, element, true);
+  const onlyArgument = getOnlyArgument(context, testCase);
+  if (modifier === 'only' && onlyArgument) {
+    return { node: testCase, testCase };
+  }
+
+  const options = resolveSingleWriteExpression(context, onlyArgument ?? testCase, true);
+  const value = getObjectPropertyValue(options, modifier, context, true);
+  const resolved = value && resolveSingleWriteExpression(context, value, true);
+  if (resolved?.type !== 'Literal' || resolved.value !== true) {
+    return undefined;
+  }
+
+  const property = getProperty(options, modifier, context);
+  return property ? { node: property, testCase } : undefined;
 }
 
 function getOnlyArgument(context: Rule.RuleContext, testCase: estree.Node) {
@@ -122,9 +125,10 @@ function getOnlyArgument(context: Rule.RuleContext, testCase: estree.Node) {
   ) {
     return undefined;
   }
-  const constructor = getFullyQualifiedName(context, testCase.callee.object);
-  const [argument] = testCase.arguments;
-  return constructor === ESLINT_RULE_TESTER || constructor === TYPESCRIPT_ESLINT_RULE_TESTER
-    ? argument
-    : undefined;
+  return getRuleTesterBinding(context, testCase.callee.object) ? testCase.arguments[0] : undefined;
+}
+
+function getRuleTesterBinding(context: Rule.RuleContext, node: estree.Node) {
+  const fqn = getFullyQualifiedName(context, node);
+  return fqn === ESLINT_RULE_TESTER || fqn === TYPESCRIPT_ESLINT_RULE_TESTER ? fqn : undefined;
 }
