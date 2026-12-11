@@ -181,6 +181,13 @@ export function invalidateParsedSourceFile(fileName: string): void {
 }
 
 /**
+ * Drop every parsed SourceFile while keeping file contents and their hashes
+ */
+export function clearParsedSourceFiles(): void {
+  fileContentStore.clearData(parsedSourcesKey);
+}
+
+/**
  * Clear the source file content cache and parsed SourceFile cache
  */
 export function clearSourceFileContentCache(): void {
