@@ -23,6 +23,30 @@ import { rule } from './rule.js';
 import { describe, it } from 'node:test';
 
 describe('S2187', () => {
+  it('finds RuleTester cases without relying on the receiver name', () => {
+    const setup = "import { RuleTester as Tester } from '@typescript-eslint/rule-tester';";
+    const valid = [
+      setup +
+        "const checker = new Tester(); suite('rule', () => { checker.run('rule', rule, { valid: ['foo'], invalid: [] }); });",
+      "const { RuleTester } = require('eslint'); new RuleTester().run('rule', rule, { valid: [], invalid: [{ code: 'foo', errors: 1 }] });",
+      setup + "const checker = new Tester(); checker.run('rule', rule, importedCases);",
+      setup +
+        "const checker = new Tester(); const alias = checker; alias.run('rule', rule, { valid, invalid: [] } as const);",
+    ];
+    const invalid = [
+      setup +
+        "const ruleTester = new Tester(); ruleTester.run('rule', rule, { valid: [], invalid: [] });",
+      setup + "new Tester(); suite('rule', () => { setup(() => {}); });",
+      'const ruleTester = { run() {} }; ruleTester.run();',
+      "import { RuleTester } from './unrelated'; new RuleTester().run('rule', rule, { valid: ['foo'], invalid: [] });",
+    ];
+    const filename = 'example.test.ts';
+    new NoTypeCheckingRuleTester().run('RuleTester registrations', rule, {
+      valid: valid.map(code => ({ code, filename })),
+      invalid: invalid.map(code => ({ code, filename, errors: [{ messageId: 'missingTest' }] })),
+    });
+  });
+
   it('recognizes AVA test declarations', () => {
     const filename = join(
       import.meta.dirname,

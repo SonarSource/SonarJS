@@ -60,9 +60,10 @@ export function isJestSkippedTest(node: estree.CallExpression): boolean {
   );
 }
 
-export function isMochaSkippedTest(node: estree.CallExpression): boolean {
+export function isMochaSkippedTest(node: estree.CallExpression, supportsTdd = true): boolean {
   return (
     MOCHA_SKIP_FUNCTIONS.some(name => isMethodInvocation(node, name, 'skip', 0)) ||
+    (supportsTdd && ['suite', 'test'].some(name => isMethodInvocation(node, name, 'skip', 0))) ||
     isIdentifier(node.callee, 'xit', 'xdescribe', 'xcontext', 'xspecify')
   );
 }

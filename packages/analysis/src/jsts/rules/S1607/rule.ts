@@ -19,6 +19,7 @@
 import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
+import { getRuleTesterCaseModifiers } from '../helpers/testing/rule-tester.js';
 import { getSkippedTestLookup } from '../helpers/testing/test-frameworks.js';
 import * as meta from './generated-meta.js';
 
@@ -30,14 +31,25 @@ export const rule: Rule.RuleModule = {
   }),
   create(context) {
     const findSkippedTests = getSkippedTestLookup(context);
-    if (!findSkippedTests) {
-      return {};
-    }
-
     const comments = context.sourceCode.getAllComments();
+    const reported = new WeakSet<estree.Node>();
     return {
       CallExpression(node) {
-        const skip = findSkippedTests(node)?.find(
+        for (const { node: modifier, testCase } of getRuleTesterCaseModifiers(
+          context,
+          node,
+          'skip',
+        )) {
+          if (
+            !reported.has(modifier) &&
+            !hasExplanationComment(comments, testCase) &&
+            !hasExplanationComment(comments, modifier)
+          ) {
+            context.report({ node: modifier, messageId: 'removeOrExplainTest' });
+            reported.add(modifier);
+          }
+        }
+        const skip = findSkippedTests?.(node)?.find(
           ({ hasReason, commentTarget }) =>
             !hasReason && (!commentTarget || !hasExplanationComment(comments, commentTarget)),
         );
@@ -49,7 +61,7 @@ export const rule: Rule.RuleModule = {
   },
 };
 
-function hasExplanationComment(comments: estree.Comment[], node: estree.CallExpression): boolean {
+function hasExplanationComment(comments: estree.Comment[], node: estree.Node): boolean {
   const nodeLine = node.loc!.start.line;
   return comments.some(
     comment =>
