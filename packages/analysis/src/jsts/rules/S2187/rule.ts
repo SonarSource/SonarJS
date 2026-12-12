@@ -21,6 +21,7 @@ import type { CallExpression, Node } from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { hasStringFirstArgument } from '../helpers/ast.js';
 import { getTestDeclarationLookup } from '../helpers/testing/test-frameworks.js';
+import { hasRuleTesterCases } from '../helpers/testing/rule-tester.js';
 import * as meta from './generated-meta.js';
 
 const APIs = new Set([
@@ -98,8 +99,6 @@ const APIs = new Set([
   // @fast-check/vitest (property-based testing)
   'test.prop',
   'it.prop',
-  // eslint rule tester
-  'ruleTester.run',
   // Deno test runner
   'Deno.test',
   'Deno.test.only',
@@ -135,7 +134,8 @@ export const rule: Rule.RuleModule = {
       if (
         APIs.has(fqn) ||
         (APIS_WITH_TEST_TITLE.has(fqn) && hasStringFirstArgument(node)) ||
-        findTestDeclaration?.(node) !== undefined
+        findTestDeclaration?.(node) !== undefined ||
+        hasRuleTesterCases(context, node)
       ) {
         hasTest = true;
       }

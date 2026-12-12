@@ -19,8 +19,10 @@
 import type { Rule } from 'eslint';
 import type estree from 'estree';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { isIdentifier, isMethodCall } from '../helpers/ast.js';
+import { getVariableFromScope, isIdentifier, isMethodCall } from '../helpers/ast.js';
 import { getTestDeclarationLookup } from '../helpers/testing/test-frameworks.js';
+import { getFullyQualifiedName } from '../helpers/module.js';
+import { getRuleTesterCaseModifiers } from '../helpers/testing/rule-tester.js';
 import * as Playwright from '../helpers/testing/playwright.js';
 import * as meta from './generated-meta.js';
 
@@ -32,17 +34,27 @@ export const rule: Rule.RuleModule = {
     messages: {
       issue: 'Remove ".only()" from your test case.',
       quickfix: 'Remove ."only()".',
+      ruleTesterFocus: 'Remove the focus from this RuleTester case.',
     },
   }),
   create(context: Rule.RuleContext) {
     const findTestDeclaration = getTestDeclarationLookup(context);
+    const reported = new WeakSet<estree.Node>();
     return {
       CallExpression: (node: estree.CallExpression) => {
+        for (const { node: focus } of getRuleTesterCaseModifiers(context, node, 'only')) {
+          if (!reported.has(focus)) {
+            context.report({ messageId: 'ruleTesterFocus', node: focus });
+            reported.add(focus);
+          }
+        }
         if (isMethodCall(node)) {
           const { property, object } = node.callee;
           if (
             isIdentifier(property, 'only') &&
-            (isExclusiveTestFunction(object) || findTestDeclaration?.(node)?.modifier === 'only')
+            (isExclusiveTestFunction(object) ||
+              isMochaTddSuite(context, object) ||
+              findTestDeclaration?.(node)?.modifier === 'only')
           ) {
             context.report({
               messageId: 'issue',
@@ -70,4 +82,14 @@ export const rule: Rule.RuleModule = {
 
 function isExclusiveTestFunction(node: estree.Node | undefined): boolean {
   return isIdentifier(node, ...exclusiveTestFunctionNames) || Playwright.isDescribe(node);
+}
+
+function isMochaTddSuite(context: Rule.RuleContext, node: estree.Node): boolean {
+  if (getFullyQualifiedName(context, node) === 'mocha.suite') {
+    return true;
+  }
+  return (
+    isIdentifier(node, 'suite') &&
+    !getVariableFromScope(context.sourceCode.getScope(node), node.name)?.defs.length
+  );
 }

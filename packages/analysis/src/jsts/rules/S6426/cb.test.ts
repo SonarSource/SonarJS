@@ -24,6 +24,23 @@ import * as meta from './generated-meta.js';
 describe('Rule S6426', () => {
   test(meta, rule, import.meta.dirname);
 
+  it('detects focused RuleTester cases', () => {
+    const setup =
+      "import { RuleTester as Tester } from '@typescript-eslint/rule-tester'; const tester = new Tester();";
+    new DefaultParserRuleTester().run('focused RuleTester cases', rule, {
+      valid: [
+        setup +
+          "Tester.only('unused'); tester.run('rule', rule, { valid: [{ code: 'foo', only: false }], invalid: [] });",
+        "import { RuleTester } from './unrelated'; new RuleTester().run('rule', rule, { valid: [RuleTester.only('foo')], invalid: [] });",
+        "const suite = { only() {} }; suite.only('unrelated', () => {});",
+      ].map(code => ({ code })),
+      invalid: [
+        setup + "tester.run('rule', rule, { valid: [Tester.only('foo')], invalid: [] });",
+        "const { RuleTester } = require('eslint'); const cases = { valid: [], invalid: [{ code: 'foo', errors: 1, only: true }] }; new RuleTester().run('rule', rule, cases);",
+      ].map(code => ({ code, errors: [{ messageId: 'ruleTesterFocus' }] })),
+    });
+  });
+
   it('recognizes exclusive AVA tests and preserves their other modifiers', () => {
     const filename = join(
       import.meta.dirname,

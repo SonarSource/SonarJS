@@ -24,6 +24,59 @@ import { Linter } from 'eslint';
 import { expect } from 'expect';
 
 describe('S1607', () => {
+  it('reports explicitly skipped TypeScript ESLint RuleTester cases', () => {
+    const setup =
+      "import { RuleTester } from '@typescript-eslint/rule-tester'; const tester = new RuleTester();";
+    new DefaultParserRuleTester().run('skipped RuleTester cases', rule, {
+      valid: [
+        setup + "tester.run('rule', rule, { valid: [{ code: 'foo', skip: false }], invalid: [] });",
+        setup +
+          "tester.run('rule', rule, { valid: [{ code: 'foo', dependencyConstraints }], invalid: [] });",
+        setup +
+          "tester.run('rule', rule, { valid: [\n// Requires the next parser version.\n{ code: 'foo', skip: true }], invalid: [] });",
+        "import { RuleTester } from 'eslint'; new RuleTester().run('rule', rule, { valid: [{ code: 'foo', skip: true }], invalid: [] });",
+      ].map(code => ({ code })),
+      invalid: [
+        {
+          code:
+            setup +
+            "tester.run('rule', rule, { valid: [{ code: 'foo', skip: true }], invalid: [{ code: 'bar', errors: 1, skip: true }] });",
+          errors: [{ messageId: 'removeOrExplainTest' }, { messageId: 'removeOrExplainTest' }],
+        },
+      ],
+    });
+  });
+
+  it('distinguishes skipped test declarations from Playwright runtime skips in a mixed project', t => {
+    const project = fs.mkdtempSync(path.join(tmpdir(), 'sonarjs-mocha-playwright-'));
+    t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(project, '.git'));
+    fs.writeFileSync(
+      path.join(project, 'package.json'),
+      JSON.stringify({ devDependencies: { mocha: '^11.0.0', '@playwright/test': '^1.0.0' } }),
+    );
+    const filename = path.join(project, 'example.test.js');
+
+    new DefaultParserRuleTester().run('Mocha and Playwright skips', rule, {
+      valid: [
+        {
+          filename,
+          code: `import { test } from '@playwright/test';
+          test('login', async ({ browserName }) => {
+            test.skip(browserName === 'webkit', 'Not supported on WebKit');
+          });`,
+        },
+      ],
+      invalid: [
+        {
+          filename,
+          code: "test.skip('Mocha TDD test', () => {});",
+          errors: [{ messageId: 'removeOrExplainTest' }],
+        },
+      ],
+    });
+  });
+
   it('finds a package.json above the ESLint working directory for Node tests', t => {
     const project = fs.mkdtempSync(path.join(tmpdir(), 'sonarjs-node-test-'));
     t.after(() => fs.rmSync(project, { recursive: true, force: true }));

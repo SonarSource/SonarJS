@@ -95,7 +95,11 @@ const skippedTestDetectors = [
   { dependencies: ['jasmine'], isSkippedTest: isJasmineSkippedTest },
   { dependencies: ['jest'], isSkippedTest: isJestSkippedTest },
   { dependencies: ['vitest'], isSkippedTest: Vitest.isSkippedTest },
-  { dependencies: ['mocha', 'cypress'], isSkippedTest: isMochaSkippedTest },
+  { dependencies: ['mocha'], isSkippedTest: isMochaSkippedTest },
+  {
+    dependencies: ['cypress'],
+    isSkippedTest: (call: estree.CallExpression) => isMochaSkippedTest(call, false),
+  },
   { dependencies: ['@playwright/test'], isSkippedTest: Playwright.isSkippedTest },
 ];
 
