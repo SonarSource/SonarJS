@@ -176,8 +176,21 @@
     "licenses/"
   ],
   "overrides": {
+    "editorconfig": {
+      "minimatch": "$minimatch"
+    },
+    "nyc": {
+      "minimatch": "$minimatch"
+    },
+    "package-manifest-generator": {
+      "glob": "$glob",
+      "minimatch": "$minimatch"
+    },
     "sass-parser": {
       "sass": "1.108.2"
+    },
+    "test-exclude": {
+      "minimatch": "$minimatch"
     }
   }
 }
