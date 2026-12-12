@@ -147,7 +147,7 @@ public class ESTree {
   public record BinaryExpression(
     Location loc,
     BinaryOperator operator,
-    Expression left,
+    ExpressionOrPrivateIdentifier left,
     Expression right
   ) implements Expression {}
 
@@ -237,8 +237,8 @@ public class ESTree {
 
   public record ExportSpecifier(
     Location loc,
-    Identifier exported,
-    Identifier local
+    IdentifierOrLiteral exported,
+    IdentifierOrLiteral local
   ) implements Node {}
 
   public record ExpressionStatement(Location loc, Expression expression) implements Statement {}
@@ -321,7 +321,7 @@ public class ESTree {
 
   public record ImportSpecifier(
     Location loc,
-    Identifier imported,
+    IdentifierOrLiteral imported,
     Identifier local
   ) implements ImportDefaultSpecifierOrImportNamespaceSpecifierOrImportSpecifier {}
 
@@ -469,7 +469,7 @@ public class ESTree {
   public record TemplateElement(
     Location loc,
     boolean tail,
-    String cooked,
+    Optional<String> cooked,
     String raw
   ) implements Node {}
 

@@ -111,6 +111,7 @@ public class BridgeServerImpl implements BridgeServer {
   private final EmbeddedNode embeddedNode;
   private Long latestOKIsAliveTimestamp;
   private ManagedChannel channel;
+  private int channelPort;
   private StreamObserver<LeaseRequest> leaseObserver;
   private volatile boolean leaseTerminated;
   /**
@@ -700,8 +701,14 @@ public class BridgeServerImpl implements BridgeServer {
   }
 
   private void openChannel() {
-    if (channel != null && !channel.isShutdown()) {
+    if (channel != null && !channel.isShutdown() && channelPort == port) {
       return;
+    }
+    if (channel != null) {
+      // The existing channel targets a previous Node.js process (or is shut down): release it and
+      // its lease so the replacement channel does not leak transports and can open its own lease.
+      closeLease();
+      closeChannel();
     }
     // OkHttp keeps the transport classloading simple inside SonarQube/SonarLint plugin
     // classloaders and avoids the lazy shaded-Netty helper loading that broke Windows QA.
@@ -709,6 +716,7 @@ public class BridgeServerImpl implements BridgeServer {
       .usePlaintext()
       .maxInboundMessageSize(MAX_INBOUND_GRPC_MESSAGE_SIZE)
       .build();
+    channelPort = port;
   }
 
   private void closeChannel() {

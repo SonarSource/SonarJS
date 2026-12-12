@@ -112,7 +112,9 @@ jobs:
           JIRA_USER=$(echo "$VAULT_OUTPUT" | jq -r '.JIRA_USER')
           JIRA_TOKEN=$(echo "$VAULT_OUTPUT" | jq -r '.JIRA_TOKEN')
           # Use Jira REST API to add label
+          # --retry handles Jira Cloud's burst rate limiting (HTTP 429), honoring any Retry-After header
           HTTP_CODE=$(curl -s -o response.json -w "%{http_code}" -X PUT \
+            --retry 5 --retry-all-errors \
             -H "Content-Type: application/json" \
             -u "$JIRA_USER:$JIRA_TOKEN" \
             -d '{"update": {"labels": [{"add": "eslint-plugin"}]}}' \
