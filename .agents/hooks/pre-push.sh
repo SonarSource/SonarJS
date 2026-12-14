@@ -11,7 +11,7 @@ ENV_ERRORS='^\[[^]]+\] npm error code (E401|E403|ENOTFOUND|ECONNREFUSED|ECONNRES
 tasks_for() {
   case "$1" in
     packages/* | tools/* | typings/* | patches/* | package.json | package-lock.json | knip.json) echo lint:bridge ;;
-    .github/tests/* | .github/workflows/build.yml) echo test:ci ;;
+    .agents/hooks/* | .github/tests/* | .github/workflows/build.yml) echo test:ci ;;
     *) ;;
   esac
 }
@@ -30,7 +30,7 @@ main() {
   local input cmd
   input=$(cat)
   command -v mise >/dev/null || return 0
-  cmd=$(mise exec jq -- jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || return 0
+  cmd=$(MISE_EXEC_AUTO_INSTALL=false mise --no-hooks exec jq -- jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || return 0
   is_push <<<"$cmd" || return 0
 
   # Collect the changed files
