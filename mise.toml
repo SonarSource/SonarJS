@@ -80,12 +80,8 @@ includes = [".mise/tasks/*.toml"]
 shell = "bash -c"
 run = '''
 if [ -z "$CI" ] && mise --no-hooks --silent install --dry-run-code; then
-  # Repair the .claude/skills link when Git wrote it as a text file (Windows)
-  root=$(git rev-parse --show-toplevel)
-  if [ -f "$root/.claude/skills" ] && [ ! -L "$root/.claude/skills" ]; then
-    git -C "$root" config core.symlinks true && git -C "$root" checkout -- .claude/skills
-    [ -L "$root/.claude/skills" ] || printf '%s\n' 'Warning: .claude/skills is not a symbolic link, so Claude Code cannot find the skills. Turn on Windows Developer Mode, then run: git checkout -- .claude/skills' >&2
-  fi
+  # Warn when Git wrote the .claude/skills link as a text file (Windows)
+  [ -L "$(git rev-parse --show-toplevel)/.claude/skills" ] || printf '%s\n' 'Warning: .claude/skills is not a symbolic link, so Claude Code cannot find the skills. Turn on Windows Developer Mode, then run: git config core.symlinks true && git checkout -- .claude/skills' >&2
   if gh auth status --active --hostname github.com >/dev/null 2>&1 ||
     { [ -t 0 ] && gh auth login --hostname github.com --git-protocol https --web; }; then
     case "$(git config --get-urlmatch credential.helper https://github.com)" in
