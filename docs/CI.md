@@ -82,7 +82,6 @@ Runner labels express relative size and environment, not a stable hardware contr
 | `github-windows-latest-s`                     | `populate_npm_cache_win`                                                                                                     | Small Windows cache producer                                                   |
 | `github-windows-latest-m`                     | `build_win`, `test_js_win`, Windows plugin QA jobs                                                                           | Medium Windows build/test jobs                                                 |
 | `warp-custom-ubuntu-24-04` + Alpine container | Alpine QA jobs                                                                                                               | Host runner plus containerized musl/Alpine validation                          |
-| `warp-custom-ubuntu-24-04` + Ubuntu container | `minimal_ubuntu_analyzer_check`                                                                                              | Optional single-analysis check in minimal `ubuntu:24.04`                       |
 
 ## High-Level Pipeline Map
 
@@ -267,27 +266,12 @@ single classifier-less JAR; its embedded Node.js runtime is fetched on demand fr
 `sonar-javascript-plugin-zip-<version>.zip` resources artifact, so the without-Node CI jobs
 no longer need to select a classifier to test that path.
 
-## Optional minimal Ubuntu verification
+## Node.js runtime compatibility
 
-`minimal_ubuntu_analyzer_check` runs on non-fork pull requests and all non-PR workflow runs
-(pushes, merge queues, nightly schedules, and manual runs) after the final SonarJS artifacts
-are built. Like the other artifact QA jobs, it requires internal build credentials,
-so fork pull requests skip it. It uses `warp-custom-ubuntu-24-04` with a digest-pinned `ubuntu:24.04`
-container, installs only bootstrap tools and Java/Maven, and verifies that no system Node is
-available before analysis. The analysis checks compatibility with the minimal OS environment
-without making assumptions about specific system-library dependencies.
-The WarpBuild runner hosts Docker; the analyzer runs inside the Ubuntu container, whose
-libraries are isolated from the host. This follows the [runner policy](https://xtranet-sonarsource.atlassian.net/wiki/spaces/Platform/pages/3694231566)
-for Docker jobs. The [sidecar runner approach](https://xtranet-sonarsource.atlassian.net/wiki/spaces/Platform/pages/4403003406)
-is intended for service containers and requires consultation for custom job images; this
-check needs no service containers.
-
-The job runs only `EmbeddedNodeTest`, which analyzes a small JavaScript project with the final
-Linux x64 plugin and asserts successful use of the embedded Node runtime without analyzer errors.
-It uses the scanner integration tester rather than starting a full SonarQube server, so it does
-not need a dedicated Unix user or the consumer test plugins. `continue-on-error: true` keeps
-failures non-blocking; the job is excluded from promotion and failure-notification dependencies.
-The existing full/fast QA jobs keep their original runners and behavior.
+The Node.js runtimes that SonarJS fetches on demand come from the `nodejs-runtime` artifact, built in
+[nodejs-maven-plugin](https://github.com/SonarSource/nodejs-maven-plugin). Its smoke tests run every
+packaged runtime in minimal environments for its platform and block the runtime's release on failure,
+so SonarJS CI does not repeat these checks.
 
 ## Job Index
 
@@ -312,7 +296,6 @@ The existing full/fast QA jobs keep their original runners and behavior.
 | `plugin_qa_fast_with_node`           | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
 | `plugin_qa_without_node`             | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
 | `plugin_qa_without_node_dev`         | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
-| `minimal_ubuntu_analyzer_check`      | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs; non-blocking                        |
 | `plugin_qa_without_node_alpine`      | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
 | `plugin_qa_fast_without_node`        | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
 | `plugin_qa_fast_without_node_dev`    | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
@@ -449,8 +432,8 @@ SonarJS packages are copied into a workspace-relative staging directory before
 publication. Consumers restore that directory and copy its contents into their
 own Maven repository. `enableCrossOsArchive: true` supports Linux-to-Windows
 handoff without depending on different runner home paths. Producer and consumer
-path inputs must match. Minimal Ubuntu installs `jq` and `zstd`; Alpine also
-installs GNU tar for compatible cache archives. Windows consumers download a
+path inputs must match. Alpine installs `jq`, `zstd`, and GNU tar for compatible
+cache archives. Windows consumers download a
 checksum-pinned zstd binary and add it only to the SonarJS restore step's PATH.
 The shared cache action includes compression in its cache version: a Windows
 gzip lookup cannot find the Linux zstd entry, even with cross-OS archives enabled.
@@ -857,7 +840,7 @@ These are the most important reusable components in the current pipeline.
 | `SonarSource/ci-github-actions/get-build-number`           | 1                           | stable build number                                      | internally uses GitHub cache                           |
 | `./.github/actions/ruling_bot`                             | 1                           | repo-owned fix-PR automation for sonar-lits result trees | control-plane encapsulation, no direct cache semantics |
 | `./.github/actions/rule-api-cache`                         | 1                           | repo-owned rule-api cache policy                         | shared Sonar cache action, rolling prefix              |
-| `step-security/create-pull-request`                          | 1                           | nightly generated-files PR                               | none                                                   |
+| `step-security/create-pull-request`                        | 1                           | nightly generated-files PR                               | none                                                   |
 | `SonarSource/unified-dogfooding-actions/run-iris`          | 1                           | nightly cross-platform comparison                        | none                                                   |
 | `SonarSource/ci-github-actions/promote`                    | 1                           | Artifactory/Repox promotion                              | downstream of all build/test gates                     |
 | `SonarSource/gh-action_releasability/releasability-status` | 1                           | releasability commit status                              | none                                                   |
@@ -884,7 +867,7 @@ A job that does not need every tool restricts installation with `install_args` i
 | `build`, `build_win`, `prepare_rspec_rule_data`, `build_eslint_plugin`, `knip`, `analyze_primary`, `analyze_shadows`, Windows QA jobs, `js_ts_ruling`, `ruling`, `promote` (the `&mise` anchor) | _(none — installs everything)_ | needs Java, Maven, and Node                                                                                                                                |
 | `plugin_qa_with_node`, `plugin_qa_fast_with_node` (the `&mise_java_matrix_node` anchor)                                                                                                         | _(none — installs everything)_ | same as above, but Node's version is overridden per matrix leg (see below)                                                                                 |
 | `populate_npm_cache`, `populate_npm_cache_win`, `test_js`, `test_js_win`                                                                                                                        | _(none — installs everything)_ | same as `&mise`, but these steps carry their own `if: cache-hit != 'true'` guard, so they can't use the anchor and appear as separate inline steps instead |
-| `plugin_qa_without_node`, `plugin_qa_without_node_dev`, `plugin_qa_fast_without_node`, `plugin_qa_fast_without_node_dev`, `minimal_ubuntu_analyzer_check` (the `&mise_java_only` anchor)        | `java maven`                   | Install no system Node so QA and the minimal Ubuntu check exercise the bundled runtime                                                                     |
+| `plugin_qa_without_node`, `plugin_qa_without_node_dev`, `plugin_qa_fast_without_node`, `plugin_qa_fast_without_node_dev` (the `&mise_java_only` anchor)                                         | `java maven`                   | Install no system Node so QA exercises the bundled runtime                                                                                                 |
 | `plugin_qa_without_node_alpine`, `plugin_qa_fast_without_node_alpine` (the `&alpine_setup_maven` anchor)                                                                                        | `maven`                        | the Alpine container image already ships its own JDK; only Maven is missing                                                                                |
 | `test_eslint_plugin`, `js_ts_ruling_update`                                                                                                                                                     | `node`                         | These jobs only need Node, with the ESLint test version set by its matrix (see below)                                                                      |
 
