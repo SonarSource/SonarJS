@@ -43,7 +43,7 @@ invalid-color and duplicate-property findings inside mixins.
 ## Dependency and patch maintenance
 
 SonarJS maintainers changing the CSS/Sass adapter or its dependencies are responsible
-for these patches, compatibility tests and their removal when upstream fixes ship.
+for the Sass patch and its compatibility tests.
 Treat `sass-parser@0.5.7` and `sass@1.109.0` as a tested pair. The direct parser dependency
 is exact. A scoped npm override pins its transitive compiler. The lockfile records the
 pair, and `npm ls sass-parser sass` verifies what is installed.
@@ -57,17 +57,17 @@ statement spans. Remove the patch when the unpatched parser accepts percentage l
 such as `0%, 50%`, preserves spans, and passes the adapter and Stylelint contract tests.
 See [review item 3](https://github.com/SonarSource/SonarJS/pull/8264#pullrequestreview-5710704011).
 
-The compiler patch edits generated JavaScript and is the larger maintenance risk: a
-successful textual application alone does not establish compatibility. For any update:
+The Sass patch edits generated JavaScript. Run the compatibility checks after each
+upgrade.
 
 1. Review upstream parser/compiler changes and select an exact compatible pair. Update
-   the override and lockfile together; rebase or remove both versioned patches as needed.
+   the override and lockfile together. Rebase or remove the Sass patch as needed.
 2. Run a clean `npm ci` to verify patch application and inspect `npm ls sass-parser sass`.
 3. Run both TypeScript checks, the CSS suite and production bridge bundle. Focused contracts
    cover percentage-keyframe ASTs and linting, diagnostic locations with CRLF/path spaces,
    embedded dedenting, multiline directives and original source round trips.
-4. Re-lint the Sass/embedded corpus and review the CSS ruling delta. Remove each patch
-   only after its unpatched replacement passes the relevant contracts.
+4. Re-lint the Sass/embedded corpus and review the CSS ruling delta. Remove the Sass patch
+   only after the unpatched compiler passes the relevant contract tests.
 
 This does not require waiting for a stable upstream release. It makes the experimental
 integration and the cost of future upgrades explicit.
