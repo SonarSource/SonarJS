@@ -24,9 +24,13 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -43,6 +47,11 @@ class RulesBundlesTest {
 
   @RegisterExtension
   public LogTesterJUnit5 logTester = new LogTesterJUnit5().setLevel(Level.DEBUG);
+
+  @AfterEach
+  void forgetDeployments() {
+    RulesBundles.forgetDeployments();
+  }
 
   @Test
   void test_not_exists() {
@@ -109,6 +118,77 @@ class RulesBundlesTest {
       jar.putNextEntry(new JarEntry(name));
       input.transferTo(jar);
       jar.closeEntry();
+    }
+  }
+
+  @Test
+  void deploy_returns_the_first_deployment_to_every_later_analysis() throws IOException {
+    TestRulesBundle[] bundle = { new TestRulesBundle("/test-bundle.tgz") };
+    Path firstAnalysis = Files.createDirectories(tempDir.resolve("first"));
+    Path secondAnalysis = Files.createDirectories(tempDir.resolve("second"));
+
+    List<Path> first = new RulesBundles(bundle).deploy(firstAnalysis);
+    List<Path> second = new RulesBundles(bundle).deploy(secondAnalysis);
+
+    assertThat(second).isEqualTo(first);
+    assertThat(first)
+      .singleElement()
+      .satisfies(path ->
+        assertThat(path).startsWithRaw(firstAnalysis).satisfies(RulesBundlesTest::isUnpacked)
+      );
+    assertThat(logTester.logs(Level.DEBUG))
+      .filteredOn(log -> log.startsWith("Deploying custom rules bundle"))
+      .hasSize(1);
+  }
+
+  @Test
+  void deploy_deploys_again_when_the_first_deployment_is_gone() throws IOException {
+    TestRulesBundle[] bundle = { new TestRulesBundle("/test-bundle.tgz") };
+    Path firstAnalysis = Files.createDirectories(tempDir.resolve("first"));
+    Path secondAnalysis = Files.createDirectories(tempDir.resolve("second"));
+    new RulesBundles(bundle).deploy(firstAnalysis);
+    deleteRecursively(firstAnalysis);
+
+    List<Path> second = new RulesBundles(bundle).deploy(secondAnalysis);
+
+    assertThat(second)
+      .singleElement()
+      .satisfies(path ->
+        assertThat(path).startsWithRaw(secondAnalysis).satisfies(RulesBundlesTest::isUnpacked)
+      );
+  }
+
+  @Test
+  void deploy_unpacks_into_a_directory_outside_the_temporary_folder_of_the_analysis() {
+    TestRulesBundle[] bundle = { new TestRulesBundle("/test-bundle.tgz") };
+
+    List<Path> deployed = new RulesBundles(bundle).deploy();
+
+    assertThat(deployed)
+      .singleElement()
+      .satisfies(path -> {
+        assertThat(path)
+          .startsWithRaw(Path.of(System.getProperty("java.io.tmpdir")))
+          .satisfies(RulesBundlesTest::isUnpacked);
+        assertThat(path.toString()).contains("sonarjs-rules-bundles");
+      });
+  }
+
+  @Test
+  void deploy_without_bundles_returns_nothing() {
+    assertThat(new RulesBundles().deploy()).isEmpty();
+  }
+
+  // The test bundle carries no dist/rules.js, so the package directory stands for the deployment
+  private static void isUnpacked(Path entryPoint) {
+    assertThat(entryPoint.getParent().getParent()).isDirectory().endsWith(Path.of("package"));
+  }
+
+  private static void deleteRecursively(Path directory) throws IOException {
+    try (Stream<Path> paths = Files.walk(directory)) {
+      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.delete(path);
+      }
     }
   }
 
