@@ -18,7 +18,6 @@ package org.sonar.plugins.javascript.bridge;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.Files;
@@ -45,11 +44,11 @@ public class RulesBundles {
   private static final Logger LOG = LoggerFactory.getLogger(RulesBundles.class);
 
   /**
-   * The deployed package directory of each bundle in this JVM, by bundle URL. A Node.js process
+   * The deployed entry point of each bundle in this JVM, by bundle URL. A Node.js process
    * imports a module once per path and keeps every module it imported, so a process that serves
    * several analyses would evaluate and keep the bundle again for each of them if every analysis
    * deployed it to a new directory (JS-3127). Every analysis therefore gets the first deployment
-   * for as long as its files exist.
+   * for as long as its entry point exists.
    */
   private static final Map<String, Path> DEPLOYED_BUNDLES = new HashMap<>();
 
@@ -94,7 +93,8 @@ public class RulesBundles {
     if (bundleUrls.isEmpty()) {
       return Collections.emptyList();
     }
-    return deploy(jvmDeployLocation());
+    Path location = jvmDeployLocation();
+    return location == null ? Collections.emptyList() : deploy(location);
   }
 
   /**
@@ -106,14 +106,14 @@ public class RulesBundles {
       List<Path> unpackedBundles = new ArrayList<>();
       bundleUrls.forEach(bundle -> {
         Path deployed = DEPLOYED_BUNDLES.get(bundle.toString());
-        if (deployed == null || !Files.isDirectory(deployed)) {
+        if (deployed == null || !Files.exists(deployed)) {
           deployed = deploy(bundle, location);
           if (deployed == null) {
             return;
           }
           DEPLOYED_BUNDLES.put(bundle.toString(), deployed);
         }
-        unpackedBundles.add(deployed.resolve("dist").resolve("rules.js"));
+        unpackedBundles.add(deployed);
       });
       return unpackedBundles;
     }
@@ -146,13 +146,14 @@ public class RulesBundles {
           "Failed to deploy bundle " + bundle + ". Didn't find 'package' dir."
         );
       }
-      return deployedBundle;
+      return deployedBundle.resolve("dist").resolve("rules.js");
     } catch (IOException e) {
       LOG.error("Failed to extract bundle " + bundle, e);
       return null;
     }
   }
 
+  @CheckForNull
   private static synchronized Path jvmDeployLocation() {
     if (jvmDeployLocation == null || !Files.isDirectory(jvmDeployLocation)) {
       try {
@@ -160,10 +161,8 @@ public class RulesBundles {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> deleteQuietly(location)));
         jvmDeployLocation = location;
       } catch (IOException e) {
-        throw new UncheckedIOException(
-          "Failed to create the deploy location of the rules bundles",
-          e
-        );
+        LOG.error("Failed to create the deploy location of the rules bundles", e);
+        return null;
       }
     }
     return jvmDeployLocation;
