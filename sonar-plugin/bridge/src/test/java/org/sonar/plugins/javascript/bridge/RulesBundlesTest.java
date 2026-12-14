@@ -173,5 +173,28 @@ class RulesBundlesTest {
     assertThat(new RulesBundles().deploy()).isEmpty();
   }
 
+  @Test
+  void deploy_skips_a_bundle_that_cannot_be_extracted() {
+    TestRulesBundle[] bundle = { new TestRulesBundle("/package.json") };
+
+    assertThat(new RulesBundles(bundle).deploy(tempDir)).isEmpty();
+    assertThat(logTester.logs(Level.ERROR))
+      .singleElement()
+      .asString()
+      .startsWith("Failed to extract bundle");
+  }
+
+  @Test
+  void deleteQuietly_deletes_the_deployed_bundles() throws IOException {
+    Path location = Files.createDirectories(tempDir.resolve("location"));
+    new RulesBundles(new TestRulesBundle[] {
+      new TestRulesBundle("/test-rules-bundle.tgz"),
+    }).deploy(location);
+
+    RulesBundles.deleteQuietly(location);
+
+    assertThat(location).doesNotExist();
+  }
+
   public record TestRulesBundle(String bundlePath) implements RulesBundle {}
 }

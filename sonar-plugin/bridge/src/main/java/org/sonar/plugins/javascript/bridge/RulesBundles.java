@@ -168,7 +168,8 @@ public class RulesBundles {
     return jvmDeployLocation;
   }
 
-  private static void deleteQuietly(Path directory) {
+  // Visible for testing
+  static void deleteQuietly(Path directory) {
     try (Stream<Path> paths = Files.walk(directory)) {
       for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
         Files.deleteIfExists(path);
