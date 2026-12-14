@@ -6,7 +6,7 @@ SonarJS analyzes JavaScript, TypeScript and CSS for SonarQube Server, SonarQube 
 
 - `packages/`: the Node.js analysis server (the bridge), in TypeScript. The rules are in `packages/analysis/src/jsts/rules/`.
 - `sonar-plugin/`: the Java plugin (Maven). It starts the analysis server and gives the custom-rules API.
-- `its/`: the plugin integration tests, the ESLint plugin tests and the ruling tests. The ruling sources are in the `its/sources` submodule.
+- `its/`: the plugin integration tests, the ESLint plugin tests and the ruling tests. The ruling sources are in the `its/sources/projects` submodule.
 - `tools/`: the build and generation scripts.
 
 ## Commands
