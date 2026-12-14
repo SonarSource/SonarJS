@@ -11,7 +11,7 @@ ENV_ERRORS='^\[[^]]+\] npm error code (E401|E403|ENOTFOUND|ECONNREFUSED|ECONNRES
 tasks_for() {
   case "$1" in
     packages/* | tools/* | typings/* | patches/* | package.json | package-lock.json | knip.json) echo lint:bridge ;;
-    .agents/hooks/* | .github/tests/* | .github/workflows/build.yml) echo test:ci ;;
+    .agents/hooks/* | .opencode/plugins/* | .github/tests/* | .github/workflows/build.yml) echo test:ci ;;
     *) ;;
   esac
 }

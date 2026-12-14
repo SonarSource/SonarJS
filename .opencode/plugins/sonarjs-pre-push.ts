@@ -19,6 +19,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 
 const SHELL_TOOLS = new Set(['bash', 'shell']);
+const MAY_PUSH = /\bgit\b.*\bpush\b/s;
 
 interface ToolCall {
   tool: unknown;
@@ -65,6 +66,10 @@ async function runHook(
 // Throw the findings when the shared hook blocks the push
 async function prePush(directory: string, tool: unknown, input: unknown): Promise<void> {
   if (typeof tool !== 'string' || !SHELL_TOOLS.has(tool.toLowerCase())) {
+    return;
+  }
+  const command = (input as { command?: unknown } | undefined)?.command;
+  if (typeof command !== 'string' || !MAY_PUSH.test(command)) {
     return;
   }
   const result = await runHook(directory, input);

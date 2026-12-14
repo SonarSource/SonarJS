@@ -7,8 +7,7 @@
           {
             "type": "command",
             "command": "\"$(git rev-parse --show-toplevel)\"/.agents/hooks/pre-push.sh",
-            "timeout": 900,
-            "statusMessage": "Running pre-push checks"
+            "timeout": 900
           }
         ]
       }
