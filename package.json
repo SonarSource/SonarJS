@@ -151,7 +151,7 @@
     "postcss-selector-parser": "7.2.1",
     "postcss-value-parser": "4.2.0",
     "protobufjs": "8.8.1",
-    "sass-parser": "0.5.6",
+    "sass-parser": "0.5.7",
     "scslre": "0.3.0",
     "semver": "7.8.6",
     "stylelint": "18.2.0",
@@ -177,7 +177,7 @@
   ],
   "overrides": {
     "sass-parser": {
-      "sass": "1.108.2"
+      "sass": "1.109.0"
     }
   }
 }
