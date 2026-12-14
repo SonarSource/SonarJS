@@ -59,10 +59,7 @@ jobs:
       sqs-integration: ${{ github.event.inputs.sqs-integration == 'true' }}
       sqaa-integration: ${{ github.event.inputs.sqaa-integration == 'true' }}
       plugin-artifacts-sqaa: "js"
-      create-slvs-ticket: true
-      create-slvscode-ticket: true
-      create-sle-ticket: true
-      create-sli-ticket: true
+      create-slcore-ticket: true
       branch: ${{ github.event.inputs.branch }}
       pm-email: "geoffray.adde@sonarsource.com"
       slack-channel: "squad-dynamic-languages-notifications"
