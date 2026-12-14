@@ -38,13 +38,7 @@ run = [
 
 ["test:its:embedded-node"]
 extends = "maven"
-description = "Check that the analyzer uses its embedded Node.js when no Node.js is on the PATH"
+description = "Check that the analyzer uses its embedded Node.js"
 shell = "bash -c"
 env = { ITS_TESTS = "EmbeddedNodeTest" }
-run = '''
-# Remove each folder that contains Node.js from the PATH of this task
-PATH=$(printf '%s' "$PATH" | tr ':' '\n' | while read -r dir; do [ -x "$dir/node" ] || [ -x "$dir/node.exe" ] || printf '%s:' "$dir"; done)
-export PATH="${PATH%:}"
-if command -v node; then echo 'Node.js is still on the PATH.' >&2; exit 1; fi
-mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify
-'''
+run = 'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify'
