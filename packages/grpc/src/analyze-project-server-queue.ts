@@ -104,19 +104,22 @@ export class AnalysisRequestQueue {
     return this.active ? this.cancelEntry(this.active) : { active: false };
   }
 
-  close() {
+  close(activeError?: Error) {
     if (this.closed) {
       return;
     }
     this.closed = true;
     const error = new AnalysisQueueClosedError();
-    const entries = this.active ? [this.active, ...this.pending] : [...this.pending];
+    if (this.active) {
+      this.active.state = 'settled';
+      this.active.reject(activeError ?? error);
+    }
     this.active = undefined;
-    this.pending.length = 0;
-    for (const entry of entries) {
+    for (const entry of this.pending) {
       entry.state = 'settled';
       entry.reject(error);
     }
+    this.pending.length = 0;
   }
 
   get hasActive() {

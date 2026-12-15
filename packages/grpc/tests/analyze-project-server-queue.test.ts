@@ -156,6 +156,27 @@ describe('analyze-project request queue', () => {
     });
   });
 
+  it('should report a worker failure only to the active request', async () => {
+    const queue = new AnalysisRequestQueue();
+    const enqueue = () =>
+      acceptedSubmission(
+        queue.enqueue(
+          async () => {},
+          async () => true,
+        ),
+      );
+    const active = enqueue();
+    const pending = enqueue();
+    const error = new Error('worker failure');
+
+    queue.close(error);
+
+    await Promise.all([
+      expect(active.result).rejects.toBe(error),
+      expect(pending.result).rejects.toBeInstanceOf(AnalysisQueueClosedError),
+    ]);
+  });
+
   it('should keep queued analyses blocked until the cancelled active analysis finishes', async () => {
     const activeRelease = createDeferred<void>();
     let pendingStarted = false;

@@ -353,14 +353,38 @@ class BridgeServerImplTest {
   }
 
   @Test
-  void should_throw_if_failed_to_start() {
+  void should_report_exit_code_when_node_exits_before_announcing_port() {
     bridgeServer = createBridgeServer("throw.js", SHORT_STARTUP_TIMEOUT_SECONDS);
 
     assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
       .isInstanceOf(NodeCommandException.class)
-      .hasMessage(
-        "Failed to start the bridge server (" + SHORT_STARTUP_TIMEOUT_SECONDS + "s timeout)"
-      );
+      .hasMessage("The Node.js process exited with code 1 during bridge startup");
+  }
+
+  @Test
+  void should_keep_timeout_when_node_has_not_exited() {
+    bridgeServer = createBridgeServer(START_SERVER_SCRIPT, 0);
+
+    assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("Failed to start the bridge server (0s timeout)");
+  }
+
+  @Test
+  void should_report_exit_code_while_waiting_for_channel() throws Exception {
+    bridgeServer = createUnitBridgeServer();
+    var channel = mock(ManagedChannel.class);
+    when(channel.getState(true)).thenReturn(ConnectivityState.CONNECTING);
+    var command = mock(NodeCommand.class);
+    when(command.isAlive()).thenReturn(false);
+    when(command.waitFor()).thenReturn(7);
+    setPrivateField(bridgeServer, "channel", channel);
+    setPrivateField(bridgeServer, "nodeCommand", command);
+    setPrivateField(bridgeServer, "ownsNodeProcess", true);
+
+    assertThatThrownBy(() -> bridgeServer.waitServerToStart(500))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("The Node.js process exited with code 7 during bridge startup");
   }
 
   @Test
@@ -624,11 +648,9 @@ class BridgeServerImplTest {
   @Test
   void should_throw_special_exception_when_failed_start_server_before() {
     bridgeServer = createBridgeServer("throw.js", SHORT_STARTUP_TIMEOUT_SECONDS);
-    String failedToStartExceptionMessage =
-      "Failed to start the bridge server (" + SHORT_STARTUP_TIMEOUT_SECONDS + "s timeout)";
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig))
       .isInstanceOf(NodeCommandException.class)
-      .hasMessage(failedToStartExceptionMessage);
+      .hasMessage("The Node.js process exited with code 1 during bridge startup");
 
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig)).isInstanceOf(
       ServerAlreadyFailedException.class

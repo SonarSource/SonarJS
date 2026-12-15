@@ -19,7 +19,11 @@ import * as grpc from '@grpc/grpc-js';
 import type { Worker } from 'node:worker_threads';
 import { debug } from '../../shared/src/helpers/logging.js';
 import { handleAnalyzeProjectRequest, type WorkerData } from './analyze-project-handle-request.js';
-import type { LeaseRequest, LeaseResponse } from './analyze-project-server-grpc.js';
+import {
+  type LeaseRequest,
+  type LeaseResponse,
+  toGrpcError,
+} from './analyze-project-server-grpc.js';
 import { logMemoryError } from './analyze-project-memory.js';
 import type {
   AnalyzeProjectIncrementalEvent,
@@ -37,6 +41,7 @@ import {
 } from './analyze-project-server-queue.js';
 
 const WORKER_RESPONSE_TIMEOUT_MS = 15_000;
+const WORKER_FAILURE_SHUTDOWN_TIMEOUT_MS = 1_000;
 
 type HandleRequestInCurrentThread = (
   request: AnalyzeProjectRuntimeRequest,
@@ -55,7 +60,7 @@ type AnalyzeProjectServerLifecycle = {
   scheduleStartupShutdownTimeout: () => void;
   clearStartupShutdownTimeout: () => void;
   requestCancel: () => Promise<boolean>;
-  shutdown: (reason: string) => Promise<void>;
+  shutdown: (reason: string, workerFailure?: grpc.ServiceError) => Promise<void>;
 };
 
 type AnalyzeProjectServerDependencies = {
@@ -248,7 +253,7 @@ export function createLifecycle({
     }
   };
 
-  const shutdown = async (reason: string) => {
+  const shutdown = async (reason: string, workerFailure?: grpc.ServiceError) => {
     if (state.shuttingDown) {
       return;
     }
@@ -258,7 +263,7 @@ export function createLifecycle({
     closeLeaseCall();
     unregisterGarbageCollectionObserver();
     const hadActiveAnalysis = state.analysisQueue.hasActive;
-    state.analysisQueue.close();
+    state.analysisQueue.close(workerFailure);
     await cancelAnalysisOnShutdown(
       handleRequestInCurrentThread,
       newWorkerRequestId,
@@ -267,7 +272,22 @@ export function createLifecycle({
     );
     await closeWorker(worker);
 
-    server.forceShutdown();
+    if (workerFailure && hadActiveAnalysis) {
+      // Let gRPC deliver the failure trailers before closing the connection. A stalled
+      // client must not keep the bridge alive indefinitely.
+      await new Promise<void>(resolve => {
+        const timeout = setTimeout(() => {
+          server.forceShutdown();
+          resolve();
+        }, WORKER_FAILURE_SHUTDOWN_TIMEOUT_MS);
+        server.tryShutdown(() => {
+          clearTimeout(timeout);
+          resolve();
+        });
+      });
+    } else {
+      server.forceShutdown();
+    }
     resolveClosed();
   };
 
@@ -300,12 +320,20 @@ export function attachWorkerLifecycleHandlers(
 
   worker.on('error', error => {
     logMemoryError(error);
-    void lifecycle.shutdown('worker error');
+    const message = error instanceof Error ? error.message : String(error);
+    const failure =
+      error?.code === 'ERR_WORKER_OUT_OF_MEMORY'
+        ? toGrpcError('The Node.js worker ran out of memory', grpc.status.RESOURCE_EXHAUSTED)
+        : toGrpcError(`The Node.js worker failed: ${message}`);
+    void lifecycle.shutdown('worker error', failure);
   });
   worker.on('exit', code => {
     debug(`The worker thread exited with code ${code}`);
     if (!state.shuttingDown) {
-      void lifecycle.shutdown('worker exit');
+      void lifecycle.shutdown(
+        'worker exit',
+        toGrpcError(`The Node.js worker exited with code ${code}`),
+      );
     }
   });
 }

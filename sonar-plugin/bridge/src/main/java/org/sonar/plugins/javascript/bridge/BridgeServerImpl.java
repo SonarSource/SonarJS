@@ -250,10 +250,7 @@ public class BridgeServerImpl implements BridgeServer {
       return false;
     }
     if (ownsNodeProcess) {
-      if (nodeCommand != null && !nodeCommand.isAlive()) {
-        LOG.debug("The Node.js process exited before the analyze-project lease was acquired.");
-        return false;
-      }
+      checkNodeProcessDuringStartup();
       startLease();
       return !leaseTerminated;
     }
@@ -269,6 +266,7 @@ public class BridgeServerImpl implements BridgeServer {
     ConnectivityState state = channel.getState(true);
     try {
       while (state != ConnectivityState.READY) {
+        checkNodeProcessDuringStartup();
         if (state == ConnectivityState.SHUTDOWN) {
           return false;
         }
@@ -340,6 +338,16 @@ public class BridgeServerImpl implements BridgeServer {
     return env;
   }
 
+  private void checkNodeProcessDuringStartup() {
+    if (ownsNodeProcess && nodeCommand != null && !nodeCommand.isAlive()) {
+      int exitCode = nodeCommand.waitFor();
+      nodeCommand = null;
+      throw new NodeCommandException(
+        "The Node.js process exited with code " + exitCode + " during bridge startup"
+      );
+    }
+  }
+
   private boolean waitForBoundPort(
     AtomicInteger startupPort,
     CountDownLatch startupPortReady,
@@ -348,9 +356,7 @@ public class BridgeServerImpl implements BridgeServer {
     long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     try {
       while (startupPort.get() == 0) {
-        if (nodeCommand != null && !nodeCommand.isAlive()) {
-          return false;
-        }
+        checkNodeProcessDuringStartup();
         long remainingNanos = deadlineNanos - System.nanoTime();
         if (remainingNanos <= 0) {
           return false;
