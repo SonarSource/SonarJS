@@ -59,17 +59,18 @@ test('lets a push continue when jq is not installed', () => {
   assert.equal(calls.length, 1);
 });
 
-function runInRepo(miseExit, pushes = 1) {
+function runInRepo(pushes) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'pre-push-'));
   try {
-    // Fake mise: record the call, read "git push", and end the task runs with the given exit code
+    // Fake mise: record the call, read "git push", and end the task runs with the error of the push
     const calls = path.join(dir, 'calls');
+    const error = path.join(dir, 'error');
     writeFileSync(
       path.join(dir, 'mise'),
       `#!/usr/bin/env bash
 echo "$*" >> "${calls}"
 [[ "$*" == *"exec jq"* ]] && echo "git push"
-[[ "$*" == "run -q -c"* && ${miseExit} -ne 0 ]] && { echo "[lint:bridge] error in rule.ts"; echo "[lint:bridge] ERROR task failed"; exit ${miseExit}; }
+[[ "$*" == "run -q -c"* && -s "${error}" ]] && { echo "[lint:bridge] $(cat "${error}")"; echo "[lint:bridge] ERROR task failed"; exit 1; }
 exit 0
 `,
     );
@@ -78,28 +79,27 @@ exit 0
     // Repository with one changed rule
     const repo = path.join(dir, 'repo');
     const rule = path.join(repo, 'packages/analysis/src/jsts/rules/S1234');
-    mkdirSync(rule, { recursive: true });
+    mkdirSync(path.join(rule, 'jest'), { recursive: true });
     mkdirSync(path.join(repo, 'node_modules'));
     const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
     git('init', '-q');
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
     git('update-ref', 'refs/remotes/origin/master', 'HEAD');
-    for (const file of ['rule.ts', 'unit.test.ts', 'cb.test.ts']) {
+    for (const file of ['rule.ts', 'unit.test.ts', 'jest/cb.test.ts']) {
       writeFileSync(path.join(rule, file), '');
     }
 
-    const statuses = [];
-    for (let i = 0; i < pushes; i++) {
-      if (i === 2) writeFileSync(path.join(rule, 'rule.ts'), 'changed');
-      statuses.push(
-        spawnSync('bash', [hook], {
-          cwd: repo,
-          input: '{}',
-          env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
-          encoding: 'utf8',
-        }).status,
-      );
-    }
+    // One hook run for each push, with its error and its code
+    const statuses = pushes.map(push => {
+      writeFileSync(error, push.error ?? '');
+      writeFileSync(path.join(rule, 'rule.ts'), push.code ?? '');
+      return spawnSync('bash', [hook], {
+        cwd: repo,
+        input: '{}',
+        env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
+        encoding: 'utf8',
+      }).status;
+    });
     const runs = readFileSync(calls, 'utf8')
       .trim()
       .split('\n')
@@ -110,16 +110,30 @@ exit 0
   }
 }
 
-test('runs the tests of the changed rules after the other tasks', () => {
-  const { statuses, runs } = runInRepo(0);
+test('runs the tests of the changed rules, also in subfolders, after the other tasks', () => {
+  const { statuses, runs } = runInRepo([{}]);
   assert.deepEqual(statuses, [0]);
   assert.deepEqual(runs, [
     'run -q -c --output prefix lint:bridge',
-    'run -q -c --output prefix test:bridge:files packages/analysis/src/jsts/rules/S1234/cb.test.ts packages/analysis/src/jsts/rules/S1234/unit.test.ts',
+    'run -q -c --output prefix test:bridge:files packages/analysis/src/jsts/rules/S1234/jest/cb.test.ts packages/analysis/src/jsts/rules/S1234/unit.test.ts',
   ]);
 });
 
 test('blocks the same findings on unchanged code only once', () => {
-  const { statuses } = runInRepo(1, 3);
+  const { statuses } = runInRepo([
+    { error: 'error A' },
+    { error: 'error A' },
+    { error: 'error A', code: 'changed' },
+  ]);
   assert.deepEqual(statuses, [2, 0, 2]);
+});
+
+test('blocks a different error, and the same error again after a passing push', () => {
+  const { statuses } = runInRepo([
+    { error: 'error A' },
+    { error: 'error B' },
+    {},
+    { error: 'error B' },
+  ]);
+  assert.deepEqual(statuses, [2, 2, 0, 2]);
 });

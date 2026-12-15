@@ -61,13 +61,14 @@ main() {
   [[ -n "${ready// /}" ]] || return 0
 
   # Run the tasks in parallel, then the tests of the changed rules
-  local args=() output="" status=0 failed rule_tests=""
+  local args=() output="" status=0 failed rule_tests="" last
+  last="$(dirname "$LOG")/last-findings"
   for task in $ready; do [[ "$task" == test:bridge:files ]] || args+=(::: "$task"); done
-  [[ " $ready " == *" test:bridge:files "* ]] && rule_tests=$(sed -nE 's#^(packages/analysis/src/jsts/rules/S[0-9]+)/.*#\1#p' <<<"$changed" | sort -u | while read -r dir; do ls "$dir"/*.test.ts 2>/dev/null; done)
+  [[ " $ready " == *" test:bridge:files "* ]] && rule_tests=$(sed -nE 's#^(packages/analysis/src/jsts/rules/S[0-9]+)/.*#\1#p' <<<"$changed" | sort -u | while read -r dir; do [[ -d "$dir" ]] && find "$dir" -name '*.test.ts'; done | sort)
   [[ ${#args[@]} -gt 0 ]] && { output=$(mise run -q -c --output prefix "${args[@]:1}" 2>&1) || status=1; }
   # shellcheck disable=SC2086 # one argument for each test file
   [[ -n "$rule_tests" ]] && { output+=$'\n'$(mise run -q -c --output prefix test:bridge:files $rule_tests 2>&1) || status=1; }
-  [[ "$status" -eq 0 ]] && { log "pass:$ready"; return 0; }
+  [[ "$status" -eq 0 ]] && { rm -f "$last"; log "pass:$ready"; return 0; }
   failed=$(sed -nE 's/^\[([^]]+)\] (ERROR task failed|exited with status [0-9]+).*/\1/p' <<<"$output" | sort -u)
   [[ -n "$failed" ]] || { log "skip: mise failed with no failed task"; return 0; }
 
@@ -86,9 +87,8 @@ main() {
   [[ "$count" -gt 0 ]] || return 0
 
   # Block the same findings on unchanged code only once
-  local last fingerprint
-  last="$(dirname "$LOG")/last-findings"
-  fingerprint=$({ echo "$findings"; git diff "$base"; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin)
+  local fingerprint
+  fingerprint=$({ echo "$findings"; grep -v duration_ms <<<"$report"; git diff "$base"; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin)
   [[ "$(cat "$last" 2>/dev/null)" == "$fingerprint" ]] && { log "skip: same findings as the last push:$findings"; return 0; }
   echo "$fingerprint" >"$last"
   log "findings:$findings"
