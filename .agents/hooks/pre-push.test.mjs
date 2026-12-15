@@ -121,9 +121,9 @@ test('runs the tests of the changed rules, also in subfolders, after the other t
 
 test('blocks the same findings on unchanged code only once', () => {
   const { statuses } = runInRepo([
-    { error: 'error A' },
-    { error: 'error A' },
-    { error: 'error A', code: 'changed' },
+    { error: 'error A (4.2933ms)' },
+    { error: 'error A (3.8319ms)' },
+    { error: 'error A (3.8319ms)', code: 'changed' },
   ]);
   assert.deepEqual(statuses, [2, 0, 2]);
 });

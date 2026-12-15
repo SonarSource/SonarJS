@@ -88,7 +88,7 @@ main() {
 
   # Block the same findings on unchanged code only once
   local fingerprint
-  fingerprint=$({ echo "$findings"; grep -v duration_ms <<<"$report"; git diff "$base"; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin)
+  fingerprint=$({ echo "$findings"; grep -v duration_ms <<<"$report" | sed -E 's/[0-9]+([.][0-9]+)?ms//g'; git diff "$base"; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin)
   [[ "$(cat "$last" 2>/dev/null)" == "$fingerprint" ]] && { log "skip: same findings as the last push:$findings"; return 0; }
   echo "$fingerprint" >"$last"
   log "findings:$findings"
