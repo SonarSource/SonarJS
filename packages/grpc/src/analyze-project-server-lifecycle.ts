@@ -17,7 +17,7 @@
 
 import * as grpc from '@grpc/grpc-js';
 import type { Worker } from 'node:worker_threads';
-import { debug } from '../../shared/src/helpers/logging.js';
+import { debug, info } from '../../shared/src/helpers/logging.js';
 import { handleAnalyzeProjectRequest, type WorkerData } from './analyze-project-handle-request.js';
 import {
   type LeaseRequest,
@@ -297,6 +297,8 @@ export function createLifecycle({
     }
     clearStartupShutdownTimeout(state);
     state.startupShutdownTimeout = setTimeout(() => {
+      // Java reads this message from stdout even if the gRPC channel is not ready yet.
+      info(`Node.js bridge lease acquisition timed out after ${timeout} ms`);
       void shutdown('lease acquisition timeout');
     }, timeout);
   };

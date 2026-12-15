@@ -359,6 +359,24 @@ class BridgeServerImplTest {
     assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
       .isInstanceOf(NodeCommandException.class)
       .hasMessage("The Node.js process exited with code 1 during bridge startup");
+    assertThat(logTester.logs(WARN)).noneMatch(message ->
+      message.contains(BridgeServerImpl.NODE_TIMEOUT_PROPERTY)
+    );
+  }
+
+  @Test
+  void should_report_lease_timeout_instead_of_process_exit() {
+    bridgeServer = createBridgeServer("leaseTimeout.js", SHORT_STARTUP_TIMEOUT_SECONDS);
+    context.setSettings(new MapSettings().setProperty(BridgeServerImpl.NODE_TIMEOUT_PROPERTY, 250));
+
+    assertThatThrownBy(() ->
+      bridgeServer.startServer(BridgeServerConfig.fromSensorContext(context))
+    )
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("Node.js bridge lease acquisition timed out after 250 ms");
+    assertThat(logTester.logs(WARN)).contains(
+      "Node.js bridge lease acquisition timed out after 250 ms. To allow more time, increase sonar.javascript.node.timeout (in milliseconds)."
+    );
   }
 
   @Test
@@ -368,6 +386,9 @@ class BridgeServerImplTest {
     assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
       .isInstanceOf(NodeCommandException.class)
       .hasMessage("Failed to start the bridge server (0s timeout)");
+    assertThat(logTester.logs(WARN)).noneMatch(message ->
+      message.contains(BridgeServerImpl.NODE_TIMEOUT_PROPERTY)
+    );
   }
 
   @Test
@@ -900,6 +921,26 @@ class BridgeServerImplTest {
       assertThatThrownBy(future::join)
         .isInstanceOf(CompletionException.class)
         .hasCause(streamedFailure);
+    }
+  }
+
+  @Test
+  void should_report_lease_timeout_if_the_channel_closes_after_startup() throws Exception {
+    bridgeServer = createUnitBridgeServer();
+    var stub = mock(AnalyzeProjectServiceGrpc.AnalyzeProjectServiceBlockingStub.class);
+    var message = "Node.js bridge lease acquisition timed out after 15000 ms";
+    setPrivateField(bridgeServer, "leaseTimeoutMessage", message);
+
+    try (
+      MockedStatic<AnalyzeProjectServiceGrpc> mockedGrpc = mockBlockingStub(bridgeServer, stub)
+    ) {
+      when(stub.analyzeProjectUnary(any(AnalyzeProjectRequest.class))).thenThrow(
+        Status.UNAVAILABLE.asRuntimeException()
+      );
+
+      assertThatThrownBy(() ->
+        bridgeServer.analyzeProject(AnalyzeProjectRequest.getDefaultInstance())
+      ).hasMessage(message);
     }
   }
 

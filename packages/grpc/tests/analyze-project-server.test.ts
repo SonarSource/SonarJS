@@ -1288,7 +1288,10 @@ describe('analyze-project gRPC server', () => {
     }
   });
 
-  it('should shut down when the lease is never acquired', async () => {
+  it('should report the timeout and shut down when the lease is never acquired', async ({
+    mock,
+  }) => {
+    const log = mock.method(console, 'log');
     const port = await findOpenPort();
     const { server, serverClosed } = await startAnalyzeProjectServer(
       port,
@@ -1305,6 +1308,9 @@ describe('analyze-project gRPC server', () => {
           throw new Error('Timed out waiting for startup shutdown timeout');
         }),
       ]);
+      expect(log.mock.calls.map(call => call.arguments[0])).toContain(
+        'Node.js bridge lease acquisition timed out after 25 ms',
+      );
     } finally {
       await new Promise<void>(resolve => {
         server.tryShutdown(() => resolve());
