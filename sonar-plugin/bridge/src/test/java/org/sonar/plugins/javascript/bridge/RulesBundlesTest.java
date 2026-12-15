@@ -174,7 +174,7 @@ class RulesBundlesTest {
   }
 
   @Test
-  void deploy_skips_a_bundle_that_cannot_be_extracted() {
+  void deploy_skips_a_bundle_that_cannot_be_extracted_and_removes_what_it_unpacked() {
     TestRulesBundle[] bundle = { new TestRulesBundle("/package.json") };
 
     assertThat(new RulesBundles(bundle).deploy(tempDir)).isEmpty();
@@ -182,6 +182,7 @@ class RulesBundlesTest {
       .singleElement()
       .asString()
       .startsWith("Failed to extract bundle");
+    assertThat(tempDir).isEmptyDirectory();
   }
 
   @Test

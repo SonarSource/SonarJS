@@ -129,8 +129,15 @@ public class RulesBundles {
 
   @CheckForNull
   private static Path deploy(URL bundle, Path target) {
+    Path location;
     try {
-      Path location = Files.createTempDirectory(target, "custom-rules");
+      location = Files.createTempDirectory(target, "custom-rules");
+    } catch (IOException e) {
+      LOG.error("Failed to extract bundle " + bundle, e);
+      return null;
+    }
+    boolean deployed = false;
+    try {
       LOG.debug("Deploying custom rules bundle {} to {}", bundle, location);
       URLConnection connection = bundle.openConnection();
       // Keep the plugin JAR out of the JVM-wide JAR URL cache.
@@ -146,10 +153,16 @@ public class RulesBundles {
           "Failed to deploy bundle " + bundle + ". Didn't find 'package' dir."
         );
       }
+      deleteOnExit(location);
+      deployed = true;
       return deployedBundle.resolve("dist").resolve("rules.js");
     } catch (IOException e) {
       LOG.error("Failed to extract bundle " + bundle, e);
       return null;
+    } finally {
+      if (!deployed) {
+        deleteQuietly(location);
+      }
     }
   }
 
@@ -158,7 +171,7 @@ public class RulesBundles {
     if (jvmDeployLocation == null || !Files.isDirectory(jvmDeployLocation)) {
       try {
         Path location = Files.createTempDirectory("sonarjs-rules-bundles");
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> deleteQuietly(location)));
+        location.toFile().deleteOnExit();
         jvmDeployLocation = location;
       } catch (IOException e) {
         LOG.error("Failed to create the deploy location of the rules bundles", e);
@@ -166,6 +179,17 @@ public class RulesBundles {
       }
     }
     return jvmDeployLocation;
+  }
+
+  /**
+   * Deletes the deployment when the JVM exits. Not a shutdown hook: a hook would keep this class,
+   * and with it the plugin classloader, reachable until then. The JVM deletes in the reverse order
+   * of registration, so registering a directory before its content deletes the content first.
+   */
+  private static void deleteOnExit(Path location) throws IOException {
+    try (Stream<Path> paths = Files.walk(location)) {
+      paths.forEach(path -> path.toFile().deleteOnExit());
+    }
   }
 
   // Visible for testing
