@@ -17,7 +17,11 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import type estree from 'estree';
 import type { JSXAttribute } from 'estree-jsx';
-import { getStaticExpressionValue, unwrapTypeScriptExpression } from './ast.js';
+import {
+  getStaticExpressionValue,
+  isTypeScriptExpressionWrapper,
+  unwrapTypeScriptExpression,
+} from './ast.js';
 
 type ArrayElement = NonNullable<TSESTree.ArrayExpression['elements'][number]>;
 
@@ -203,11 +207,52 @@ export function isArgumentOfRenderingCall(
 
   const { object, property } = parent.callee;
   if (property.name === 'from') {
-    return object.type === 'Identifier' && object.name === 'Array' && parent.arguments[1] === node;
+    return (
+      object.type === 'Identifier' &&
+      object.name === 'Array' &&
+      parent.arguments[0]?.type !== 'SpreadElement' &&
+      parent.arguments[1] === node &&
+      canRenderArrayResult(parent)
+    );
   }
   return (
     (property.name === 'map' || property.name === 'flatMap') && parent.arguments.includes(node)
   );
+}
+
+// Follow the array result through expressions that can pass its elements to the caller.
+function canRenderArrayResult(node: TSESTree.Node): boolean {
+  while (node.parent) {
+    const parent: TSESTree.Node = node.parent;
+    switch (parent.type) {
+      case 'JSXExpressionContainer':
+        return parent.parent.type === 'JSXElement' || parent.parent.type === 'JSXFragment';
+      case 'ReturnStatement':
+        return parent.argument === node;
+      case 'ArrowFunctionExpression':
+        return parent.body === node;
+      case 'ConditionalExpression':
+      case 'LogicalExpression':
+        if (!exclusiveBranchesOf(parent).includes(node)) {
+          return false;
+        }
+        break;
+      case 'SpreadElement':
+        if (parent.parent.type !== 'ArrayExpression') {
+          return false;
+        }
+        break;
+      case 'ArrayExpression':
+      case 'ChainExpression':
+        break;
+      default:
+        if (!isTypeScriptExpressionWrapper(parent) || parent.expression !== node) {
+          return false;
+        }
+    }
+    node = parent;
+  }
+  return false;
 }
 
 /**

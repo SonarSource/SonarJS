@@ -758,6 +758,17 @@ describe('S6819', () => {
           `,
           errors: 2,
         },
+        // A spread can occupy both the input and map callback positions.
+        {
+          code: `
+            <div role="listbox" aria-label="Cities">
+              <div role="group" aria-label="Europe">
+                {Array.from(...[cities, city => city], () => <div role="option">Paris</div>)}
+              </div>
+            </div>
+          `,
+          errors: 2,
+        },
         // True positive: nested listbox option is not owned by outer group
         {
           code: `

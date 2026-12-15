@@ -488,3 +488,22 @@ const otherFrom = (
     {collection.from(items, () => <a href="/page/second">Read more</a>)}
   </div>
 );
+
+// The child expression renders the array length.
+const arrayFromLength = (
+  <div>
+    <a href="/page/1">Next page</a>
+    {Array.from({ length: 5 }, () => <a href="/page/next">Next page</a>).length}
+  </div>
+);
+
+// The conditional passes the array through to the JSX child.
+const conditionalArrayFromMapping = (
+  <div>
+    {[
+      <a href="/section/1">Contents</a>,
+    //^^^^^^^^^^^^^^^^^^^^^> {{Link with the same text or label.}}
+      ready && (Array.from(items, () => <a href="/section/2">Contents</a>)! as JSX.Element[]), // Noncompliant {{Use a distinct text or label, or point to the same target for this link and the one on line 504.}}
+    ]}
+  </div>
+);
