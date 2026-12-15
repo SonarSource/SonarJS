@@ -43,6 +43,6 @@ Export `ARTIFACTORY_ACCESS_TOKEN` before `mise install` to get the npm packages 
 - [Technical documentation](docs/index.md) and its [conventions](docs/documentation-conventions.md)
 - [Build guide](docs/BUILD.md), [CI guide](docs/CI.md) and [development setup](docs/DEV.md)
 - [Rule development guidelines](.claude/rules.md)
-- Agent skills: `.agents/skills/<name>/SKILL.md`. `.claude/skills` links to the same directory. On Windows, turn on Developer Mode before `mise install`: `.claude/skills` is a symbolic link, and `mise install` repairs it when Git wrote it as a text file.
+- Agent skills: `.agents/skills/<name>/SKILL.md`. `.claude/skills` links to the same directory. `.claude/skills` is a symbolic link. On Windows without Developer Mode, Git writes it as a text file, and `mise install` shows a warning. To repair it, turn on Developer Mode, then run `git config core.symlinks true && git checkout -- .claude/skills`.
 - Ownership: [CODEOWNERS](.github/CODEOWNERS)
 - Rule specifications: [RSPEC](https://github.com/SonarSource/rspec)
