@@ -10,6 +10,7 @@ ENV_ERRORS='^\[[^]]+\] npm error code (E401|E403|ENOTFOUND|ECONNREFUSED|ECONNRES
 
 tasks_for() {
   case "$1" in
+    packages/analysis/src/jsts/rules/S[0-9]*/*) echo lint:bridge test:bridge:files ;;
     packages/* | tools/* | typings/* | patches/* | package.json | package-lock.json | knip.json) echo lint:bridge ;;
     .agents/hooks/* | .opencode/plugins/* | .github/tests/* | .github/workflows/build.yml) echo test:ci ;;
     *) ;;
@@ -59,10 +60,14 @@ main() {
   done
   [[ -n "${ready// /}" ]] || return 0
 
-  # Run the tasks in parallel
-  local args=() output failed
-  for task in $ready; do args+=(::: "$task"); done
-  output=$(mise run -q -c --output prefix "${args[@]:1}" 2>&1) && { log "pass:$ready"; return 0; }
+  # Run the tasks in parallel, then the tests of the changed rules
+  local args=() output="" status=0 failed rule_tests=""
+  for task in $ready; do [[ "$task" == test:bridge:files ]] || args+=(::: "$task"); done
+  [[ " $ready " == *" test:bridge:files "* ]] && rule_tests=$(sed -nE 's#^(packages/analysis/src/jsts/rules/S[0-9]+)/.*#\1#p' <<<"$changed" | sort -u | while read -r dir; do ls "$dir"/*.test.ts 2>/dev/null; done)
+  [[ ${#args[@]} -gt 0 ]] && { output=$(mise run -q -c --output prefix "${args[@]:1}" 2>&1) || status=1; }
+  # shellcheck disable=SC2086 # one argument for each test file
+  [[ -n "$rule_tests" ]] && { output+=$'\n'$(mise run -q -c --output prefix test:bridge:files $rule_tests 2>&1) || status=1; }
+  [[ "$status" -eq 0 ]] && { log "pass:$ready"; return 0; }
   failed=$(sed -nE 's/^\[([^]]+)\] (ERROR task failed|exited with status [0-9]+).*/\1/p' <<<"$output" | sort -u)
   [[ -n "$failed" ]] || { log "skip: mise failed with no failed task"; return 0; }
 
@@ -79,6 +84,13 @@ main() {
     [[ "$count" -le "$MAX_TASKS" ]] && report="$report$(tail -n "$MAX_LINES" <<<"$lines")"$'\n'
   done
   [[ "$count" -gt 0 ]] || return 0
+
+  # Block the same findings on unchanged code only once
+  local last fingerprint
+  last="$(dirname "$LOG")/last-findings"
+  fingerprint=$({ echo "$findings"; git diff "$base"; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin)
+  [[ "$(cat "$last" 2>/dev/null)" == "$fingerprint" ]] && { log "skip: same findings as the last push:$findings"; return 0; }
+  echo "$fingerprint" >"$last"
   log "findings:$findings"
   printf '%s\nThe pre-push checks found problems in:%s. Fix them, then push again.\n' "$report" "$findings" >&2
   return "$FINDINGS"

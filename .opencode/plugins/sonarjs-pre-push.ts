@@ -51,7 +51,8 @@ async function runHook(
   const root = await repoRoot(directory);
   return new Promise(resolve => {
     const child = execFile(
-      join(root, '.agents/hooks/pre-push.sh'),
+      'bash',
+      [join(root, '.agents/hooks/pre-push.sh')],
       { cwd: root, encoding: 'utf8', timeout: 900_000 },
       (error, _stdout, stderr) => {
         const code = typeof error?.code === 'number' ? error.code : null;
