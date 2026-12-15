@@ -79,9 +79,10 @@ export class AnalysisRequestQueue {
     });
     const entry: AnalysisQueueEntry = {
       reject,
-      requestCancellation,
       resolve: value => resolve(value as T),
-      run,
+      // Start callbacks immediately and turn synchronous throws into rejected promises.
+      run: async () => run(),
+      requestCancellation: async () => requestCancellation(),
       state: this.active ? 'pending' : 'active',
     };
 
@@ -133,13 +134,7 @@ export class AnalysisRequestQueue {
   private start(entry: AnalysisQueueEntry) {
     entry.state = 'active';
     this.active = entry;
-    let execution: Promise<unknown>;
-    try {
-      execution = entry.run();
-    } catch (error) {
-      execution = Promise.reject(error);
-    }
-    void execution.then(
+    void entry.run().then(
       result => this.complete(entry, () => entry.resolve(result)),
       error => this.complete(entry, () => entry.reject(error)),
     );
@@ -173,12 +168,7 @@ export class AnalysisRequestQueue {
     }
 
     if (!entry.cancellationResult) {
-      let cancellationResult: Promise<boolean>;
-      try {
-        cancellationResult = Promise.resolve(entry.requestCancellation());
-      } catch (error) {
-        cancellationResult = Promise.reject(error);
-      }
+      const cancellationResult = entry.requestCancellation();
       entry.cancellationResult = cancellationResult;
       void cancellationResult.then(
         acknowledged => {

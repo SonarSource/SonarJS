@@ -364,13 +364,14 @@ public class BridgeServerImpl implements BridgeServer {
   ) {
     long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     try {
-      while (startupPort.get() == 0) {
+      boolean portReady = startupPort.get() != 0;
+      while (!portReady) {
         checkNodeProcessDuringStartup();
         long remainingNanos = deadlineNanos - System.nanoTime();
         if (remainingNanos <= 0) {
           return false;
         }
-        startupPortReady.await(
+        portReady = startupPortReady.await(
           Math.min(
             TimeUnit.NANOSECONDS.toMillis(remainingNanos),
             STARTUP_PORT_WAIT_POLL_INTERVAL_MS
@@ -592,6 +593,8 @@ public class BridgeServerImpl implements BridgeServer {
     return new CompletionException(new CancellationException(ANALYSIS_CANCELLED_MESSAGE));
   }
 
+  // Cancel the stream and fail the future with the original cause before rethrowing any Error.
+  @SuppressWarnings("java:S1181")
   private static void handleStreamMessage(
     ProjectAnalysisHandler handler,
     AnalyzeProjectStreamResponse response,
@@ -602,8 +605,7 @@ public class BridgeServerImpl implements BridgeServer {
     } catch (RuntimeException | Error e) {
       // Abort the transport as soon as Java stops consuming the stream. Otherwise the
       // analyzer runtime can keep producing file results after a fail-fast error and buffer
-      // work that nobody will ever read. Errors are included intentionally here because any
-      // unchecked failure means Java stopped consuming the stream and the runtime must stop.
+      // work that nobody will ever read.
       handler.getFuture().completeExceptionally(e);
       analyzeContext.cancel(e);
       throw e;
