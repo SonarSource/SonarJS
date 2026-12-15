@@ -16,10 +16,16 @@
  */
 package com.sonar.javascript.it.plugin.sonarlint.tests;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.BackendCapability.FULL_SYNCHRONIZATION;
+import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.BackendCapability.PROJECT_SYNCHRONIZATION;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -29,7 +35,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.io.TempDir;
-import org.sonar.api.scanner.ResourceFetcher;
+import org.sonarsource.sonarlint.core.SonarQubeClientManager;
 import org.sonarsource.sonarlint.core.analysis.AnalysisSchedulerCache;
 import org.sonarsource.sonarlint.core.analysis.BackendModuleFileSystem;
 import org.sonarsource.sonarlint.core.analysis.SchedulerResetConfiguration;
@@ -38,6 +44,7 @@ import org.sonarsource.sonarlint.core.commons.log.LogOutput;
 import org.sonarsource.sonarlint.core.commons.log.SonarLintLogger;
 import org.sonarsource.sonarlint.core.fs.ClientFileSystemService;
 import org.sonarsource.sonarlint.core.plugin.PluginsService;
+import org.sonarsource.sonarlint.core.plugin.resources.ConnectedResourceFetcher;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidCloseFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidOpenFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidUpdateFileSystemParams;
@@ -46,15 +53,21 @@ import org.sonarsource.sonarlint.core.rpc.protocol.client.issue.RaisedIssueDto;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.ClientFileDto;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.Language;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.TextRangeDto;
+import org.sonarsource.sonarlint.core.storage.StorageService;
 import org.sonarsource.sonarlint.core.test.utils.SonarLintBackendFixture;
 import org.sonarsource.sonarlint.core.test.utils.SonarLintTestRpcServer;
 import org.sonarsource.sonarlint.core.test.utils.junit5.SonarLintTest;
 import org.sonarsource.sonarlint.core.test.utils.junit5.SonarLintTestHarness;
 import org.sonarsource.sonarlint.core.test.utils.plugins.Plugin;
+import org.sonarsource.sonarlint.core.test.utils.server.ServerFixture.AbstractServerBuilder.ServerPluginBuilder;
 
 class SonarLintIntegrationTest {
 
   private static final String CONFIG_SCOPE_ID = "CONFIG_SCOPE_ID";
+  private static final String CONNECTION_ID = "connection";
+  private static final String PROJECT_KEY = "project";
+  private static final String PLUGIN_KEY = "javascript";
+  private static final String PLUGIN_HASH = "javascript-hash";
   private SonarLintBackendFixture.FakeSonarLintRpcClient client;
   private SonarLintTestRpcServer backend;
 
@@ -91,13 +104,32 @@ class SonarLintIntegrationTest {
   }
 
   @SonarLintTest
-  void should_provision_node_from_plugin_resources(
+  void should_provision_node_in_connected_mode(
     SonarLintTestHarness harness,
     @TempDir Path baseDir,
     @TempDir Path workDir
   ) {
     var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
-    initWithFiles(harness, baseDir, file);
+    var server = harness
+      .newFakeSonarQubeServer("2025.1")
+      .withProject(PROJECT_KEY, project ->
+        project.withBranch("main").withFile("foo.ts").withQualityProfile("ts-profile")
+      )
+      .withQualityProfile("ts-profile", profile ->
+        profile.withLanguage("ts").withActiveRule("typescript:S3923", rule -> rule)
+      )
+      .withPlugin(PLUGIN_KEY, SonarLintIntegrationTest::withNodeResources)
+      .start();
+    client = harness.newFakeClient().withInitialFs(CONFIG_SCOPE_ID, baseDir, List.of(file)).build();
+    backend = harness
+      .newBackend()
+      .withExtraEnabledLanguagesInConnectedMode(Language.TS)
+      .withSonarQubeConnection(CONNECTION_ID, server, storage ->
+        storage.withPlugin(PLUGIN_KEY, TestUtils.JAVASCRIPT_PLUGIN_LOCATION, PLUGIN_HASH)
+      )
+      .withBoundConfigScope(CONFIG_SCOPE_ID, CONNECTION_ID, PROJECT_KEY)
+      .withBackendCapability(FULL_SYNCHRONIZATION, PROJECT_SYNCHRONIZATION)
+      .start(client);
 
     var home = workDir.resolve("sonar-home");
     configureNodeProvisioning(workDir, home);
@@ -106,6 +138,12 @@ class SonarLintIntegrationTest {
     assertResults(results ->
       assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
     );
+    server
+      .getMockServer()
+      .verify(1, getRequestedFor(urlPathMatching("/static/javascript/[^/]+/version\\.txt")));
+    server
+      .getMockServer()
+      .verify(1, getRequestedFor(urlPathMatching("/static/javascript/.*\\.xz")));
     assertThat(client.getLogMessages()).contains("Using embedded Node.js runtime.");
     assertThat(client.getLogMessages()).anyMatch(message ->
       message.startsWith("Using Node.js executable: '" + home.resolve("js/node-runtime"))
@@ -113,16 +151,31 @@ class SonarLintIntegrationTest {
   }
 
   private void configureNodeProvisioning(Path workDir, Path home) {
-    // Core still checks the host version when loading a bundled JAR. Start the analysis
-    // with the ZIP resources and no configured Node.js executable.
     var context = backend.getApplicationContext();
+    var connection = context.getBean(StorageService.class).connection(CONNECTION_ID);
+    // Core populates the resource list asynchronously during plugin synchronization.
+    var storedPlugins = await()
+      .atMost(20, TimeUnit.SECONDS)
+      .until(
+        connection.plugins()::getStoredPluginsByKey,
+        plugins ->
+          plugins.containsKey(PLUGIN_KEY) && !plugins.get(PLUGIN_KEY).getStaticResources().isEmpty()
+      );
+    var fetcher = new ConnectedResourceFetcher(
+      CONNECTION_ID,
+      storedPlugins,
+      connection.staticResources(),
+      context.getBean(SonarQubeClientManager.class)
+    );
     var files = context.getBean(ClientFileSystemService.class);
+    // Core requires host Node.js to load the plugin. Reset the scheduler without setNodeJs()
+    // so the analyzer can fetch its own runtime after loading.
     var config = AnalysisSchedulerConfiguration.builder()
       .setWorkDir(workDir)
       .setClientPid(ProcessHandle.current().pid())
       .setFileSystemProvider(scope -> new BackendModuleFileSystem(files, scope))
       .setExtraProperties(Map.of("sonar.userHome", home.toString()))
-      .setResourceFetcher(new PluginResources())
+      .setResourceFetcher(fetcher)
       .build();
     var output = new LogOutput() {
       @Override
@@ -134,29 +187,28 @@ class SonarLintIntegrationTest {
       var scheduler = context
         .getBean(AnalysisSchedulerCache.class)
         .getOrCreateAnalysisScheduler(CONFIG_SCOPE_ID);
-      var plugins = context.getBean(PluginsService.class).getEmbeddedPlugins().plugins();
+      var plugins = context.getBean(PluginsService.class).getPlugins(CONNECTION_ID).plugins();
       scheduler.reset(() -> new SchedulerResetConfiguration(config, plugins));
     });
   }
 
-  private static class PluginResources implements ResourceFetcher {
-
-    @Override
-    public Path fetch(String pluginKey, String resourcePath) {
-      assertThat(pluginKey).isEqualTo("javascript");
-      var resources = Path.of("target/sonar-javascript-plugin/resources");
-      if (!Files.isDirectory(resources)) {
-        resources = Path.of(
-          "../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes"
-        );
+  private static ServerPluginBuilder withNodeResources(ServerPluginBuilder plugin) {
+    plugin.withJarPath(TestUtils.JAVASCRIPT_PLUGIN_LOCATION).withHash(PLUGIN_HASH);
+    var resources = Path.of("target/sonar-javascript-plugin/resources");
+    if (!Files.isDirectory(resources)) {
+      resources = Path.of(
+        "../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes"
+      );
+    }
+    try (var files = Files.walk(resources)) {
+      for (var file : files.filter(Files::isRegularFile).toList()) {
+        var path = resources.relativize(file).toString().replace(File.separatorChar, '/');
+        plugin.withStaticResource(path, Files.readAllBytes(file));
       }
-      return resources.resolve(resourcePath);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-
-    @Override
-    public Path fetchAndExtract(String pluginKey, String resourcePath) {
-      throw new UnsupportedOperationException();
-    }
+    return plugin;
   }
 
   @SonarLintTest

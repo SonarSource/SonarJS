@@ -255,8 +255,9 @@ to select their own API version.
 
 On a fresh checkout, run `npm run rspec:refresh` to generate the rule descriptions before you
 build the plugin JAR and ZIP. Core still needs a compatible host Node.js to load the JAR.
-The provisioning test then starts the IDE analysis engine with an empty runtime cache and
-the Node.js resources from the ZIP.
+The connected-mode test serves the Node.js resources from the ZIP on a local fake SonarQube
+Server. It checks that Core downloads the version file and runtime archive once and that
+SonarJS starts the bridge from a fresh runtime cache.
 
 ```shell
 mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false verify
