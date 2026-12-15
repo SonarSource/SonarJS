@@ -91,6 +91,8 @@ public class BridgeServerImpl implements BridgeServer {
   public static final String SONARJS_EXISTING_NODE_PROCESS_PORT =
     "SONARJS_EXISTING_NODE_PROCESS_PORT";
   private static final String STARTUP_PORT_LOG_PREFIX = "gRPC analyze-project server listening on ";
+  private static final String LEASE_TIMEOUT_LOG_PREFIX =
+    "The JavaScript analyzer could not establish a connection to Node.js within ";
   private static final int STARTUP_PORT_WAIT_POLL_INTERVAL_MS = 100;
   private static final String ANALYSIS_CANCELLED_MESSAGE =
     "Analysis interrupted because the SensorContext is in cancelled state";
@@ -113,6 +115,10 @@ public class BridgeServerImpl implements BridgeServer {
   private ManagedChannel channel;
   private StreamObserver<LeaseRequest> leaseObserver;
   private volatile boolean leaseTerminated;
+
+  @Nullable
+  private volatile String leaseTimeoutMessage;
+
   /**
    * Lease ownership only applies to the analyzer runtime that this JVM starts via {@code server.mjs}.
    * Externally managed runtimes (for example debug sessions attached through
@@ -212,6 +218,7 @@ public class BridgeServerImpl implements BridgeServer {
       );
     }
 
+    leaseTimeoutMessage = null;
     var startupPort = new AtomicInteger();
     var startupPortReady = new CountDownLatch(1);
     LOG.debug("Creating Node.js process to start the bridge server on port {} ", port);
@@ -222,17 +229,14 @@ public class BridgeServerImpl implements BridgeServer {
     );
     nodeCommand.start();
     ownsNodeProcess = true;
+    var timeoutMessage = "Failed to start the bridge server (" + timeoutSeconds + "s timeout)";
     try {
       if (!waitForBoundPort(startupPort, startupPortReady, remainingTimeoutMs(deadlineNanos))) {
-        throw new NodeCommandException(
-          "Failed to start the bridge server (" + timeoutSeconds + "s timeout)"
-        );
+        throw startupException(timeoutMessage);
       }
       openChannel();
       if (!waitServerToStart(remainingTimeoutMs(deadlineNanos))) {
-        throw new NodeCommandException(
-          "Failed to start the bridge server (" + timeoutSeconds + "s timeout)"
-        );
+        throw startupException(timeoutMessage);
       }
       serverHasStarted();
     } catch (RuntimeException e) {
@@ -250,10 +254,7 @@ public class BridgeServerImpl implements BridgeServer {
       return false;
     }
     if (ownsNodeProcess) {
-      if (nodeCommand != null && !nodeCommand.isAlive()) {
-        LOG.debug("The Node.js process exited before the analyze-project lease was acquired.");
-        return false;
-      }
+      checkNodeProcessDuringStartup();
       startLease();
       return !leaseTerminated;
     }
@@ -269,6 +270,7 @@ public class BridgeServerImpl implements BridgeServer {
     ConnectivityState state = channel.getState(true);
     try {
       while (state != ConnectivityState.READY) {
+        checkNodeProcessDuringStartup();
         if (state == ConnectivityState.SHUTDOWN) {
           return false;
         }
@@ -340,6 +342,21 @@ public class BridgeServerImpl implements BridgeServer {
     return env;
   }
 
+  private NodeCommandException startupException(String fallbackMessage) {
+    var timeout = leaseTimeoutMessage;
+    return new NodeCommandException(timeout != null ? timeout : fallbackMessage);
+  }
+
+  private void checkNodeProcessDuringStartup() {
+    if (ownsNodeProcess && nodeCommand != null && !nodeCommand.isAlive()) {
+      int exitCode = nodeCommand.waitFor();
+      nodeCommand = null;
+      throw startupException(
+        "The Node.js process exited with code " + exitCode + " during bridge startup"
+      );
+    }
+  }
+
   private boolean waitForBoundPort(
     AtomicInteger startupPort,
     CountDownLatch startupPortReady,
@@ -347,15 +364,14 @@ public class BridgeServerImpl implements BridgeServer {
   ) {
     long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     try {
-      while (startupPort.get() == 0) {
-        if (nodeCommand != null && !nodeCommand.isAlive()) {
-          return false;
-        }
+      boolean portReady = startupPort.get() != 0;
+      while (!portReady) {
+        checkNodeProcessDuringStartup();
         long remainingNanos = deadlineNanos - System.nanoTime();
         if (remainingNanos <= 0) {
           return false;
         }
-        startupPortReady.await(
+        portReady = startupPortReady.await(
           Math.min(
             TimeUnit.NANOSECONDS.toMillis(remainingNanos),
             STARTUP_PORT_WAIT_POLL_INTERVAL_MS
@@ -534,7 +550,10 @@ public class BridgeServerImpl implements BridgeServer {
     return builder.build();
   }
 
-  private static IllegalStateException unresponsiveServerException(Exception e) {
+  private IllegalStateException unresponsiveServerException(Exception e) {
+    if (leaseTimeoutMessage != null) {
+      return new IllegalStateException(leaseTimeoutMessage, e);
+    }
     return new IllegalStateException(
       "The bridge server is unresponsive. It might be because you don't have enough memory, so please go see the troubleshooting section: " +
         "https://docs.sonarsource.com/sonarqube-server/latest/analyzing-source-code/languages/javascript-typescript-css/#slow-or-unresponsive-analysis",
@@ -542,7 +561,7 @@ public class BridgeServerImpl implements BridgeServer {
     );
   }
 
-  private static IllegalStateException analyzeProjectException(StatusRuntimeException e) {
+  private IllegalStateException analyzeProjectException(StatusRuntimeException e) {
     return switch (e.getStatus().getCode()) {
       case INVALID_ARGUMENT, INTERNAL, RESOURCE_EXHAUSTED -> new IllegalStateException(
         runtimeErrorMessage(e),
@@ -574,6 +593,8 @@ public class BridgeServerImpl implements BridgeServer {
     return new CompletionException(new CancellationException(ANALYSIS_CANCELLED_MESSAGE));
   }
 
+  // Cancel the stream and fail the future with the original cause before rethrowing any Error.
+  @SuppressWarnings("java:S1181")
   private static void handleStreamMessage(
     ProjectAnalysisHandler handler,
     AnalyzeProjectStreamResponse response,
@@ -584,8 +605,7 @@ public class BridgeServerImpl implements BridgeServer {
     } catch (RuntimeException | Error e) {
       // Abort the transport as soon as Java stops consuming the stream. Otherwise the
       // analyzer runtime can keep producing file results after a fail-fast error and buffer
-      // work that nobody will ever read. Errors are included intentionally here because any
-      // unchecked failure means Java stopped consuming the stream and the runtime must stop.
+      // work that nobody will ever read.
       handler.getFuture().completeExceptionally(e);
       analyzeContext.cancel(e);
       throw e;
@@ -662,6 +682,7 @@ public class BridgeServerImpl implements BridgeServer {
       stopNodeCommand(false);
     }
     port = 0;
+    leaseTimeoutMessage = null;
     status = Status.NOT_STARTED;
     ownsNodeProcess = false;
   }
@@ -864,7 +885,7 @@ public class BridgeServerImpl implements BridgeServer {
     }
   }
 
-  private static class StartupLogOutputConsumer implements Consumer<String> {
+  private class StartupLogOutputConsumer implements Consumer<String> {
 
     private final Consumer<String> delegate;
     private final AtomicInteger startupPort;
@@ -882,6 +903,15 @@ public class BridgeServerImpl implements BridgeServer {
 
     @Override
     public void accept(String message) {
+      if (message.startsWith(LEASE_TIMEOUT_LOG_PREFIX)) {
+        leaseTimeoutMessage = message;
+        LOG.warn(
+          "{}. To increase this timeout, set {} to a higher value (in milliseconds).",
+          message,
+          NODE_TIMEOUT_PROPERTY
+        );
+        return;
+      }
       delegate.accept(message);
       var parsedStartupPort = extractStartupPort(message);
       if (parsedStartupPort != null) {
