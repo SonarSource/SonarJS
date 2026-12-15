@@ -99,6 +99,10 @@ public class StylelintReportSensor implements Sensor {
         new InputStreamReader(bomInputStream, charsetName),
         IssuesPerFile[].class
       );
+      if (issues == null) {
+        LOG.warn("Skipping empty or null Stylelint report {}", report.getAbsoluteFile());
+        return;
+      }
       for (IssuesPerFile issuesPerFile : issues) {
         InputFile inputFile = getInputFile(context, issuesPerFile.source);
         if (inputFile != null) {
