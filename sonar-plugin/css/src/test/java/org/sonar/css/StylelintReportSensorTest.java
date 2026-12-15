@@ -22,6 +22,7 @@ import static org.sonar.css.StylelintReportSensor.STYLELINT_REPORT_PATHS;
 import java.io.File;
 import java.io.FileWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Iterator;
@@ -190,6 +191,22 @@ class StylelintReportSensorTest {
     setReport(new File(BASE_DIR, "report.json").getAbsolutePath());
     stylelintReportSensor.execute(context);
     assertThat(context.allExternalIssues()).hasSize(2);
+  }
+
+  @Test
+  void should_skip_empty_and_null_reports_and_import_the_next_report() throws Exception {
+    Path emptyReport = Files.createFile(tmpDir.resolve("empty.json"));
+    Path nullReport = Files.writeString(tmpDir.resolve("null.json"), "null");
+    Path emptyArray = Files.writeString(tmpDir.resolve("empty-array.json"), "[]");
+    setReport(emptyReport + "," + nullReport + "," + emptyArray + ",report.json");
+
+    stylelintReportSensor.execute(context);
+
+    assertThat(context.allExternalIssues()).hasSize(2);
+    assertThat(logTester.logs(Level.WARN)).containsExactlyInAnyOrder(
+      "Skipping empty or null Stylelint report " + emptyReport,
+      "Skipping empty or null Stylelint report " + nullReport
+    );
   }
 
   @Test
