@@ -1,3 +1,8 @@
+---
+title: 'Gitar review and merge policy'
+description: 'The Gitar review, approval and merge policy of the repository.'
+---
+
 # Gitar review and merge policy
 
 SonarJS keeps approval, merge, and risk criteria in `.gitar/config/`. Review guidance is in

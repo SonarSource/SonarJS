@@ -1,3 +1,8 @@
+---
+title: 'SonarJS CI Reference'
+description: 'The jobs, caches and artifacts of the main GitHub Actions pipeline in build.yml.'
+---
+
 # SonarJS CI Reference
 
 This document explains the main GitHub Actions pipeline in

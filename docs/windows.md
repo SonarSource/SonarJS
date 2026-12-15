@@ -1,3 +1,8 @@
+---
+title: 'Tips for windows users'
+description: 'Tips to build SonarJS on Windows.'
+---
+
 # Tips for windows users
 
 Read below if you are building SonarJS on Windows.

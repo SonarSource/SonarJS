@@ -11,7 +11,7 @@ failures, or decide whether Peach blocks a SonarJS release.
 - Workflow file: `main-analysis.yml`
 - Branch: `js-ts-css-html`
 - Classification guide: `docs/peach-main-analysis.md`
-- Canonical issue-history helper: `.claude/skills/peach-check/peach-issue-history.js`
+- Canonical issue-history helper: `.agents/skills/peach-check/peach-issue-history.js`
 
 This skill fetches the target run, collects failed jobs, runs an analysis-consistency check across
 successful project scans to verify that the current Peach state is materially consistent with
@@ -74,7 +74,7 @@ Use the helper script to fetch the Peach run jobs and materialize the working se
 rest of the workflow:
 
 ```bash
-node .claude/skills/peach-check/peach-run-jobs.js RUN_ID target
+node .agents/skills/peach-check/peach-run-jobs.js RUN_ID target
 ```
 
 The script calls `gh api "repos/SonarSource/peachee-js/actions/runs/RUN_ID/jobs?per_page=100"`
@@ -150,7 +150,7 @@ successful project both:
 The helper uses recent SonarQube history as the baseline:
 
 ```bash
-node .claude/skills/peach-check/peach-issue-history.js \
+node .agents/skills/peach-check/peach-issue-history.js \
   target/project-jobs.json \
   "${PEACHEE_ROOT}" \
   target/peach-issue-history.json
