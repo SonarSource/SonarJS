@@ -3,5 +3,5 @@ extends = "doctor-check"
 vars = { check = 'node --version' }
 
 ["test:ci"]
-description = "Test the CI cache recovery conditions"
-run = "node --test .github/tests/cache-restore.test.mjs"
+description = "Test the CI cache recovery conditions and the agent pre-push hooks"
+run = "node --test .github/tests/cache-restore.test.mjs .agents/hooks/pre-push.test.mjs .agents/hooks/opencode-pre-push.test.mjs"
