@@ -19,6 +19,12 @@ vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }
 description = "Compile and run the analysis server unit tests"
 run = ["npm run generate-meta", "npm run bridge:compile", "npm run bridge:test:js"]
 
+["test:bridge:files"]
+description = "Run the given analysis server test files with tsx, without a full compile"
+usage = 'arg "<file>" var=#true help="Test file, for example packages/analysis/src/jsts/rules/S1172/unit.test.ts"'
+shell = "bash -c"
+run = 'npx tsx --tsconfig packages/tsconfig.test.json --test ${usage_file}'
+
 ["doctor:coverage:bridge"]
 extends = "doctor-check"
 vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
