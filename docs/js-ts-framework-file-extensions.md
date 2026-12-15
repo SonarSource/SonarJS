@@ -1,3 +1,8 @@
+---
+title: 'JavaScript/TypeScript Framework File Extensions'
+description: 'A list of the JavaScript and TypeScript file extensions of frameworks and template engines.'
+---
+
 # JavaScript/TypeScript Framework File Extensions
 
 A comprehensive list of all JavaScript/TypeScript file extensions from frameworks and template engines in the ecosystem.

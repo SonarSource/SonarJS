@@ -1,3 +1,8 @@
+---
+title: 'SonarQube ↔ SonarJS Version Matrix'
+description: 'The SonarJS plugin version that each SonarQube version bundles.'
+---
+
 # SonarQube ↔ SonarJS Version Matrix
 
 This document maps SonarQube versions to their bundled SonarJS plugin versions.

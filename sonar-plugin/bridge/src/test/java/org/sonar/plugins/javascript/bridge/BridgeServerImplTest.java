@@ -353,14 +353,62 @@ class BridgeServerImplTest {
   }
 
   @Test
-  void should_throw_if_failed_to_start() {
+  void should_report_exit_code_when_node_exits_before_announcing_port() {
     bridgeServer = createBridgeServer("throw.js", SHORT_STARTUP_TIMEOUT_SECONDS);
 
     assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
       .isInstanceOf(NodeCommandException.class)
+      .hasMessage("The Node.js process exited with code 1 during bridge startup");
+    assertThat(logTester.logs(WARN)).noneMatch(message ->
+      message.contains(BridgeServerImpl.NODE_TIMEOUT_PROPERTY)
+    );
+  }
+
+  @Test
+  void should_report_lease_timeout_instead_of_process_exit() {
+    bridgeServer = createBridgeServer("leaseTimeout.js", SHORT_STARTUP_TIMEOUT_SECONDS);
+    context.setSettings(new MapSettings().setProperty(BridgeServerImpl.NODE_TIMEOUT_PROPERTY, 250));
+
+    assertThatThrownBy(() ->
+      bridgeServer.startServer(BridgeServerConfig.fromSensorContext(context))
+    )
+      .isInstanceOf(NodeCommandException.class)
       .hasMessage(
-        "Failed to start the bridge server (" + SHORT_STARTUP_TIMEOUT_SECONDS + "s timeout)"
+        "The JavaScript analyzer could not establish a connection to Node.js within 250 ms"
       );
+    assertThat(logTester.logs(WARN)).contains(
+      "The JavaScript analyzer could not establish a connection to Node.js within 250 ms. " +
+        "To increase this timeout, set sonar.javascript.node.timeout to a higher value (in milliseconds)."
+    );
+  }
+
+  @Test
+  void should_keep_timeout_when_node_has_not_exited() {
+    bridgeServer = createBridgeServer(START_SERVER_SCRIPT, 0);
+
+    assertThatThrownBy(() -> bridgeServer.startServer(serverConfig))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("Failed to start the bridge server (0s timeout)");
+    assertThat(logTester.logs(WARN)).noneMatch(message ->
+      message.contains(BridgeServerImpl.NODE_TIMEOUT_PROPERTY)
+    );
+  }
+
+  @Test
+  void should_report_exit_code_while_waiting_for_channel() throws Exception {
+    bridgeServer = createUnitBridgeServer();
+    var channel = mock(ManagedChannel.class);
+    when(channel.getState(true)).thenReturn(ConnectivityState.CONNECTING);
+    var command = mock(NodeCommand.class);
+    when(command.isAlive()).thenReturn(false);
+    when(command.waitFor()).thenReturn(7);
+    setPrivateField(bridgeServer, "channel", channel);
+    setPrivateField(bridgeServer, "nodeCommand", command);
+    setPrivateField(bridgeServer, "ownsNodeProcess", true);
+
+    assertThatThrownBy(() -> bridgeServer.waitServerToStart(500))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("The Node.js process exited with code 7 during bridge startup");
   }
 
   @Test
@@ -624,11 +672,9 @@ class BridgeServerImplTest {
   @Test
   void should_throw_special_exception_when_failed_start_server_before() {
     bridgeServer = createBridgeServer("throw.js", SHORT_STARTUP_TIMEOUT_SECONDS);
-    String failedToStartExceptionMessage =
-      "Failed to start the bridge server (" + SHORT_STARTUP_TIMEOUT_SECONDS + "s timeout)";
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig))
       .isInstanceOf(NodeCommandException.class)
-      .hasMessage(failedToStartExceptionMessage);
+      .hasMessage("The Node.js process exited with code 1 during bridge startup");
 
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig)).isInstanceOf(
       ServerAlreadyFailedException.class
@@ -878,6 +924,27 @@ class BridgeServerImplTest {
       assertThatThrownBy(future::join)
         .isInstanceOf(CompletionException.class)
         .hasCause(streamedFailure);
+    }
+  }
+
+  @Test
+  void should_report_lease_timeout_if_the_channel_closes_after_startup() throws Exception {
+    bridgeServer = createUnitBridgeServer();
+    var stub = mock(AnalyzeProjectServiceGrpc.AnalyzeProjectServiceBlockingStub.class);
+    var message =
+      "The JavaScript analyzer could not establish a connection to Node.js within 15000 ms";
+    setPrivateField(bridgeServer, "leaseTimeoutMessage", message);
+
+    try (
+      MockedStatic<AnalyzeProjectServiceGrpc> mockedGrpc = mockBlockingStub(bridgeServer, stub)
+    ) {
+      when(stub.analyzeProjectUnary(any(AnalyzeProjectRequest.class))).thenThrow(
+        Status.UNAVAILABLE.asRuntimeException()
+      );
+
+      assertThatThrownBy(() ->
+        bridgeServer.analyzeProject(AnalyzeProjectRequest.getDefaultInstance())
+      ).hasMessage(message);
     }
   }
 

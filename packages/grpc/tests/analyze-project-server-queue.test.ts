@@ -68,6 +68,29 @@ describe('analyze-project request queue', () => {
     }
   });
 
+  it('should start the next analysis after a synchronous failure', async () => {
+    const queue = new AnalysisRequestQueue();
+    const failure = new Error('Analysis failed');
+    const first = acceptedSubmission(
+      queue.enqueue(
+        () => {
+          throw failure;
+        },
+        async () => true,
+      ),
+    );
+    const next = acceptedSubmission(
+      queue.enqueue(
+        async () => 'done',
+        async () => true,
+      ),
+    );
+
+    expect(queue.pendingCount).toBe(1);
+    await expect(first.result).rejects.toBe(failure);
+    await expect(next.result).resolves.toBe('done');
+  });
+
   it('should remove a transport-cancelled pending analysis', async () => {
     const activeRelease = createDeferred<void>();
     let pendingStarted = false;
@@ -156,6 +179,27 @@ describe('analyze-project request queue', () => {
     });
   });
 
+  it('should report a worker failure only to the active request', async () => {
+    const queue = new AnalysisRequestQueue();
+    const enqueue = () =>
+      acceptedSubmission(
+        queue.enqueue(
+          async () => {},
+          async () => true,
+        ),
+      );
+    const active = enqueue();
+    const pending = enqueue();
+    const error = new Error('worker failure');
+
+    queue.close(error);
+
+    await Promise.all([
+      expect(active.result).rejects.toBe(error),
+      expect(pending.result).rejects.toBeInstanceOf(AnalysisQueueClosedError),
+    ]);
+  });
+
   it('should keep queued analyses blocked until the cancelled active analysis finishes', async () => {
     const activeRelease = createDeferred<void>();
     let pendingStarted = false;
@@ -242,36 +286,42 @@ describe('analyze-project request queue', () => {
     expect(cancellationRequests).toBe(2);
   });
 
-  it('should retry active cancellation after signaling fails', async () => {
-    const activeRelease = createDeferred<void>();
-    let cancellationRequests = 0;
-    const queue = new AnalysisRequestQueue();
-    const active = acceptedSubmission(
-      queue.enqueue(
-        () => activeRelease.promise,
-        async () => {
-          cancellationRequests += 1;
-          if (cancellationRequests === 1) {
-            throw new Error('Cancellation signal failed');
-          }
-          return true;
-        },
-      ),
-    );
+  for (const failure of ['synchronous', 'promise']) {
+    it(`should retry active cancellation after a ${failure} failure`, async () => {
+      const activeRelease = createDeferred<void>();
+      let cancellationRequests = 0;
+      const queue = new AnalysisRequestQueue();
+      const active = acceptedSubmission(
+        queue.enqueue(
+          () => activeRelease.promise,
+          () => {
+            cancellationRequests += 1;
+            if (cancellationRequests === 1) {
+              const error = new Error('Cancellation signal failed');
+              if (failure === 'synchronous') {
+                throw error;
+              }
+              return Promise.reject(error);
+            }
+            return Promise.resolve(true);
+          },
+        ),
+      );
 
-    const firstCancellation = queue.cancelActiveAnalysis();
-    expect(firstCancellation.active).toBe(true);
-    if (firstCancellation.active) {
-      await expect(firstCancellation.result).rejects.toThrow('Cancellation signal failed');
-    }
-    const secondCancellation = queue.cancelActiveAnalysis();
-    expect(secondCancellation.active).toBe(true);
-    if (secondCancellation.active) {
-      await expect(secondCancellation.result).resolves.toBe(true);
-    }
+      const firstCancellation = queue.cancelActiveAnalysis();
+      expect(firstCancellation.active).toBe(true);
+      if (firstCancellation.active) {
+        await expect(firstCancellation.result).rejects.toThrow('Cancellation signal failed');
+      }
+      const secondCancellation = queue.cancelActiveAnalysis();
+      expect(secondCancellation.active).toBe(true);
+      if (secondCancellation.active) {
+        await expect(secondCancellation.result).resolves.toBe(true);
+      }
 
-    activeRelease.resolve();
-    await active.result;
-    expect(cancellationRequests).toBe(2);
-  });
+      activeRelease.resolve();
+      await active.result;
+      expect(cancellationRequests).toBe(2);
+    });
+  }
 });

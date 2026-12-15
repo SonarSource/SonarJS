@@ -1,3 +1,8 @@
+---
+title: 'SonarQube Sensor Cache'
+description: 'How the SonarQube plugin cache API works and how SonarJS uses it.'
+---
+
 # SonarQube Sensor Cache
 
 This section documents how SonarQube's plugin cache API works and how SonarJS uses it.

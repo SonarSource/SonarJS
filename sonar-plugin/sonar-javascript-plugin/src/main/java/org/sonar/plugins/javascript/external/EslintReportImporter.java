@@ -137,23 +137,29 @@ public class EslintReportImporter {
         FileWithMessages[].class
       );
 
+      if (filesWithMessages == null) {
+        LOG.warn("Skipping empty or null ESLint report {}", report.reportFile().getAbsoluteFile());
+        return results;
+      }
+
       for (FileWithMessages fileWithMessages : filesWithMessages) {
         InputFile inputFile = getInputFile(context, fileWithMessages.filePath, report.baseDir());
-        if (inputFile != null) {
-          var externalIssuesForFile = new ArrayList<ExternalIssue>();
-          for (EslintError eslintError : fileWithMessages.messages) {
-            if (eslintError.ruleId == null) {
-              LOG.warn(
-                "Parse error issue from ESLint will not be imported, file {}",
-                inputFile.uri()
-              );
-            } else {
-              externalIssuesForFile.add(createIssue(eslintError, inputFile));
-            }
+        if (inputFile == null) {
+          continue;
+        }
+        var externalIssuesForFile = new ArrayList<ExternalIssue>();
+        for (EslintError eslintError : fileWithMessages.messages) {
+          if (eslintError.ruleId == null) {
+            LOG.warn(
+              "Parse error issue from ESLint will not be imported, file {}",
+              inputFile.uri()
+            );
+          } else {
+            externalIssuesForFile.add(createIssue(eslintError, inputFile));
           }
-          if (!externalIssuesForFile.isEmpty()) {
-            results.put(inputFile.absolutePath(), externalIssuesForFile);
-          }
+        }
+        if (!externalIssuesForFile.isEmpty()) {
+          results.put(inputFile.absolutePath(), externalIssuesForFile);
         }
       }
     } catch (IOException | JsonSyntaxException e) {

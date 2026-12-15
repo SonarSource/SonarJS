@@ -1,3 +1,8 @@
+---
+title: 'File Stores'
+description: 'The long-lived file stores of the analyzer and when each store recomputes its state.'
+---
+
 # File Stores
 
 The file stores are long-lived analyzer caches that separate source-file selection from project-helper discovery.

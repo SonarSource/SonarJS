@@ -30,6 +30,7 @@ import {
   analyzeProjectServerInternals,
   startAnalyzeProjectServer,
 } from '../src/analyze-project-server.js';
+import { toGrpcError } from '../src/analyze-project-server-grpc.js';
 import { createServerState } from '../src/analyze-project-server-lifecycle.js';
 import { createAnalyzeProjectWorker } from '../src/analyze-project-worker/create-worker.js';
 import { sonarjs as analyzeProjectProto } from '../src/proto/analyze-project.js';
@@ -1287,7 +1288,10 @@ describe('analyze-project gRPC server', () => {
     }
   });
 
-  it('should shut down when the lease is never acquired', async () => {
+  it('should report the timeout and shut down when the lease is never acquired', async ({
+    mock,
+  }) => {
+    const log = mock.method(console, 'log');
     const port = await findOpenPort();
     const { server, serverClosed } = await startAnalyzeProjectServer(
       port,
@@ -1304,12 +1308,42 @@ describe('analyze-project gRPC server', () => {
           throw new Error('Timed out waiting for startup shutdown timeout');
         }),
       ]);
+      expect(log.mock.calls.map(call => call.arguments[0])).toContain(
+        'The JavaScript analyzer could not establish a connection to Node.js within 25 ms',
+      );
     } finally {
       await new Promise<void>(resolve => {
         server.tryShutdown(() => resolve());
       });
     }
   });
+
+  for (const { error, code, details } of [
+    {
+      error: Object.assign(new Error('heap limit'), { code: 'ERR_WORKER_OUT_OF_MEMORY' }),
+      code: grpc.status.RESOURCE_EXHAUSTED,
+      details: 'The Node.js worker ran out of memory',
+    },
+    {
+      error: new Error('unexpected failure'),
+      code: grpc.status.INTERNAL,
+      details: 'The Node.js worker failed: unexpected failure',
+    },
+  ]) {
+    it(`should preserve the cause when the worker fails mid-stream: ${error.message}`, async () => {
+      const worker = new FakeWorker(message => {
+        if (message.type === 'analyze-stream') {
+          worker.emitMessage({ type: 'event', requestId: message.requestId, response: {} });
+        }
+      });
+
+      await withAnalyzeProjectServer(worker as unknown as Worker, async client => {
+        const call = client.startAnalyzeProject(createAnalyzeProjectRequest());
+        call.once('data', () => worker.emitFailure(error));
+        await expect(client.readAnalyzeProject(call)).rejects.toMatchObject({ code, details });
+      });
+    });
+  }
 
   it('should fail unary requests when the worker exits before responding', async () => {
     const worker = new FakeWorker(message => {
@@ -1321,8 +1355,8 @@ describe('analyze-project gRPC server', () => {
     await withAnalyzeProjectServer(worker as unknown as Worker, async client => {
       await expect(client.analyzeProjectUnary(createAnalyzeProjectRequest())).rejects.toMatchObject(
         {
-          code: grpc.status.CANCELLED,
-          details: 'Call cancelled',
+          code: grpc.status.INTERNAL,
+          details: 'The Node.js worker exited with code 2',
         },
       );
     });
@@ -1448,6 +1482,28 @@ describe('analyze-project gRPC server', () => {
     expect(unregisterCalls).toBe(1);
     expect(state.leaseCall).toBeNull();
     expect(state.startupShutdownTimeout).toBeNull();
+  });
+
+  it('should force shutdown if the worker failure cannot be delivered', async ({ mock }) => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const draining = createDeferred<void>();
+    const forceShutdown = mock.fn();
+    const lifecycle = analyzeProjectServerInternals.createLifecycle({
+      handleRequestInCurrentThread: async () => ({ result: undefined, type: 'success' }),
+      newWorkerRequestId: () => 'request-1',
+      resolveClosed: () => {},
+      server: { tryShutdown: draining.resolve, forceShutdown } as unknown as grpc.Server,
+      state: createUnitServerState({ activeAnalysis: true }),
+      timeout: 0,
+      unregisterGarbageCollectionObserver: () => {},
+    });
+
+    const closed = lifecycle.shutdown('worker error', toGrpcError('worker failed'));
+    await draining.promise;
+    expect(forceShutdown.mock.callCount()).toBe(0);
+    mock.timers.tick(1_000);
+    await closed;
+    expect(forceShutdown.mock.callCount()).toBe(1);
   });
 
   it('should tolerate worker shutdown failures', async () => {
