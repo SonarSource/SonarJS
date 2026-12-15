@@ -15,10 +15,10 @@ Run `mise install` to install the tools and the npm packages. Use `mise run doct
 
 Run the smallest `mise` check that covers the files you changed. CI runs the same tasks. List them with `mise tasks`.
 
-- `packages/`: `mise run test:bridge` and `mise run lint:bridge`. `mise run build:bridge` compiles without tests.
+- `packages/`: `mise run test:bridge` and `mise run lint:bridge`. `mise run build:bridge` compiles without tests. `mise run test:bridge:files <file>...` runs only the given test files.
 - `sonar-plugin/`: `mise run build:plugin`. It also installs the plugin in the local Maven repository for the integration tests.
 - ESLint plugin: `mise run build:eslint-plugin`, then `mise run test:eslint-plugin`.
-- `its/plugin/`: `mise run test:its:fast` or `mise run test:its:plugin`, after `mise run build:plugin`.
+- `its/plugin/`: `mise run test:its:fast` or `mise run test:its:plugin`, after `mise run build:plugin`. `its/plugin/sonarlint-tests/`: `mise run test:its:sonarlint`, after `mise run build:plugin`.
 - `packages/ruling/`: `mise run test:ruling:bridge`. `its/ruling/`: `mise run test:ruling:plugin`, after `mise run build:plugin`.
 - `.github/`: `mise run test:ci`.
 
