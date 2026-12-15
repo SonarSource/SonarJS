@@ -373,9 +373,12 @@ class BridgeServerImplTest {
       bridgeServer.startServer(BridgeServerConfig.fromSensorContext(context))
     )
       .isInstanceOf(NodeCommandException.class)
-      .hasMessage("Node.js bridge lease acquisition timed out after 250 ms");
+      .hasMessage(
+        "The JavaScript analyzer could not establish a connection to Node.js within 250 ms"
+      );
     assertThat(logTester.logs(WARN)).contains(
-      "Node.js bridge lease acquisition timed out after 250 ms. To allow more time, increase sonar.javascript.node.timeout (in milliseconds)."
+      "The JavaScript analyzer could not establish a connection to Node.js within 250 ms. " +
+        "To increase this timeout, set sonar.javascript.node.timeout to a higher value (in milliseconds)."
     );
   }
 
@@ -928,7 +931,8 @@ class BridgeServerImplTest {
   void should_report_lease_timeout_if_the_channel_closes_after_startup() throws Exception {
     bridgeServer = createUnitBridgeServer();
     var stub = mock(AnalyzeProjectServiceGrpc.AnalyzeProjectServiceBlockingStub.class);
-    var message = "Node.js bridge lease acquisition timed out after 15000 ms";
+    var message =
+      "The JavaScript analyzer could not establish a connection to Node.js within 15000 ms";
     setPrivateField(bridgeServer, "leaseTimeoutMessage", message);
 
     try (

@@ -1309,7 +1309,7 @@ describe('analyze-project gRPC server', () => {
         }),
       ]);
       expect(log.mock.calls.map(call => call.arguments[0])).toContain(
-        'Node.js bridge lease acquisition timed out after 25 ms',
+        'The JavaScript analyzer could not establish a connection to Node.js within 25 ms',
       );
     } finally {
       await new Promise<void>(resolve => {

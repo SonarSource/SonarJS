@@ -92,7 +92,7 @@ public class BridgeServerImpl implements BridgeServer {
     "SONARJS_EXISTING_NODE_PROCESS_PORT";
   private static final String STARTUP_PORT_LOG_PREFIX = "gRPC analyze-project server listening on ";
   private static final String LEASE_TIMEOUT_LOG_PREFIX =
-    "Node.js bridge lease acquisition timed out after ";
+    "The JavaScript analyzer could not establish a connection to Node.js within ";
   private static final int STARTUP_PORT_WAIT_POLL_INTERVAL_MS = 100;
   private static final String ANALYSIS_CANCELLED_MESSAGE =
     "Analysis interrupted because the SensorContext is in cancelled state";
@@ -906,7 +906,7 @@ public class BridgeServerImpl implements BridgeServer {
       if (message.startsWith(LEASE_TIMEOUT_LOG_PREFIX)) {
         leaseTimeoutMessage = message;
         LOG.warn(
-          "{}. To allow more time, increase {} (in milliseconds).",
+          "{}. To increase this timeout, set {} to a higher value (in milliseconds).",
           message,
           NODE_TIMEOUT_PROPERTY
         );

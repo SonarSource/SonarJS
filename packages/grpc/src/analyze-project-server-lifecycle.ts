@@ -298,7 +298,9 @@ export function createLifecycle({
     clearStartupShutdownTimeout(state);
     state.startupShutdownTimeout = setTimeout(() => {
       // Java reads this message from stdout even if the gRPC channel is not ready yet.
-      info(`Node.js bridge lease acquisition timed out after ${timeout} ms`);
+      info(
+        `The JavaScript analyzer could not establish a connection to Node.js within ${timeout} ms`,
+      );
       void shutdown('lease acquisition timeout');
     }, timeout);
   };

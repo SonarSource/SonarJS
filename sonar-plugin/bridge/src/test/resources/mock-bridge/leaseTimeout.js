@@ -1,3 +1,5 @@
 #!/usr/bin/env node
 
-console.log(`Node.js bridge lease acquisition timed out after ${process.argv.at(-1)} ms`);
+console.log(
+  `The JavaScript analyzer could not establish a connection to Node.js within ${process.argv.at(-1)} ms`,
+);
