@@ -1,0 +1,7 @@
+["doctor:test:ci"]
+extends = "doctor-check"
+vars = { check = 'node --version' }
+
+["test:ci"]
+description = "Test the CI cache recovery conditions"
+run = "node --test .github/tests/cache-restore.test.mjs"

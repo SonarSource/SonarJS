@@ -1,0 +1,46 @@
+["deps:bridge"]
+description = "Install the npm packages of the root package-lock.json"
+depends = ["deps:repox-warn"]
+run = "npm ci --prefer-offline --no-audit --no-fund"
+
+["doctor:build:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["build:bridge"]
+description = "Generate the rule metadata and compile the analysis server and its tests (no tests)"
+run = "npm run bbf"
+
+["doctor:test:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["test:bridge"]
+description = "Compile and run the analysis server unit tests"
+run = ["npm run generate-meta", "npm run bridge:compile", "npm run bridge:test:js"]
+
+["doctor:test:bridge:files"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["test:bridge:files"]
+description = "Generate the rule metadata, then run the given analysis server test files with tsx, without a full compile"
+usage = 'arg "<file>" var=#true help="Test file, for example packages/analysis/src/jsts/rules/S1172/unit.test.ts"'
+shell = "bash -c"
+run = ['npm run generate-meta', 'npx tsx --tsconfig packages/tsconfig.test.json --test ${usage_file}']
+
+["doctor:coverage:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = '{{ vars.npm_ready }}' }
+
+["coverage:bridge"]
+description = "Compile and run the analysis server unit tests with coverage reports in coverage/js"
+run = ["npm run generate-meta", "npm run bridge:compile", "npm run bridge:test:cov"]
+
+["doctor:lint:bridge"]
+extends = "doctor-check"
+vars = { check = 'node --version && npm --version', cache = 'test -x node_modules/.bin/knip' }
+
+["lint:bridge"]
+description = "Find unused files, exports and npm dependencies with knip"
+run = ["npm run bbf", "npx knip --no-gitignore"]

@@ -1,0 +1,1 @@
+//repox.jfrog.io/artifactory/api/npm/npm/:_authToken=${ARTIFACTORY_ACCESS_TOKEN?}
