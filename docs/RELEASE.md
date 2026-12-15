@@ -28,7 +28,7 @@ inputs:
 - optional SQC, SQS, and SQAA integration PRs
 - SQAA artifact name `js`, which maps to the `sonar-js` version in
   `sonar-analysis-as-a-service/gradle/sonar-plugins.versions.toml`
-- SLVS, SLVSCODE, SLE, and SLI integration tickets enabled
+- SLCORE integration ticket enabled (no SLVS, SLVSCODE, SLE, or SLI tickets)
 
 The reusable workflow performs the following steps:
 

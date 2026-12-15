@@ -19,8 +19,17 @@ package org.sonar.plugins.javascript.bridge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.event.Level;
@@ -60,17 +69,48 @@ class RulesBundlesTest {
     assertThat(logTester.logs(Level.DEBUG).get(0)).contains(filename);
   }
 
-  static class TestRulesBundle implements RulesBundle {
-
-    final String bundle;
-
-    TestRulesBundle(String bundle) {
-      this.bundle = bundle;
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void test_deploy_releases_bundle_jar() throws Exception {
+    Path bundleJar = tempDir.resolve("custom-rules.jar");
+    String bundleClassEntry = TestRulesBundle.class.getName().replace('.', '/') + ".class";
+    String bundleEntry = "jar-only-bundle.tgz";
+    try (var jar = new JarOutputStream(Files.newOutputStream(bundleJar))) {
+      addJarEntry(jar, bundleClassEntry, "/" + bundleClassEntry);
+      addJarEntry(jar, bundleEntry, "/test-bundle.tgz");
     }
 
-    @Override
-    public String bundlePath() {
-      return bundle;
+    try (
+      var loader = new URLClassLoader(
+        new URL[] { bundleJar.toUri().toURL() },
+        RulesBundle.class.getClassLoader()
+      ) {
+        RulesBundle loadBundle(String bundlePath) throws ReflectiveOperationException {
+          return findClass(TestRulesBundle.class.getName())
+            .asSubclass(RulesBundle.class)
+            .getConstructor(String.class)
+            .newInstance(bundlePath);
+        }
+      }
+    ) {
+      RulesBundle bundle = loader.loadBundle("/" + bundleEntry);
+      assertThat(new RulesBundles(new RulesBundle[] { bundle }).deploy(tempDir)).hasSize(1);
+    }
+
+    Files.delete(bundleJar);
+  }
+
+  private static void addJarEntry(
+    JarOutputStream jar,
+    String name,
+    String resource
+  ) throws IOException {
+    try (var input = Objects.requireNonNull(RulesBundlesTest.class.getResourceAsStream(resource))) {
+      jar.putNextEntry(new JarEntry(name));
+      input.transferTo(jar);
+      jar.closeEntry();
     }
   }
+
+  public record TestRulesBundle(String bundlePath) implements RulesBundle {}
 }

@@ -43,34 +43,31 @@ invalid-color and duplicate-property findings inside mixins.
 ## Dependency and patch maintenance
 
 SonarJS maintainers changing the CSS/Sass adapter or its dependencies are responsible
-for these patches, compatibility tests and their removal when upstream fixes ship.
-Treat `sass-parser@0.5.3` and `sass@1.107.1` as a tested pair. The direct parser dependency
-is exact; a scoped npm override pins its transitive compiler. The lockfile records the
+for the Sass patch and its compatibility tests.
+Treat `sass-parser@0.5.7` and `sass@1.109.0` as a tested pair. The direct parser dependency
+is exact. A scoped npm override pins its transitive compiler. The lockfile records the
 pair, and `npm ls sass-parser sass` verifies what is installed.
 
-The 0.5.3 upgrade changes the parser's dependencies to Sass `^1.107.1` and PostCSS
-`8.5.31`; its published runtime and declaration files are identical to 0.5.1. Both
-0.5.2 and 0.5.3 [report no user-visible changes](https://github.com/sass/dart-sass/blob/main/pkg/sass-parser/CHANGELOG.md). Sass 1.107 adds deprecation-selection
-options, and 1.107.1 corrects the embedded protocol version. These do not add analysis
-capabilities to this adapter. Both integration defects below remain in the published
-packages, so both patches are retained and rebased for the new exact pair.
+Sass Parser 0.5.7 exports its declarations from `dist/lib`, so SonarJS no longer needs
+the declaration-path patch. See [dart-sass#2907](https://github.com/sass/dart-sass/issues/2907).
 
-| Patch                     | Reason and tracking                                                                                                                                                                                                                                                                                                                                                               | Removal criterion                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `sass-parser+0.5.3.patch` | Published declaration paths point at absent `dist/types` instead of `dist/lib`. Upstream: [dart-sass#2907](https://github.com/sass/dart-sass/issues/2907).                                                                                                                                                                                                                        | The published package resolves its types without the patch and both TypeScript checks pass.                                      |
-| `sass+1.107.1.patch`      | The internal parser entry enables eager CSS-selector parsing, rejecting valid percentage keyframe selectors. The adapter needs statement spans rather than selector ASTs. Local tracking: [review item 3](https://github.com/SonarSource/SonarJS/pull/8264#pullrequestreview-5710704011). No matching upstream issue was found; an upstream reproduction still needs to be filed. | The unpatched parser accepts percentage lists such as `0%, 50%`, preserves spans, and the adapter/Stylelint contract tests pass. |
+The `sass+1.109.0.patch` disables eager CSS selector parsing in the internal parser
+entry, which otherwise rejects valid percentage keyframe selectors. The adapter uses
+statement spans. Remove the patch when the unpatched parser accepts percentage lists
+such as `0%, 50%`, preserves spans, and passes the adapter and Stylelint contract tests.
+See [review item 3](https://github.com/SonarSource/SonarJS/pull/8264#pullrequestreview-5710704011).
 
-The compiler patch edits generated JavaScript and is the larger maintenance risk: a
-successful textual application alone does not establish compatibility. For any update:
+The Sass patch edits generated JavaScript. Run the compatibility checks after each
+upgrade.
 
 1. Review upstream parser/compiler changes and select an exact compatible pair. Update
-   the override and lockfile together; rebase or remove both versioned patches as needed.
+   the override and lockfile together. Rebase or remove the Sass patch as needed.
 2. Run a clean `npm ci` to verify patch application and inspect `npm ls sass-parser sass`.
 3. Run both TypeScript checks, the CSS suite and production bridge bundle. Focused contracts
    cover percentage-keyframe ASTs and linting, diagnostic locations with CRLF/path spaces,
    embedded dedenting, multiline directives and original source round trips.
-4. Re-lint the Sass/embedded corpus and review the CSS ruling delta. Remove each patch
-   only after its unpatched replacement passes the relevant contracts.
+4. Re-lint the Sass/embedded corpus and review the CSS ruling delta. Remove the Sass patch
+   only after the unpatched compiler passes the relevant contract tests.
 
 This does not require waiting for a stable upstream release. It makes the experimental
 integration and the cost of future upgrades explicit.
