@@ -18,6 +18,7 @@ package org.sonar.plugins.javascript.external;
 
 import static org.sonar.plugins.javascript.JavaScriptPlugin.TSLINT_REPORT_PATHS;
 
+import com.google.gson.JsonSyntaxException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -59,10 +60,14 @@ public class TslintReportSensor extends AbstractExternalIssuesSensor {
       )
     ) {
       TslintError[] tslintErrors = gson.fromJson(inputStreamReader, TslintError[].class);
+      if (tslintErrors == null) {
+        LOG.warn("Skipping empty or null TSLint report {}", report.getAbsoluteFile());
+        return;
+      }
       for (TslintError tslintError : tslintErrors) {
         saveTslintError(context, tslintError);
       }
-    } catch (IOException e) {
+    } catch (IOException | JsonSyntaxException e) {
       LOG.error(FILE_EXCEPTION_MESSAGE, e);
     }
   }

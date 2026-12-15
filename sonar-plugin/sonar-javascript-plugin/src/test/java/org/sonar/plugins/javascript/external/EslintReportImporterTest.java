@@ -111,6 +111,24 @@ class EslintReportImporterTest {
   }
 
   @Test
+  void should_skip_empty_and_null_reports_and_import_the_next_report() throws Exception {
+    Path emptyReport = Files.createFile(tempDir.resolve("empty.json"));
+    Path nullReport = Files.writeString(tempDir.resolve("null.json"), "null");
+    Path emptyArray = Files.writeString(tempDir.resolve("empty-array.json"), "[]");
+    setEslintReport(emptyReport + "," + nullReport + "," + emptyArray + ",eslint-report.json");
+
+    var issues = eslintReportImporter.execute(new JsTsContext<SensorContext>(context));
+
+    assertThat(issues).containsOnlyKeys(jsInputFile.absolutePath(), tsInputFile.absolutePath());
+    assertThat(logTester.logs(Level.WARN))
+      .contains(
+        "Skipping empty or null ESLint report " + emptyReport,
+        "Skipping empty or null ESLint report " + nullReport
+      )
+      .noneMatch(message -> message.contains(emptyArray.toString()));
+  }
+
+  @Test
   void should_log_invalid_report() {
     setEslintReport("invalid-eslint-report.json");
     eslintReportImporter.execute(new JsTsContext<SensorContext>(context));
