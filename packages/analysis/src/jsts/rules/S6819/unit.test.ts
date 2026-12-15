@@ -664,6 +664,16 @@ describe('S6819', () => {
           `,
         },
         {
+          // Compliant: Array.from renders the options returned by its map callback.
+          code: `
+            <div role="listbox" aria-label="Cities">
+              <div role="group" aria-label="Europe">
+                {Array.from(cities, city => <div role="option" key={city}>{city}</div>)}
+              </div>
+            </div>
+          `,
+        },
+        {
           // Compliant: options come from a flattened iteration callback
           code: `
             <div role="listbox" aria-label="Cities">
@@ -732,6 +742,17 @@ describe('S6819', () => {
             <div role="listbox" aria-label="Cities">
               <div role="group" aria-label="Europe">
                 {cities.forEach(city => <div role="option" key={city}>{city}</div>)}
+              </div>
+            </div>
+          `,
+          errors: 2,
+        },
+        // True positive: Array.from's thisArg does not render an option.
+        {
+          code: `
+            <div role="listbox" aria-label="Cities">
+              <div role="group" aria-label="Europe">
+                {Array.from(cities, city => city, () => <div role="option">Paris</div>)}
               </div>
             </div>
           `,

@@ -312,6 +312,16 @@ function SecondWidget() {
   return <a href="/widget/second">Widget</a>;
 }
 
+const arrayFromMapping = (
+  <div>
+    {[
+      <a href="/page/1">Next page</a>,
+    //^^^^^^^^^^^^^^^^^^> {{Link with the same text or label.}}
+      Array.from({ length: 5 }, () => <a href="/page/next">Next page</a>), // Noncompliant {{Use a distinct text or label, or point to the same target for this link and the one on line 318.}}
+    ]}
+  </div>
+);
+
 // ---------------------------------------------------------------------------------------------
 // Known limitations
 // ---------------------------------------------------------------------------------------------
@@ -327,16 +337,6 @@ function renderAnchorWithLocalConst(isLoggedIn) {
     </>
   );
 }
-
-// Known limitation (false negative): only `.map()`/`.flatMap()` callbacks are treated as rendering
-// in their caller's scope, so the `Array.from` callback is its own scope boundary and its anchor is
-// never compared with its sibling, despite both rendering "Next page" with different targets.
-const arrayFromMapping = (
-  <div>
-    <a href="/page/1">Next page</a>
-    {Array.from({ length: 5 }, () => <a href="/page/next">Next page</a>)}
-  </div>
-);
 
 // Known limitation (false negative): anchors built with `forEach()` + `push()` (React's documented
 // alternative to `.map()`) only reach their JSX position through a variable reference, which the
@@ -462,5 +462,29 @@ const nestedLabelledbyUnresolvable = (
   <div>
     <a href="/save/draft"><span aria-labelledby="save-as-draft">Save</span></a>
     <a href="/save/final"><span aria-labelledby="save-as-final">Save</span></a>
+  </div>
+);
+
+// Compliant: Array.from can copy the items without invoking a map callback.
+const arrayFromWithoutMapping = (
+  <div>
+    <a href="/page/first">Read more</a>
+    {Array.from(items)}
+  </div>
+);
+
+// Compliant: the third argument is thisArg, so its function body does not render.
+const arrayFromWithThisArg = (
+  <div>
+    <a href="/page/first">Read more</a>
+    {Array.from(items, item => item, () => <a href="/page/second">Read more</a>)}
+  </div>
+);
+
+// Compliant: a different receiver's from method is not a rendering call.
+const otherFrom = (
+  <div>
+    <a href="/page/first">Read more</a>
+    {collection.from(items, () => <a href="/page/second">Read more</a>)}
   </div>
 );
