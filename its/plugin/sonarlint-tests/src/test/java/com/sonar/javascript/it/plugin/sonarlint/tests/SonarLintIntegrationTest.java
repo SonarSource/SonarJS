@@ -24,10 +24,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.io.TempDir;
+import org.sonar.api.scanner.ResourceFetcher;
+import org.sonarsource.sonarlint.core.analysis.AnalysisSchedulerCache;
+import org.sonarsource.sonarlint.core.analysis.BackendModuleFileSystem;
+import org.sonarsource.sonarlint.core.analysis.SchedulerResetConfiguration;
+import org.sonarsource.sonarlint.core.analysis.api.AnalysisSchedulerConfiguration;
+import org.sonarsource.sonarlint.core.commons.log.LogOutput;
+import org.sonarsource.sonarlint.core.commons.log.SonarLintLogger;
+import org.sonarsource.sonarlint.core.fs.ClientFileSystemService;
+import org.sonarsource.sonarlint.core.plugin.PluginsService;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidCloseFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidOpenFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidUpdateFileSystemParams;
@@ -78,6 +88,75 @@ class SonarLintIntegrationTest {
           s.matches("Using Node\\.js executable .* from property sonar\\.nodejs\\.executable\\.")
         )
     ).isTrue();
+  }
+
+  @SonarLintTest
+  void should_provision_node_from_plugin_resources(
+    SonarLintTestHarness harness,
+    @TempDir Path baseDir,
+    @TempDir Path workDir
+  ) {
+    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
+    initWithFiles(harness, baseDir, file);
+
+    var home = workDir.resolve("sonar-home");
+    configureNodeProvisioning(workDir, home);
+    triggerAnalysisByFileOpened(file);
+
+    assertResults(results ->
+      assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
+    );
+    assertThat(client.getLogMessages()).contains("Using embedded Node.js runtime.");
+    assertThat(client.getLogMessages()).anyMatch(message ->
+      message.startsWith("Using Node.js executable: '" + home.resolve("js/node-runtime"))
+    );
+  }
+
+  private void configureNodeProvisioning(Path workDir, Path home) {
+    // Core still checks the host version when loading a bundled JAR. Start the analysis
+    // with the ZIP resources and no configured Node.js executable.
+    var context = backend.getApplicationContext();
+    var files = context.getBean(ClientFileSystemService.class);
+    var config = AnalysisSchedulerConfiguration.builder()
+      .setWorkDir(workDir)
+      .setClientPid(ProcessHandle.current().pid())
+      .setFileSystemProvider(scope -> new BackendModuleFileSystem(files, scope))
+      .setExtraProperties(Map.of("sonar.userHome", home.toString()))
+      .setResourceFetcher(new PluginResources())
+      .build();
+    var output = new LogOutput() {
+      @Override
+      public void log(String message, Level level, String stacktrace) {
+        // The RPC client captures the analysis logs. Only the scheduler setup needs a target.
+      }
+    };
+    SonarLintLogger.get().runWithTarget(output, () -> {
+      var scheduler = context
+        .getBean(AnalysisSchedulerCache.class)
+        .getOrCreateAnalysisScheduler(CONFIG_SCOPE_ID);
+      var plugins = context.getBean(PluginsService.class).getEmbeddedPlugins().plugins();
+      scheduler.reset(() -> new SchedulerResetConfiguration(config, plugins));
+    });
+  }
+
+  private static class PluginResources implements ResourceFetcher {
+
+    @Override
+    public Path fetch(String pluginKey, String resourcePath) {
+      assertThat(pluginKey).isEqualTo("javascript");
+      var resources = Path.of("target/sonar-javascript-plugin/resources");
+      if (!Files.isDirectory(resources)) {
+        resources = Path.of(
+          "../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes"
+        );
+      }
+      return resources.resolve(resourcePath);
+    }
+
+    @Override
+    public Path fetchAndExtract(String pluginKey, String resourcePath) {
+      throw new UnsupportedOperationException();
+    }
   }
 
   @SonarLintTest
