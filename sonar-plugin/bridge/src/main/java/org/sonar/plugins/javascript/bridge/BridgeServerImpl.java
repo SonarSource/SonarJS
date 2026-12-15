@@ -30,7 +30,6 @@ import io.grpc.stub.StreamObserver;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
@@ -449,8 +448,7 @@ public class BridgeServerImpl implements BridgeServer {
       LOG.info("Using existing Node.js process on port {}", port);
     }
     workdir = serverConfig.workDirAbsolutePath();
-    Files.createDirectories(temporaryDeployLocation.resolve("package"));
-    deployedBundles = rulesBundles.deploy(temporaryDeployLocation.resolve("package"));
+    deployedBundles = rulesBundles.deploy();
 
     try {
       if (isAlive()) {
