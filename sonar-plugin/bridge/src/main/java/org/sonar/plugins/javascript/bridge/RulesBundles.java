@@ -20,8 +20,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -42,6 +45,14 @@ import org.sonarsource.api.sonarlint.SonarLintSide;
 public class RulesBundles {
 
   private static final Logger LOG = LoggerFactory.getLogger(RulesBundles.class);
+
+  /**
+   * Restricts {@link #jvmDeployLocation()} to its owner, since it is created directly under the
+   * shared system temporary directory, which other users on the host may be able to write to.
+   */
+  private static final FileAttribute<?> OWNER_ONLY_PERMISSIONS = PosixFilePermissions.asFileAttribute(
+    PosixFilePermissions.fromString("rwx------")
+  );
 
   /**
    * The deployed entry point of each bundle in this JVM, by bundle URL. A Node.js process
@@ -170,8 +181,14 @@ public class RulesBundles {
   private static synchronized Path jvmDeployLocation() {
     if (jvmDeployLocation == null || !Files.isDirectory(jvmDeployLocation)) {
       try {
-        Path location = Files.createTempDirectory("sonarjs-rules-bundles");
-        location.toFile().deleteOnExit();
+        FileAttribute<?>[] attributes = FileSystems
+          .getDefault()
+          .supportedFileAttributeViews()
+          .contains("posix")
+          ? new FileAttribute<?>[] { OWNER_ONLY_PERMISSIONS }
+          : new FileAttribute<?>[0];
+        Path location = Files.createTempDirectory("sonarjs-rules-bundles", attributes);
+        deleteOnExit(location);
         jvmDeployLocation = location;
       } catch (IOException e) {
         LOG.error("Failed to create the deploy location of the rules bundles", e);
@@ -186,6 +203,7 @@ public class RulesBundles {
    * and with it the plugin classloader, reachable until then. The JVM deletes in the reverse order
    * of registration, so registering a directory before its content deletes the content first.
    */
+  @SuppressWarnings("java:S2308")
   private static void deleteOnExit(Path location) throws IOException {
     try (Stream<Path> paths = Files.walk(location)) {
       paths.forEach(path -> path.toFile().deleteOnExit());
