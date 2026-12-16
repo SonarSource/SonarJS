@@ -846,6 +846,9 @@ jobs:
     env:
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
       MISE_NODE_VERSION: ${{ matrix.node-version }}
+      # Activates the sqaa-analyzer Maven profile in one job only: it downloads the SQAA analyzer, and PRAnalysisTest
+      # replays the recorded context in it (JS-3143)
+      SQAA_ANALYZER: ${{ matrix.node-version == '24.0.0' && 'true' || '' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.setup.outputs.node-matrix) }}

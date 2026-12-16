@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.sonar.javascript.it.plugin.assertj.BuildResultAssert;
 import com.sonar.javascript.it.plugin.assertj.Measures;
 import com.sonar.javascript.it.plugin.assertj.MeasuresAssert;
+import com.sonar.javascript.it.plugin.sqaa.SqaaAnalyzer;
 import com.sonar.javascript.it.plugin.sqaa.SqaaContextCollection;
 import com.sonar.javascript.it.plugin.sqaa.SqaaServerSetup;
 import com.sonar.orchestrator.Orchestrator;
@@ -35,6 +36,7 @@ import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.MavenLocation;
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -46,6 +48,7 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -68,6 +71,13 @@ class PRAnalysisTest {
   static Path agenticSecretDir;
 
   private static SqaaContextCollection contextCollection;
+
+  // Where the SQAA analyzer runs, when the sqaa-analyzer Maven profile provides its jar (JS-3143)
+  @TempDir
+  static Path sqaaAnalyzerDir;
+
+  // Null when the analyzer jar is not available
+  private static SqaaAnalyzer sqaaAnalyzer;
 
   @TempDir
   private Path gitBaseDir;
@@ -111,6 +121,55 @@ class PRAnalysisTest {
       var prBuildResult = scanWith(prScan.scanner());
       prScan.assertCollection(prBuildResult);
       assertPullRequestAnalysis(orchestrator, prBuildResult, projectKey, language);
+    }
+  }
+
+  /**
+   * SQAA consumes the context that the build under test records (JS-3143): the main branch is analyzed with collection,
+   * then an agentic analysis of one of its files goes through the server to the SQAA analyzer, which restores that
+   * context and replays it with the build under test.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = { "js", "ts" })
+  @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
+  void shouldReplayRecordedContextInSqaa(String language) throws IOException {
+    var testProject = TestProject.fromName(language);
+    var projectKey = testProject.getProjectKey() + "-sqaa";
+    var projectPath = gitBaseDir.resolve(projectKey).toAbsolutePath();
+    OrchestratorStarter.setProfiles(
+      orchestrator,
+      projectKey,
+      Map.of(testProject.getProfileName(), testProject.getLanguage())
+    );
+
+    try (var gitExecutor = testProject.createIn(projectPath)) {
+      gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
+      var mainScan = contextCollection.prepareScan(
+        getMasterScannerIn(projectPath, projectKey),
+        true,
+        projectKey,
+        Main.BRANCH,
+        projectPath
+      );
+      mainScan.assertCollection(scanWith(mainScan.scanner()));
+
+      // The file the main branch analysis raises the S1116 issue on
+      var indexFile = "index." + language;
+      var analysis = sqaaAnalyzer.analyze(
+        projectKey,
+        Main.BRANCH,
+        indexFile,
+        Files.readString(projectPath.resolve(indexFile))
+      );
+
+      assertThat(analysis.status()).as("agentic analysis: %s", analysis.rawBody()).isEqualTo(201);
+      assertThat(analysis.errors()).as("agentic analysis errors").isEmpty();
+      assertThat(analysis.ruleKeys())
+        .as("rules of the issues raised by the replay on %s", indexFile)
+        .anyMatch(rule -> rule.endsWith(":S1116"));
+      assertThat(sqaaAnalyzer.log())
+        .as("SQAA analyzer log: the replay must use the recorded context")
+        .doesNotContain("using no-context analysis");
     }
   }
 
@@ -253,7 +312,7 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir);
+    var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir, sqaaAnalyzerDir);
     var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
@@ -288,10 +347,14 @@ class PRAnalysisTest {
       orchestrator.start();
     }
     contextCollection = serverSetup.connect(orchestrator);
+    sqaaAnalyzer = serverSetup.startAnalyzer(orchestrator, pluginJar());
   }
 
   @AfterAll
   public static void stopOrchestrator() {
+    if (sqaaAnalyzer != null) {
+      sqaaAnalyzer.close();
+    }
     orchestrator.stop();
   }
 
@@ -318,6 +381,14 @@ class PRAnalysisTest {
       .setProperty("sonar.internal.analysis.failFast", "true");
     // The server grants SQAA context collection, so scans opt in explicitly, see SqaaContextCollection.prepareScan
     return SqaaContextCollection.withCollectionDisabled(scanner);
+  }
+
+  private static Path pluginJar() {
+    try {
+      return Path.of(JAVASCRIPT_PLUGIN_LOCATION.getURL().toURI());
+    } catch (URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private static BuildResult scanWith(SonarScanner scanner) {

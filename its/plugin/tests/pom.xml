@@ -143,6 +143,60 @@
         </plugins>
       </build>
     </profile>
+    <profile>
+      <!--
+        Downloads the SQAA analyzer service, so that PRAnalysisTest can replay the recorded context in it (JS-3143).
+        Opt-in: the analyzer jar is large, so only the CI jobs that set SQAA_ANALYZER=true download it.
+        The A3S CI publishes the analyzer to the QA repository only, versioned with its bare build number.
+      -->
+      <id>sqaa-analyzer</id>
+      <activation>
+        <property>
+          <name>env.SQAA_ANALYZER</name>
+          <value>true</value>
+        </property>
+      </activation>
+      <properties>
+        <sqaa.analyzer.version>11342</sqaa.analyzer.version>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-dependency-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>copy-sqaa-analyzer</id>
+                <phase>generate-test-resources</phase>
+                <goals>
+                  <goal>copy</goal>
+                </goals>
+                <configuration>
+                  <artifactItems>
+                    <artifactItem>
+                      <groupId>com.sonarsource.analysisasaservice</groupId>
+                      <artifactId>sonarcloud-a3s-proxy-service-server</artifactId>
+                      <version>${sqaa.analyzer.version}</version>
+                      <classifier>jar-with-dependencies</classifier>
+                      <type>jar</type>
+                      <destFileName>sqaa-analyzer.jar</destFileName>
+                    </artifactItem>
+                  </artifactItems>
+                  <outputDirectory>${project.build.directory}/sqaa-analyzer</outputDirectory>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <sqaa.analyzer.jar>${project.build.directory}/sqaa-analyzer/sqaa-analyzer.jar</sqaa.analyzer.jar>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 
 </project>

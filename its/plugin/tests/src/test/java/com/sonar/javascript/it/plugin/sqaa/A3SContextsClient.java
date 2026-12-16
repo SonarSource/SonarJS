@@ -62,10 +62,17 @@ final class A3SContextsClient {
    */
   A3SContextsClient(String baseUrl, Path secretFile) {
     this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    this.agenticSharedKey = deriveAgenticSharedKey(secretFile);
+  }
+
+  /**
+   * The {@code agentic-shared} key, derived exactly as the server does, from the instance secret without trailing
+   * line breaks. The SQAA analyzer verifies the server's signed calls with the same key.
+   */
+  static byte[] deriveAgenticSharedKey(Path secretFile) {
     try {
-      // Derived exactly as the server does, from the instance secret without trailing line breaks
       var instanceSecret = Files.readString(secretFile).strip();
-      this.agenticSharedKey = Hkdf.deriveKey(
+      return Hkdf.deriveKey(
         instanceSecret.getBytes(StandardCharsets.US_ASCII),
         SigningKeyId.AGENTIC_SHARED
       );
