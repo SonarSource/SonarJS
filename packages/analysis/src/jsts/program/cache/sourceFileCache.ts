@@ -19,9 +19,10 @@ import { SourceFilesContext } from '../../../common/source-files-context.js';
 import { debug } from '../../../../../shared/src/helpers/logging.js';
 import type ts from 'typescript';
 
-type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: ts.SourceFile }>;
+type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: WeakRef<ts.SourceFile> }>;
 /**
- * Parsed TypeScript SourceFile ASTs owned by each shared file-content entry
+ * Programs keep their SourceFiles alive. The cache lets other programs reuse them
+ * without keeping them alive after the last program releases them.
  *
  * This cache stores parsed ASTs keyed by fileName, scalar parse options, jsx, jsxImportSource,
  * importHelpers and scriptKind.
@@ -125,14 +126,8 @@ export function getCachedSourceFile(
     compilerOptions,
   );
   const cached = fileCache.get(key);
-  // If hash doesn't match, return undefined (cache miss). The caller will parse
-  // the file and call setCachedSourceFile, which overwrites the stale entry.
-  // This makes the cache self-healing - stale entries cause one miss, then get fixed.
-  if (cached?.contentHash === contentHash) {
-    return cached.sourceFile;
-  }
-
-  return undefined;
+  // The caller reparses the file if its content changed or V8 collected it.
+  return cached?.contentHash === contentHash ? cached.sourceFile.deref() : undefined;
 }
 
 /**
@@ -168,7 +163,7 @@ export function setCachedSourceFile(
   );
   // TypeScript creates fresh module-indicator callbacks for equivalent programs. Key on
   // their compiler options, including module (which changes the default moduleDetection).
-  fileCache.set(key, { contentHash, sourceFile });
+  fileCache.set(key, { contentHash, sourceFile: new WeakRef(sourceFile) });
 }
 
 /**
