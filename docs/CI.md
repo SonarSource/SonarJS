@@ -319,17 +319,16 @@ so SonarJS CI does not repeat these checks.
 
 These are the small data items passed as job outputs or step outputs, not bulky file payloads.
 
-| Producer                  | Data                | Consumers                                                   | Meaning                                                                                        |
-| ------------------------- | ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `setup`                   | `node-matrix`       | Node-matrix plugin QA jobs                                  | Derived from `package.json` engine range                                                       |
-| `setup`                   | `js-files-hash`     | `test_js`, `test_js_win`                                    | Cache key seed for JS coverage and Windows JS marker, including workflow and dependency inputs |
-| `prepare_rspec_rule_data` | `test-input-hash`   | `test_js`, `test_js_win`                                    | Digest of refreshed JS and CSS rule resources used to invalidate test skip caches              |
-| `setup`                   | `maven-hash`        | all Maven cache users                                       | Cache key seed for Maven dependencies                                                          |
-| `setup`                   | `npm-hash`          | all `node_modules` producers/consumers                      | Exact cache key seed for installed Node dependencies                                           |
-| `setup`                   | `cache-month`       | Maven cache steps                                           | Monthly key rotation value                                                                     |
-| `setup`                   | `is-default-branch` | most `mise-action` calls                                    | Controls when tool caches may be saved                                                         |
-| `get_build_number`        | `build-number`      | build, QA, analysis, promotion, and shared env anchor users | One build number is minted once and reused consistently                                        |
-| `config-maven`            | `project-version`   | `analyze_primary`, `analyze_shadows`                        | Sonar analysis version value                                                                   |
+| Producer                  | Data              | Consumers                                                   | Meaning                                                                                        |
+| ------------------------- | ----------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `setup`                   | `node-matrix`     | Node-matrix plugin QA jobs                                  | Derived from `package.json` engine range                                                       |
+| `setup`                   | `js-files-hash`   | `test_js`, `test_js_win`                                    | Cache key seed for JS coverage and Windows JS marker, including workflow and dependency inputs |
+| `prepare_rspec_rule_data` | `test-input-hash` | `test_js`, `test_js_win`                                    | Digest of refreshed JS and CSS rule resources used to invalidate test skip caches              |
+| `setup`                   | `maven-hash`      | all Maven cache users                                       | Cache key seed for Maven dependencies                                                          |
+| `setup`                   | `npm-hash`        | all `node_modules` producers/consumers                      | Exact cache key seed for installed Node dependencies                                           |
+| `setup`                   | `cache-month`     | Maven cache steps                                           | Monthly key rotation value                                                                     |
+| `get_build_number`        | `build-number`    | build, QA, analysis, promotion, and shared env anchor users | One build number is minted once and reused consistently                                        |
+| `config-maven`            | `project-version` | `analyze_primary`, `analyze_shadows`                        | Sonar analysis version value                                                                   |
 
 ### Important internal detail: build number cache
 
@@ -394,10 +393,10 @@ That is exactly artifact semantics, not cache semantics.
 
 ### Helper-owned or transitive caches
 
-| Owner                     | Path or payload        | Backend                       | Why it exists                                                                                                                                                                         |
-| ------------------------- | ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get-build-number` action | `.build_number.txt`    | GitHub cache                  | Reuse one build number across reruns of the same workflow run                                                                                                                         |
-| `jdx/mise-action`         | tool/runtime downloads | action-managed cache behavior | Reuses provisioned Java/Maven/Node toolchains; mostly action-managed, but a few jobs pass an explicit `cache_key` — see [Toolchain Provisioning (mise)](#toolchain-provisioning-mise) |
+| Owner                     | Path or payload        | Backend      | Why it exists                                                                                          |
+| ------------------------- | ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| `get-build-number` action | `.build_number.txt`    | GitHub cache | Reuse one build number across reruns of the same workflow run                                          |
+| `mise-action-wrapper`     | tool/runtime downloads | S3           | Reuses the tools installed by mise. See [Toolchain Provisioning (mise)](#toolchain-provisioning-mise). |
 
 ### Cache policies
 
@@ -779,7 +778,7 @@ The committed root `package-lock.json` uses `https://registry.npmjs.org/` for pu
 
 The ESLint plugin build (extra `builtin-modules` install) and the ESLint plugin tests (no lockfile) run the same `config-npm` step. Its root `package.json` version rewrite doesn't affect the plugin tarball, whose version comes from `.pmgrc.toml`.
 
-The ESLint plugin release runs on a GitHub-hosted runner. `jfrog rt npm-config` selects the SaaS registry for `jfrog rt npm-ci`; npm's default `replace-registry-host=npmjs` redirects the public lockfile URLs to that registry. Publish and promote (`jfrog rt npm-publish`) stay on SaaS. This workflow does not require Edge access.
+The ESLint plugin release runs on a GitHub-hosted runner. `jfrog rt npm-config` selects the SaaS registry for `jfrog rt npm-ci`. npm's default `replace-registry-host=npmjs` redirects the public lockfile URLs to that registry. The mise wrapper sets Repox as the default registry, so `npm publish --provenance` explicitly selects `https://registry.npmjs.org/` for the public release. The separate JFrog publish and promotion steps use SaaS. This workflow does not require Edge access.
 
 #### Maven
 
@@ -835,7 +834,8 @@ These are the most important reusable components in the current pipeline.
 | Action                                                     | Approx. uses in `build.yml` | Purpose                                                  | Cache / artifact relevance                             |
 | ---------------------------------------------------------- | --------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
 | `actions/checkout`                                         | 28                          | source checkout                                          | none                                                   |
-| `jdx/mise-action`                                          | 26                          | provision Java, Maven, Node                              | action-managed runtime cache behavior                  |
+| `SonarSource/mise-action-wrapper`                          | 29                          | Install tools with mise                                  | Restore and save the tool cache in S3                  |
+| `step-security/mise-action`                                | 1                           | Install Node for the public npm check                    | Caching disabled                                       |
 | `actions/download-artifact`                                | 28                          | same-run file handoff                                    | run-local artifact consumption                         |
 | `SonarSource/vault-action-wrapper`                         | 18                          | credentials from Vault                                   | none directly, but enables Repox/RSPEC/Sonar access    |
 | `SonarSource/ci-github-actions/config-maven`               | 17                          | Maven + Repox setup                                      | built-in caching disabled in this workflow             |
@@ -852,16 +852,13 @@ These are the most important reusable components in the current pipeline.
 
 ## Toolchain Provisioning (mise)
 
-Java, Maven, and Node for CI are declared exactly once, in the repo-root [`mise.toml`](../mise.toml):
+CI reads the tool versions from [`mise.toml`](../mise.toml).
+Use `SonarSource/mise-action-wrapper@v2` for jobs that install Maven.
+It downloads Maven through Repox and requires `id-token: write` for Vault.
+The wrapper restores and saves the tool cache in S3 unless the job sets `cache: false`.
 
-```toml
-[tools]
-java = "21.0"
-maven = "3.9"
-node = "24.11.1"
-```
-
-Every `jdx/mise-action` step in `build.yml` picks this up automatically — **no job in `build.yml` passes its own `mise_toml` input.** Passing that input would overwrite the tracked file on the runner (`mise-action` writes it to `mise.toml` in the working directory), which is exactly what jobs used to do before this file existed, each restating the same three versions inline.
+The public npm check has read-only permissions. It uses `step-security/mise-action`
+with `install_args: node` and caching disabled. It does not need Maven or access to Vault.
 
 ### Installing only a subset of tools
 
@@ -874,9 +871,11 @@ A job that does not need every tool restricts installation with `install_args` i
 | `populate_npm_cache`, `populate_npm_cache_win`, `test_js`, `test_js_win`                                                                                                                        | _(none — installs everything)_ | same as `&mise`, but these steps carry their own `if: cache-hit != 'true'` guard, so they can't use the anchor and appear as separate inline steps instead |
 | `plugin_qa_without_node`, `plugin_qa_without_node_dev`, `plugin_qa_fast_without_node`, `plugin_qa_fast_without_node_dev` (the `&mise_java_only` anchor)                                         | `java maven`                   | Install no system Node so QA exercises the bundled runtime                                                                                                 |
 | `plugin_qa_without_node_alpine`, `plugin_qa_fast_without_node_alpine` (the `&alpine_setup_maven` anchor)                                                                                        | `maven`                        | the Alpine container image already ships its own JDK; only Maven is missing                                                                                |
-| `test_eslint_plugin`, `js_ts_ruling_update`                                                                                                                                                     | `node`                         | These jobs only need Node, with the ESLint test version set by its matrix (see below)                                                                      |
+| `validate_public_npm_install`, `test_eslint_plugin`, `js_ts_ruling_update`                                                                                                                      | `node`                         | These jobs only need Node, with the ESLint test version set by its matrix (see below)                                                                      |
 
-A tool declared in `mise.toml` but omitted from `install_args` is simply left uninstalled: `mise ls` reports it `(missing)`, no shim is created for it, and `mise env` does not export it (confirmed against the pinned Alpine image — the container's own `JAVA_HOME` survives untouched). This is what makes the Alpine/`_only` rows above safe even though `mise.toml` also declares tools they don't want.
+The wrapper includes `install_args` in the exact cache key. On a miss it can restore
+other tools that share the same prefix. The Java and Maven jobs use the
+`mise-java-maven` prefix to avoid restoring Node from a full installation.
 
 ### Node.js QA coverage
 
@@ -902,17 +901,14 @@ plugin_qa_with_node:
     BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
     MISE_NODE_VERSION: ${{ matrix.node-version }}
   steps:
-    - uses: jdx/mise-action@...
+    - uses: SonarSource/mise-action-wrapper@v2
       with:
-        cache_key: '{{default}}-{{env.MISE_NODE_VERSION}}'
+        cache_key_prefix: mise-node-${{ matrix.node-version }}
 ```
 
-Two rules — getting the first one wrong is a silent _correctness_ bug; getting the second one wrong is only a _cache-efficiency_ problem, but both are worth getting right:
-
-1. **Declare the env var at job level, not on the mise-action step.** This one has no safety net — get it wrong and there is no test failure to catch it. `mise-action` puts mise's shim directory on `PATH` for every later step in the job (not just its own). Those shims resolve the tool version at invocation time from whatever's in the environment then. A step-scoped `env:` on the mise-action step only exists while that one step runs, so every subsequent step (npm scripts, the Maven QA run, ...) would silently fall back to `mise.toml`'s default version instead of the matrix leg's.
-2. **Pass an explicit `cache_key` that includes the env var.** `mise-action`'s default cache key is `{{cache_key_prefix}}-{{platform}}-{{version}}[-{{mise_env}}][-{{install_args_hash}}][-{{bootstrap_hash}}]-{{file_hash}}` (`{{version}}` here is the pinned _mise binary_ version, e.g. `2026.8.14` — not a provisioned tool's version) — `file_hash` is a hash of the mise config files, and nothing in that template reflects a `MISE_<TOOL>_VERSION` override. Since `mise.toml` is now identical across every matrix leg, legs with a _different_ Node version would resolve to the same default key and fight over one shared cache entry unless `cache_key` folds the env var in explicitly (as shown above). Getting this wrong doesn't break the override itself — `mise install` still installs the version `MISE_NODE_VERSION` asks for regardless of what the restored cache contained — it just means wasted downloads and cache churn between legs. Two legs that happen to want the _same_ Node version (e.g. `test_eslint_plugin`'s `eslint-9` and `eslint-8` matrix entries, both on Node 18.18.0) correctly still share one cache entry; that's fine, since they install the identical toolset.
-
-Also note: `install_args_hash` already differentiates jobs with different `install_args` sets (e.g. the `java maven`-only jobs never collide with the full-install jobs), so the explicit `cache_key` above is only needed for the _env-var-override_ case, not for the `install_args`-restriction case.
+Set `MISE_NODE_VERSION` at job level so that the mise shims select the same version
+in all steps. Include the matrix version in `cache_key_prefix` because the wrapper
+does not include `MISE_NODE_VERSION` in its cache key.
 
 ### Keeping the JS unit-test skip-cache honest
 
@@ -924,7 +920,7 @@ Being _in_ the hash isn't sufficient on its own, though — the hash is over `mi
 
 `mise.toml` uses `java = "21.0"` and `maven = "3.9"` — minor-precision fuzzy specs — but pins `node = "24.11.1"` to an exact patch. This isn't an inconsistency; each is deliberate, for different reasons:
 
-- **Node has to be exact because its resolved version feeds a cache key that only encodes declared text, not resolved version** (see [Keeping the JS unit-test skip-cache honest](#keeping-the-js-unit-test-skip-cache-honest) above, and the same is true of `mise-action`'s own cache key). A fuzzy `node = "24.11"` would keep the same declared text across a `24.11.1` → `24.11.2` patch release, so every hash keyed on that text would stay unchanged even though the actual Node runtime under test would not — a real toolchain change with zero corresponding cache invalidation. Pinning exactly means the declared version and the resolved version are always the same value, closing that gap outright.
+- **Node has to be exact because its resolved version feeds a cache key that only encodes declared text, not resolved version** (see [Keeping the JS unit-test skip-cache honest](#keeping-the-js-unit-test-skip-cache-honest) above, and the same is true of the wrapper's cache key). A fuzzy `node = "24.11"` would keep the same declared text across a `24.11.1` → `24.11.2` patch release, so every hash keyed on that text would stay unchanged even though the actual Node runtime under test would not — a real toolchain change with zero corresponding cache invalidation. Pinning exactly means the declared version and the resolved version are always the same value, closing that gap outright.
 - **Java and Maven stay fuzzy because nothing about their exact patch feeds any skip-cache key that matters.** `test_js`/`test_js_win` never touch Maven and don't run under a JVM, so a Java or Maven patch bump has no equivalent staleness risk to close.
 - **This doesn't cut Node off from Renovate.** The repo's shared Renovate preset disables only _patch_-type updates for mise-managed tools (`matchUpdateTypes: ["patch"]`) — minor and major updates still flow normally to a pinned dependency. To keep Node's patch releases flowing too (since those matter for a runtime, unlike Java/Maven's), [`.github/renovate.json`](../.github/renovate.json) adds a narrow override that re-enables patch updates for just the `node` mise dependency. Each such bump lands as an ordinary PR that changes `mise.toml`'s text — which is exactly the property an exact pin is supposed to guarantee, and a fuzzy spec can't.
 
@@ -975,7 +971,6 @@ What it helps with in SonarJS:
 - delete branch-run artifacts for the PR's head branch
 - reduce stale GitHub cache/artifact footprint created by:
   - build-number caches
-  - action-owned GitHub caches such as `mise`
   - small GitHub artifacts and merge-queue build artifacts
 
 What it would **not** help with:

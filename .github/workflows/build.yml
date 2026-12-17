@@ -44,7 +44,6 @@ jobs:
       maven-hash: ${{ steps.compute-maven-hash.outputs.hash }}
       npm-hash: ${{ steps.compute-npm-hash.outputs.hash }}
       cache-month: ${{ steps.cache-month.outputs.month }}
-      is-default-branch: ${{ github.ref_name == github.event.repository.default_branch }}
     steps:
       - &checkout
         name: Checkout source code
@@ -110,10 +109,12 @@ jobs:
       contents: read
     steps:
       - *checkout
+      # The wrapper requires OIDC. Keep this public npm check read-only.
       - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
         with:
           version: 2026.11.14
           cache: false
+          install_args: node
       - name: Install from npmjs with empty credential files and cache
         shell: bash
         run: |
@@ -133,7 +134,7 @@ jobs:
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
     steps:
       - *checkout
-      - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           cache: false
@@ -163,7 +164,7 @@ jobs:
       - &npm_cache_restore
         name: Restore NPM dependencies cache
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -175,10 +176,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - &npm_cache_mise
         if: *npm_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - if: *npm_cache_miss
         uses: SonarSource/ci-github-actions/config-npm@v2
         with:
@@ -230,13 +230,12 @@ jobs:
     steps:
       - *checkout
       - &mise
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - &npm_cache
         name: Restore NPM dependencies
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -250,7 +249,7 @@ jobs:
           name: rspec-rule-data-${{ github.sha }}
           path: sonar-plugin
       - name: Restore and save Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -259,7 +258,7 @@ jobs:
           restore-keys: maven-${{ runner.os }}-${{ needs.setup.outputs.cache-month }}-
       - &cyclonedx_cli_cache
         name: Cache CycloneDX CLI
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -317,7 +316,7 @@ jobs:
         run: cp -R ~/.m2/repository/org/sonarsource/javascript .ci-sonarjs-m2
       - name: Share SonarJS artifacts through S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -327,7 +326,7 @@ jobs:
           key: sonarjs-m2-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Share Maven targets through S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -377,7 +376,7 @@ jobs:
       - *npm_cache
       - *download_rspec_rule_data
       - name: Restore and save Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -404,7 +403,7 @@ jobs:
       - *npm_cache
       - &maven_cache_restore
         name: Restore Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -558,11 +557,10 @@ jobs:
             node-label: 'min supported'
     steps:
       - *checkout
-      - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
-          cache_key: '{{default}}-{{env.MISE_NODE_VERSION}}'
+          cache_key_prefix: mise-node-${{ matrix.node-version }}
           install_args: node
       - name: Download ESLint plugin tarball
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -605,7 +603,7 @@ jobs:
     steps:
       - name: Restore JS coverage cache
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -615,13 +613,12 @@ jobs:
         if: &js_coverage_cache_miss steps.cache.outputs.cache-hit != 'true' || hashFiles('coverage/js/lcov.info') == '' || hashFiles('coverage/js/test-report.xml') == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: *js_coverage_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - name: Restore NPM dependencies
         if: *js_coverage_cache_miss
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -664,7 +661,7 @@ jobs:
     steps:
       - name: Restore JS test results marker (Windows)
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -674,13 +671,12 @@ jobs:
         if: &js_marker_cache_miss steps.cache.outputs.cache-hit != 'true' || hashFiles('.js-test-marker-win/success') == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: *js_marker_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - name: Restore NPM dependencies
         if: *js_marker_cache_miss
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -729,7 +725,7 @@ jobs:
       - &restore_maven_targets
         name: Restore Maven targets from S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -852,11 +848,10 @@ jobs:
     steps:
       - *checkout
       - &mise_java_matrix_node
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
-          cache_key: '{{default}}-{{env.MISE_NODE_VERSION}}'
+          cache_key_prefix: mise-node-${{ matrix.node-version }}
       - *maven_cache_restore
       - &prepare_sonarjs_cache_tools
         name: Prepare SonarJS cross-OS cache tools
@@ -880,7 +875,7 @@ jobs:
       - &restore_sonarjs_m2
         name: Restore SonarJS artifacts from S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         # Scope zstd to this cache call; external actions keep their original PATH.
         env:
           PATH: ${{ steps.sonarjs_cache_tools.outputs.path }}
@@ -997,10 +992,10 @@ jobs:
       - *checkout
       - &mise_java_only
         name: Setup Java and Maven
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
+          cache_key_prefix: mise-java-maven
           install_args: java maven
       - *maven_cache_restore
       - *prepare_sonarjs_cache_tools
@@ -1089,7 +1084,7 @@ jobs:
           chown -R sonar:sonar /github/home
       - &alpine_setup_maven
         name: Setup Maven
-        uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           install_args: maven
@@ -1400,7 +1395,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           install_args: node
