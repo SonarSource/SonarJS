@@ -84,6 +84,9 @@ class PRAnalysisTest {
   // Logged by WebSensor when it cannot use the restored context and analyzes the sources only
   private static final String NO_CONTEXT_FALLBACK = "using no-context analysis";
 
+  // "await" should only be used with promises: needs the type of a value declared in another file
+  private static final String CONTEXT_DEPENDENT_RULE = "S4123";
+
   @TempDir
   private Path gitBaseDir;
 
@@ -176,6 +179,69 @@ class PRAnalysisTest {
         .as("SQAA analyzer log: the replay must use the recorded context")
         .doesNotContain(NO_CONTEXT_FALLBACK);
     }
+  }
+
+  /**
+   * The SQAA replay uses the recorded context, not only the submitted file: {@code index.ts} awaits a value declared in
+   * {@code answer.ts}, and S4123 only reports it when it knows that the value is not a promise. An agentic analysis
+   * sends only {@code index.ts}, so the type comes from the recorded context. A project without a recorded context is
+   * the control: there the type is unknown, and S4123 does not report.
+   */
+  @Test
+  @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
+  void shouldUseTypesFromTheRecordedContextInSqaa() throws IOException {
+    var testProject = TestProject.SQAA_TS;
+    var projectKey = testProject.getProjectKey();
+    var noContextProjectKey = projectKey + "-no-context";
+    var projectPath = gitBaseDir.resolve(projectKey).toAbsolutePath();
+    var profiles = Map.of(testProject.getProfileName(), testProject.getLanguage());
+    OrchestratorStarter.setProfiles(orchestrator, projectKey, profiles);
+    // Provisioned only: never analyzed, so it has no recorded context
+    OrchestratorStarter.setProfiles(orchestrator, noContextProjectKey, profiles);
+
+    try (var gitExecutor = testProject.createIn(projectPath)) {
+      gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
+      var mainScan = contextCollection.prepareScan(
+        getMasterScannerIn(projectPath, projectKey),
+        true,
+        projectKey,
+        Main.BRANCH,
+        projectPath
+      );
+      mainScan.assertCollection(scanWith(mainScan.scanner()));
+      // The CI analysis sees the whole project, so it knows the type of "answer"
+      assertThat(getIssues(orchestrator, projectKey, Main.BRANCH, null))
+        .extracting(Issues.Issue::getRule)
+        .as("issues of the CI analysis")
+        .contains("typescript:" + CONTEXT_DEPENDENT_RULE);
+
+      var content = Files.readString(projectPath.resolve("index.ts"));
+      var withContext = sqaaAnalyses.analyze(projectKey, Main.BRANCH, "index.ts", content);
+      var withoutContext = sqaaAnalyses.analyze(
+        noContextProjectKey,
+        Main.BRANCH,
+        "index.ts",
+        content
+      );
+
+      assertThat(withContext.status())
+        .as("agentic analysis: %s", withContext.rawBody())
+        .isEqualTo(201);
+      assertThat(withContext.errors()).as("agentic analysis errors").isEmpty();
+      assertThat(withContext.ruleKeys())
+        .as("rules raised with the recorded context: %s", withContext.rawBody())
+        .anyMatch(PRAnalysisTest::isContextDependentRule);
+      assertThat(withoutContext.status())
+        .as("agentic analysis without context: %s", withoutContext.rawBody())
+        .isEqualTo(201);
+      assertThat(withoutContext.ruleKeys())
+        .as("rules raised without a recorded context, where the type of answer is unknown")
+        .noneMatch(PRAnalysisTest::isContextDependentRule);
+    }
+  }
+
+  private static boolean isContextDependentRule(String ruleKey) {
+    return ruleKey.equals(CONTEXT_DEPENDENT_RULE) || ruleKey.endsWith(":" + CONTEXT_DEPENDENT_RULE);
   }
 
   /**
@@ -413,7 +479,8 @@ class PRAnalysisTest {
     TS("ts", "ts"),
     YAML("yaml", "js"),
     CPD_JS("cpd-js", "js"),
-    CPD_TS("cpd-ts", "ts");
+    CPD_TS("cpd-ts", "ts"),
+    SQAA_TS("sqaa-ts", "ts");
 
     private final String name;
     private final String language;

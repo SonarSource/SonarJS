@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<profile>
+  <name>pr-analysis-sqaa-ts-profile</name>
+  <language>ts</language>
+  <rules>
+    <rule>
+      <repositoryKey>typescript</repositoryKey>
+      <key>S4123</key> <!-- "await" should only be used with promises: needs the type of a value from another file -->
+      <priority>INFO</priority>
+    </rule>
+  </rules>
+</profile>
