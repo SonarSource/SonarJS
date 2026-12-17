@@ -68,7 +68,7 @@
     <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
     <sonar.version>26.12.0.136340</sonar.version>
     <scanner-engine.version>13.26.0.7246</scanner-engine.version>
-    <sonar.api.version>14.5.0.5698</sonar.api.version>
+    <sonar.api.version>14.6.0.5727</sonar.api.version>
     <sonar-orchestrator.version>6.4.5.4956</sonar-orchestrator.version>
     <sonar.sca.exclusions>its/**,packages/**/*.fixture.*,packages/**/fixtures/**/*</sonar.sca.exclusions>
     <gson.version>2.15.0</gson.version>
