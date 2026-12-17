@@ -19,10 +19,10 @@ import { SourceFilesContext } from '../../../common/source-files-context.js';
 import { debug } from '../../../../../shared/src/helpers/logging.js';
 import type ts from 'typescript';
 
-type CachedSourceFile = ts.SourceFile | WeakRef<ts.SourceFile>;
-type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: CachedSourceFile }>;
+type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: WeakRef<ts.SourceFile> }>;
 /**
- * Parsed TypeScript SourceFile ASTs owned by each shared file-content entry
+ * Programs keep their SourceFiles alive. The cache lets other programs reuse them
+ * without keeping them alive after the last program releases them.
  *
  * This cache stores parsed ASTs keyed by fileName, scalar parse options, jsx, jsxImportSource,
  * importHelpers and scriptKind.
@@ -126,15 +126,8 @@ export function getCachedSourceFile(
     compilerOptions,
   );
   const cached = fileCache.get(key);
-  // If hash doesn't match, return undefined (cache miss). The caller will parse
-  // the file and call setCachedSourceFile, which overwrites the stale entry.
-  // This makes the cache self-healing - stale entries cause one miss, then get fixed.
-  if (cached?.contentHash === contentHash) {
-    const { sourceFile } = cached;
-    return sourceFile instanceof WeakRef ? sourceFile.deref() : sourceFile;
-  }
-
-  return undefined;
+  // The caller reparses the file if its content changed or V8 collected it.
+  return cached?.contentHash === contentHash ? cached.sourceFile.deref() : undefined;
 }
 
 /**
@@ -142,7 +135,7 @@ export function getCachedSourceFile(
  * @param fileName Normalized file path
  * @param languageVersionOrOptions TypeScript target and semantic source-file parsing options
  * @param contentHash Hash/version of the file content
- * @param sourceFile The parsed TypeScript SourceFile or a weak reference for scanner analysis
+ * @param sourceFile The parsed TypeScript SourceFile
  * @param jsx The jsx compiler option (affects SourceFile.imports structure)
  * @param importHelpers The importHelpers compiler option (affects SourceFile.imports structure)
  * @param compilerOptions Module settings, JSX import source and the representation script kind
@@ -151,7 +144,7 @@ export function setCachedSourceFile(
   fileName: string,
   languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions,
   contentHash: string,
-  sourceFile: CachedSourceFile,
+  sourceFile: ts.SourceFile,
   jsx?: ts.JsxEmit,
   importHelpers = false,
   compilerOptions?: ParsedSourceFileOptions,
@@ -170,7 +163,7 @@ export function setCachedSourceFile(
   );
   // TypeScript creates fresh module-indicator callbacks for equivalent programs. Key on
   // their compiler options, including module (which changes the default moduleDetection).
-  fileCache.set(key, { contentHash, sourceFile });
+  fileCache.set(key, { contentHash, sourceFile: new WeakRef(sourceFile) });
 }
 
 /**

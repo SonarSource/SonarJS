@@ -572,7 +572,6 @@ function createAnalysisProgram(
     effectiveProgramOptions.options,
     baseDir,
     jsTsConfigFields.skipNodeModuleLookupOutsideBaseDir,
-    'weak',
   );
   return createStandardProgram({ ...effectiveProgramOptions, host });
 }

@@ -149,11 +149,11 @@ describe('sourceFileCache', () => {
       it('reuses a weakly cached file until it is collected', context => {
         const target = ts.ScriptTarget.ESNext;
         const source = createSourceFile(testFileName, testContent, target);
-        const reference = new WeakRef(source);
-        setCachedSourceFile(testFileName, target, '1', reference);
+        setCachedSourceFile(testFileName, target, '1', source);
 
         expect(getCachedSourceFile(testFileName, target, '1')).toBe(source);
-        context.mock.method(reference, 'deref', () => undefined);
+        // Simulate collection without relying on when V8 runs the garbage collector.
+        context.mock.method(WeakRef.prototype, 'deref', () => undefined, { times: 1 });
         expect(getCachedSourceFile(testFileName, target, '1')).toBeUndefined();
       });
 
