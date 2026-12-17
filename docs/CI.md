@@ -778,7 +778,7 @@ The committed root `package-lock.json` uses `https://registry.npmjs.org/` for pu
 
 The ESLint plugin build (extra `builtin-modules` install) and the ESLint plugin tests (no lockfile) run the same `config-npm` step. Its root `package.json` version rewrite doesn't affect the plugin tarball, whose version comes from `.pmgrc.toml`.
 
-The ESLint plugin release runs on a GitHub-hosted runner. `jfrog rt npm-config` selects the SaaS registry for `jfrog rt npm-ci`; npm's default `replace-registry-host=npmjs` redirects the public lockfile URLs to that registry. Publish and promote (`jfrog rt npm-publish`) stay on SaaS. This workflow does not require Edge access.
+The ESLint plugin release runs on a GitHub-hosted runner. `jfrog rt npm-config` selects the SaaS registry for `jfrog rt npm-ci`. npm's default `replace-registry-host=npmjs` redirects the public lockfile URLs to that registry. The mise wrapper sets Repox as the default registry, so `npm publish --provenance` explicitly selects `https://registry.npmjs.org/` for the public release. The separate JFrog publish and promotion steps use SaaS. This workflow does not require Edge access.
 
 #### Maven
 

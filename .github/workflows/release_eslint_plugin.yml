@@ -57,7 +57,7 @@ jobs:
           npm run eslint-plugin:compile
           cd lib
           npm version $RELEASE_TAG --no-git-tag-version
-          npm publish --provenance
+          npm publish --provenance --registry=https://registry.npmjs.org/
           jfrog rt npm-publish --build-name=eslint-plugin-sonarjs --build-number=${{ github.event.inputs.release_version }}
           jfrog rt build-publish eslint-plugin-sonarjs ${{ github.event.inputs.release_version }}
       - name: Promote npm package
