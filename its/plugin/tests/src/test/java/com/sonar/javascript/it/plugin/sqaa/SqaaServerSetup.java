@@ -24,32 +24,30 @@ import java.nio.file.Path;
 /**
  * Makes an IT server grant SQAA context collection. Call {@link #configure} on the server builder, start the server,
  * then {@link #connect} to it to get the checks.
+ *
+ * <p>To also replay the recorded context in the SQAA analyzer, call {@link #forwardAnalysesTo} before
+ * {@link #configure}, then {@link #startAnalyzer} once the server is started.
  */
 public final class SqaaServerSetup {
 
   private final Path storageDir;
   private final Path signingSecretFile;
-  // Null when the analyzer jar is not available
-  private final SqaaAnalyzer analyzer;
+  // Set by forwardAnalysesTo()
+  private SqaaAnalyzer analyzer;
 
   /**
    * @param storageDir where the server stores the SQAA context items uploaded by the scanner
-   * @param secretDir where to write the instance secret the server derives the key of the signed private SQAA context
-   * API from
+   * @param secretDir where to write the instance secret the server derives its {@code agentic-shared} key from
    */
   public SqaaServerSetup(Path storageDir, Path secretDir) {
-    this(storageDir, secretDir, null);
+    this.storageDir = storageDir.toAbsolutePath();
+    this.signingSecretFile = AgenticSigning.newInstanceSecretFile(secretDir);
   }
 
-  /**
-   * @param analyzerDir where to run the SQAA analyzer, when {@link SqaaAnalyzer#isAvailable()}. The server then
-   * forwards its agentic analyses to it.
-   */
-  public SqaaServerSetup(Path storageDir, Path secretDir, Path analyzerDir) {
-    this.storageDir = storageDir.toAbsolutePath();
-    this.signingSecretFile = A3SContextsClient.newSigningSecretFile(secretDir).toAbsolutePath();
-    this.analyzer =
-      analyzerDir != null && SqaaAnalyzer.isAvailable() ? new SqaaAnalyzer(analyzerDir) : null;
+  /** Makes the server forward its agentic analyses to {@code analyzer}. */
+  public SqaaServerSetup forwardAnalysesTo(SqaaAnalyzer analyzer) {
+    this.analyzer = analyzer;
+    return this;
   }
 
   public OrchestratorExtensionBuilder configure(OrchestratorExtensionBuilder builder) {
@@ -66,23 +64,8 @@ public final class SqaaServerSetup {
       // The context items are stored in S3 by default, which needs AWS credentials. Store them locally instead.
       .setServerProperty("sonar.agentic.storage.type", "FILESYSTEM")
       .setServerProperty("sonar.agentic.storage.filesystem.base-dir", storageDir.toString())
-      // Lets SqaaContextVerifier sign its calls to the private SQAA context API, as system-to-system callers do
-      .setServerProperty(
-        A3SContextsClient.SIGNING_SECRET_FILE_PROPERTY,
-        signingSecretFile.toString()
-      );
-  }
-
-  /**
-   * Starts the SQAA analyzer next to the started server, with the SonarJS plugin under test.
-   *
-   * @return the analyzer, or null when its jar is not available
-   */
-  public SqaaAnalyzer startAnalyzer(Orchestrator orchestrator, Path pluginJar) {
-    if (analyzer != null) {
-      analyzer.start(orchestrator, pluginJar, signingSecretFile, storageDir);
-    }
-    return analyzer;
+      // Lets the private SQAA context API and the SQAA analyzer verify signed calls
+      .setServerProperty(AgenticSigning.SECRET_FILE_PROPERTY, signingSecretFile.toString());
   }
 
   /**
@@ -92,5 +75,19 @@ public final class SqaaServerSetup {
     return new SqaaContextCollection(
       new SqaaContextVerifier(orchestrator, signingSecretFile, storageDir)
     );
+  }
+
+  /**
+   * Starts the analyzer given to {@link #forwardAnalysesTo} next to the started server, with the SonarJS plugin under
+   * test.
+   *
+   * @return the agentic analyses of the server, which reach that analyzer
+   */
+  public SqaaAnalyses startAnalyzer(Orchestrator orchestrator, Path pluginJar) {
+    if (analyzer == null) {
+      throw new IllegalStateException("Call forwardAnalysesTo() before configure()");
+    }
+    analyzer.start(orchestrator.getServer().getUrl(), pluginJar, signingSecretFile, storageDir);
+    return new SqaaAnalyses(orchestrator);
   }
 }

@@ -147,7 +147,8 @@
       <!--
         Downloads the SQAA analyzer service, so that PRAnalysisTest can replay the recorded context in it (JS-3143).
         Opt-in: the analyzer jar is large, so only the CI jobs that set SQAA_ANALYZER=true download it.
-        The A3S CI publishes the analyzer to the QA repository only, versioned with its bare build number.
+        The A3S CI publishes the analyzer to the QA repository only, versioned with its bare build number, and the
+        repository deletes old builds. So the latest build is used by default; pin one with -Dsqaa.analyzer.version.
       -->
       <id>sqaa-analyzer</id>
       <activation>
@@ -157,7 +158,7 @@
         </property>
       </activation>
       <properties>
-        <sqaa.analyzer.version>11342</sqaa.analyzer.version>
+        <sqaa.analyzer.version>LATEST</sqaa.analyzer.version>
       </properties>
       <build>
         <plugins>

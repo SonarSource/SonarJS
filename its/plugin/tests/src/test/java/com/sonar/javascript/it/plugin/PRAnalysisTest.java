@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.sonar.javascript.it.plugin.assertj.BuildResultAssert;
 import com.sonar.javascript.it.plugin.assertj.Measures;
 import com.sonar.javascript.it.plugin.assertj.MeasuresAssert;
+import com.sonar.javascript.it.plugin.sqaa.SqaaAnalyses;
 import com.sonar.javascript.it.plugin.sqaa.SqaaAnalyzer;
 import com.sonar.javascript.it.plugin.sqaa.SqaaContextCollection;
 import com.sonar.javascript.it.plugin.sqaa.SqaaServerSetup;
@@ -76,8 +77,12 @@ class PRAnalysisTest {
   @TempDir
   static Path sqaaAnalyzerDir;
 
-  // Null when the analyzer jar is not available
+  // Null when the sqaa-analyzer Maven profile is not active
   private static SqaaAnalyzer sqaaAnalyzer;
+  private static SqaaAnalyses sqaaAnalyses;
+
+  // Logged by WebSensor when it cannot use the restored context and analyzes the sources only
+  private static final String NO_CONTEXT_FALLBACK = "using no-context analysis";
 
   @TempDir
   private Path gitBaseDir;
@@ -155,7 +160,7 @@ class PRAnalysisTest {
 
       // The file the main branch analysis raises the S1116 issue on
       var indexFile = "index." + language;
-      var analysis = sqaaAnalyzer.analyze(
+      var analysis = sqaaAnalyses.analyze(
         projectKey,
         Main.BRANCH,
         indexFile,
@@ -169,7 +174,7 @@ class PRAnalysisTest {
         .anyMatch(rule -> rule.endsWith(":S1116"));
       assertThat(sqaaAnalyzer.log())
         .as("SQAA analyzer log: the replay must use the recorded context")
-        .doesNotContain("using no-context analysis");
+        .doesNotContain(NO_CONTEXT_FALLBACK);
     }
   }
 
@@ -312,7 +317,11 @@ class PRAnalysisTest {
 
   @BeforeAll
   static void startOrchestrator() {
-    var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir, sqaaAnalyzerDir);
+    var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir);
+    sqaaAnalyzer = SqaaAnalyzer.fromSystemProperty(sqaaAnalyzerDir).orElse(null);
+    if (sqaaAnalyzer != null) {
+      serverSetup.forwardAnalysesTo(sqaaAnalyzer);
+    }
     var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
@@ -347,7 +356,9 @@ class PRAnalysisTest {
       orchestrator.start();
     }
     contextCollection = serverSetup.connect(orchestrator);
-    sqaaAnalyzer = serverSetup.startAnalyzer(orchestrator, pluginJar());
+    if (sqaaAnalyzer != null) {
+      sqaaAnalyses = serverSetup.startAnalyzer(orchestrator, pluginJar());
+    }
   }
 
   @AfterAll
