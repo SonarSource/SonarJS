@@ -19,7 +19,8 @@ import { SourceFilesContext } from '../../../common/source-files-context.js';
 import { debug } from '../../../../../shared/src/helpers/logging.js';
 import type ts from 'typescript';
 
-type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: ts.SourceFile }>;
+type CachedSourceFile = ts.SourceFile | WeakRef<ts.SourceFile>;
+type ParsedSourceFiles = Map<string, { contentHash: string; sourceFile: CachedSourceFile }>;
 /**
  * Parsed TypeScript SourceFile ASTs owned by each shared file-content entry
  *
@@ -129,7 +130,8 @@ export function getCachedSourceFile(
   // the file and call setCachedSourceFile, which overwrites the stale entry.
   // This makes the cache self-healing - stale entries cause one miss, then get fixed.
   if (cached?.contentHash === contentHash) {
-    return cached.sourceFile;
+    const { sourceFile } = cached;
+    return sourceFile instanceof WeakRef ? sourceFile.deref() : sourceFile;
   }
 
   return undefined;
@@ -140,7 +142,7 @@ export function getCachedSourceFile(
  * @param fileName Normalized file path
  * @param languageVersionOrOptions TypeScript target and semantic source-file parsing options
  * @param contentHash Hash/version of the file content
- * @param sourceFile The parsed TypeScript SourceFile
+ * @param sourceFile The parsed TypeScript SourceFile or a weak reference for scanner analysis
  * @param jsx The jsx compiler option (affects SourceFile.imports structure)
  * @param importHelpers The importHelpers compiler option (affects SourceFile.imports structure)
  * @param compilerOptions Module settings, JSX import source and the representation script kind
@@ -149,7 +151,7 @@ export function setCachedSourceFile(
   fileName: string,
   languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions,
   contentHash: string,
-  sourceFile: ts.SourceFile,
+  sourceFile: CachedSourceFile,
   jsx?: ts.JsxEmit,
   importHelpers = false,
   compilerOptions?: ParsedSourceFileOptions,

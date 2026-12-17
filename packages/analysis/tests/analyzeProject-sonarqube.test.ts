@@ -612,6 +612,29 @@ describe('SonarQube project analysis', () => {
     expect(warningLogs.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('yields to the event loop between TypeScript programs', async () => {
+    const baseDir = join(fixtures, 'multiple-tsconfigs');
+    const frontend = join(baseDir, 'frontend/app.ts');
+    const backend = join(baseDir, 'backend/server.ts');
+    const configuration = await initForTest(
+      { baseDir },
+      {
+        [frontend]: { filePath: frontend, fileType: 'MAIN' },
+        [backend]: { filePath: backend, fileType: 'MAIN' },
+      },
+    );
+    const events: string[] = [];
+    await analyzeProject({ rules, bundles: [] }, configuration, message => {
+      if (message.messageType === 'fileResult') {
+        events.push('file');
+        if (events.length === 1) {
+          setImmediate(() => events.push('yield'));
+        }
+      }
+    });
+    expect(events).toEqual(['file', 'yield', 'file']);
+  });
+
   it('should analyze files from multiple independent tsconfigs', async () => {
     const baseDir = join(fixtures, 'multiple-tsconfigs');
     const frontendFile = join(baseDir, 'frontend/app.ts');

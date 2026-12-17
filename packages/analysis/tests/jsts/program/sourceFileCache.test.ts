@@ -146,6 +146,17 @@ describe('sourceFileCache', () => {
         expect(result).toBe(sourceFile);
       });
 
+      it('reuses a weakly cached file until it is collected', context => {
+        const target = ts.ScriptTarget.ESNext;
+        const source = createSourceFile(testFileName, testContent, target);
+        const reference = new WeakRef(source);
+        setCachedSourceFile(testFileName, target, '1', reference);
+
+        expect(getCachedSourceFile(testFileName, target, '1')).toBe(source);
+        context.mock.method(reference, 'deref', () => undefined);
+        expect(getCachedSourceFile(testFileName, target, '1')).toBeUndefined();
+      });
+
       it('should return undefined when content hash does not match', () => {
         const sourceFile = createSourceFile(testFileName, testContent, ts.ScriptTarget.ESNext);
 

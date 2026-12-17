@@ -68,6 +68,7 @@ export class IncrementalCompilerHost implements ts.CompilerHost {
     private readonly compilerOptions: ts.CompilerOptions,
     private readonly baseDir: NormalizedAbsolutePath,
     private readonly skipNodeModuleLookupOutsideBaseDir = false,
+    private readonly sourceFileRetention: 'strong' | 'weak' = 'strong',
   ) {
     this.baseHost = ts.createCompilerHost(compilerOptions, true);
   }
@@ -344,7 +345,7 @@ export class IncrementalCompilerHost implements ts.CompilerHost {
       normalized,
       languageVersionOrOptions,
       contentHash,
-      sourceFile,
+      this.sourceFileRetention === 'weak' ? new WeakRef(sourceFile) : sourceFile,
       jsx,
       importHelpers,
       cacheOptions,
