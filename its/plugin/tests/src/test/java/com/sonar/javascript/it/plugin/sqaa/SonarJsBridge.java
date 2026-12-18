@@ -45,15 +45,19 @@ final class SonarJsBridge implements AutoCloseable {
     logFile = workDir.resolve("node.log");
     var reservedPort = LocalProcesses.reservePort();
     port = reservedPort.port();
-    var command = new ProcessBuilder(
-      LocalProcesses.findExecutable("node").toString(),
-      "--max-old-space-size=1200",
-      "package/bin/server.cjs",
-      Integer.toString(port),
-      "localhost"
-    ).directory(bundleDir.toFile());
-    // Released right before the analysis server binds it
-    reservedPort.close();
+    ProcessBuilder command;
+    try {
+      command = new ProcessBuilder(
+        LocalProcesses.findExecutable("node").toString(),
+        "--max-old-space-size=1200",
+        "package/bin/server.cjs",
+        Integer.toString(port),
+        "localhost"
+      ).directory(bundleDir.toFile());
+    } finally {
+      // Released right before the analysis server binds it, or when the command cannot be built
+      reservedPort.close();
+    }
     process = LocalProcesses.start(command, logFile);
   }
 
