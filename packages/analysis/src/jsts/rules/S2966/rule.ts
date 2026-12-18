@@ -66,8 +66,8 @@ function canUseOptionalChain(node: ts.NonNullExpression, checker: ts.TypeChecker
   if (
     declaration &&
     ts.isVariableDeclaration(declaration) &&
-    declaration.initializer &&
-    isNullOrUndefinedType(checker.getTypeAtLocation(declaration.initializer))
+    (!declaration.initializer ||
+      isNullOrUndefinedType(checker.getTypeAtLocation(declaration.initializer)))
   ) {
     return false;
   }
@@ -113,6 +113,10 @@ function acceptsUndefined(node: ts.NonNullExpression, checker: ts.TypeChecker): 
 // The type of x inside x! can hide narrowing to null after a write or a guard,
 // e.g. if (x != null) return; x!.trim().
 function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expression): boolean {
+  // A check or assignment to obj.x is recorded as a read of obj.
+  while (receiver.type === 'MemberExpression') {
+    receiver = receiver.object;
+  }
   if (receiver.type !== 'Identifier') {
     return false;
   }
@@ -124,10 +128,31 @@ function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expr
     }
     return (
       reference.isWrite() ||
-      !!findFirstMatchingLocalAncestor(
-        id,
-        ancestor => ancestor.type === 'IfStatement' && id.range[0] <= ancestor.test.range[1],
-      )
+      !!findFirstMatchingLocalAncestor(id, ancestor => isGuardOrWrite(ancestor, id))
     );
   });
+}
+
+function isGuardOrWrite(ancestor: TSESTree.Node, id: TSESTree.Identifier): boolean {
+  const containsReference = (node: TSESTree.Node | null) =>
+    !!node && node.range[0] <= id.range[0] && id.range[1] <= node.range[1];
+  switch (ancestor.type) {
+    case 'IfStatement':
+    case 'ConditionalExpression':
+    case 'WhileStatement':
+    case 'DoWhileStatement':
+    case 'ForStatement':
+    case 'SwitchCase':
+      return containsReference(ancestor.test);
+    case 'SwitchStatement':
+      return containsReference(ancestor.discriminant);
+    case 'LogicalExpression':
+    case 'AssignmentExpression':
+      return containsReference(ancestor.left);
+    case 'BinaryExpression':
+      // A comparison can be stored and used as a guard later.
+      return ['==', '===', '!=', '!=='].includes(ancestor.operator);
+    default:
+      return false;
+  }
 }

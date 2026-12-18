@@ -18,3 +18,4 @@ export const implementation = 'decorated';
 export const eslintId = 'no-non-null-assertion';
 export const externalPlugin = 'typescript-eslint';
 export const externalRules = [{ externalPlugin, externalRule: eslintId }];
+export const quickFixMessage = "Replace with optional chaining '?.'";

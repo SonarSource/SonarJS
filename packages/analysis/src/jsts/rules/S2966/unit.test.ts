@@ -43,10 +43,21 @@ describe('S2966', () => {
         'function bare(x?: string) { return x!; }',
         'function inferredReturn(x?: string) { return x!.length; }',
         'function unassigned() { let x: string; x!.trim(); }',
+        'function uninitialized() { let x: string | null; x!.trim(); }',
+        'function missing() { let x: string | undefined; x!.trim(); }',
         'function knownNull() { let x: string | null = null; x!.trim(); }',
         'function narrowed(x?: string) { if (x == null) x!.trim(); }',
         'function afterReturn(x?: string) { if (x != null) return; x!.trim(); }',
         'function reassigned(x?: string) { x = undefined; x!.trim(); }',
+        'function loop(x?: () => void) { while (!x) { x!(); break; } }',
+        'function repeat(x?: () => void) { do {} while (x); x!(); }',
+        'function iterate(x?: () => void) { for (; !x;) { x!(); break; } }',
+        'function branch(x?: string) { switch (x) { case undefined: x!.trim(); } }',
+        'function logical(x?: () => number) { x || (x!() ?? 0); }',
+        'function conditional(x?: () => number) { return x ? 1 : (x!() ?? 0); }',
+        'function alias(x?: string) { const empty = x == null; if (empty) x!.trim(); }',
+        'function member(obj: { x?: string }) { if (obj.x == null) obj.x!.trim(); }',
+        'function write(obj: { x?: string }) { obj.x = undefined; obj.x!.trim(); }',
         'class C { #n = 0; read(c?: C): number | undefined { return c!.#n; } }',
       ].map(code => ({ code, errors: [noSuggestion] })),
     });
@@ -72,6 +83,10 @@ describe('S2966', () => {
         [
           'function method(obj: { run?: () => void }) { obj.run!(); }',
           'function method(obj: { run?: () => void }) { obj.run?.(); }',
+        ],
+        [
+          'function read(x?: string) { console.log(x); x!.trim(); }',
+          'function read(x?: string) { console.log(x); x?.trim(); }',
         ],
       ].map(([code, output]) => ({
         code,
