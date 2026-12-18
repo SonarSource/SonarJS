@@ -43,18 +43,18 @@ final class SonarJsBridge implements AutoCloseable {
     var bundleDir = workDir.resolve("js-analyzer");
     extractBundle(pluginJar, bundleDir);
     logFile = workDir.resolve("node.log");
-    // Picked right before the process starts, so that no other process takes it in between
-    port = LocalProcesses.findOpenPort();
-    process = LocalProcesses.start(
-      new ProcessBuilder(
-        LocalProcesses.findExecutable("node").toString(),
-        "--max-old-space-size=1200",
-        "package/bin/server.cjs",
-        Integer.toString(port),
-        "localhost"
-      ).directory(bundleDir.toFile()),
-      logFile
-    );
+    var reservedPort = LocalProcesses.reservePort();
+    port = reservedPort.port();
+    var command = new ProcessBuilder(
+      LocalProcesses.findExecutable("node").toString(),
+      "--max-old-space-size=1200",
+      "package/bin/server.cjs",
+      Integer.toString(port),
+      "localhost"
+    ).directory(bundleDir.toFile());
+    // Released right before the analysis server binds it
+    reservedPort.close();
+    process = LocalProcesses.start(command, logFile);
   }
 
   /** Unpacks the Node.js analysis server of {@code pluginJar} into {@code workDir} and starts it. */

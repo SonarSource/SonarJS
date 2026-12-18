@@ -35,19 +35,9 @@ final class LocalProcesses {
   private LocalProcesses() {}
 
   /**
-   * A port that is free now, for a process that starts right away. Another process can take it before it is bound,
-   * so pick it as late as possible. When the port must be known long before the process starts, use
-   * {@link #reservePort()}.
-   */
-  static int findOpenPort() {
-    try (var reserved = reservePort()) {
-      return reserved.port();
-    }
-  }
-
-  /**
    * Reserves a free port until {@link ReservedPort#close()}: the port stays bound, so the OS cannot give it to another
-   * process in the meantime. Release it right before the process that uses it starts.
+   * process in the meantime. Release it right before the process that uses it starts: the process must know its port
+   * when it starts, so it cannot pick one itself.
    */
   static ReservedPort reservePort() {
     try {

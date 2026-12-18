@@ -112,9 +112,21 @@ public final class SqaaAnalyzer implements AutoCloseable {
     try {
       Files.createDirectories(workDir);
       bridge = SonarJsBridge.start(pluginJar, workDir);
-      var command = command(writeConfig(pluginJar), signingSecretFile, storageDir, sonarQubeUrl);
-      // Released right before the analyzer binds it
-      httpPort.close();
+      var grpcPort = LocalProcesses.reservePort();
+      ProcessBuilder command;
+      try {
+        command = command(
+          writeConfig(pluginJar),
+          signingSecretFile,
+          storageDir,
+          sonarQubeUrl,
+          grpcPort.port()
+        );
+      } finally {
+        // Released right before the analyzer binds them, or when the command cannot be built
+        httpPort.close();
+        grpcPort.close();
+      }
       process = LocalProcesses.start(command, logFile);
       waitUntilReady();
     } catch (IOException e) {
@@ -170,15 +182,14 @@ public final class SqaaAnalyzer implements AutoCloseable {
     Path config,
     Path signingSecretFile,
     Path storageDir,
-    String sonarQubeUrl
+    String sonarQubeUrl,
+    int grpcPort
   ) throws IOException {
     var keyFile = AgenticSigning.writeSharedKeyFile(
       signingSecretFile,
       workDir.resolve("agentic-shared.key")
     );
     var treeSitterDir = Files.createDirectories(workDir.resolve("tree-sitter"));
-    // Only the analyzer uses it, so it is picked right before the analyzer starts
-    var grpcPort = LocalProcesses.findOpenPort();
     var builder = new ProcessBuilder(
       Path.of(System.getProperty("java.home"), "bin", "java").toString(),
       "-Dtree-sitter-lib=" + treeSitterDir,
