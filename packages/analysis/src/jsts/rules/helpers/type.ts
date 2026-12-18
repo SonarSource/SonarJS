@@ -152,7 +152,7 @@ export function isUnion(node: estree.Node, services: RequiredParserServices) {
  * @param type A TypeScript type.
  * @return An array of types. It's never empty.
  */
-function getUnionTypes(type: ts.Type): ts.Type[] {
+export function getUnionTypes(type: ts.Type): ts.Type[] {
   return type.isUnion() ? type.types : [type];
 }
 
