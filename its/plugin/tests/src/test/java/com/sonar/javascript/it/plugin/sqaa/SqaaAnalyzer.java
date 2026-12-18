@@ -104,13 +104,15 @@ public final class SqaaAnalyzer implements AutoCloseable {
 
   /**
    * @param sonarQubeUrl the IT server, which the analyzer calls back to restore the context
-   * @param pluginJar the SonarJS plugin under test
+   * @param pluginPackage the SonarJS plugin under test, as the IT server installs it: the plugin jar or the plugin ZIP
    * @param signingSecretFile the server's instance secret, to verify the server's signed calls
    * @param storageDir the server's FILESYSTEM context storage, which the analyzer restores the context from
    */
-  void start(String sonarQubeUrl, Path pluginJar, Path signingSecretFile, Path storageDir) {
+  void start(String sonarQubeUrl, Path pluginPackage, Path signingSecretFile, Path storageDir) {
     try {
       Files.createDirectories(workDir);
+      // The analyzer and the Node.js bridge both need the plugin jar, whatever the server installs
+      var pluginJar = SonarJsPluginJar.resolve(pluginPackage, workDir.resolve("plugin"));
       bridge = SonarJsBridge.start(pluginJar, workDir);
       var grpcPort = LocalProcesses.reservePort();
       ProcessBuilder command;

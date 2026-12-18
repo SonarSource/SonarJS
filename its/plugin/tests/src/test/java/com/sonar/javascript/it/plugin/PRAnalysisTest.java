@@ -86,6 +86,8 @@ class PRAnalysisTest {
 
   // "await" should only be used with promises: needs the type of a value declared in another file
   private static final String CONTEXT_DEPENDENT_RULE = "S4123";
+  // Extra semicolon: needs no context
+  private static final String CONTEXT_FREE_RULE = "S1116";
 
   @TempDir
   private Path gitBaseDir;
@@ -133,14 +135,15 @@ class PRAnalysisTest {
   }
 
   /**
-   * SQAA consumes the context that the build under test records (JS-3143): the main branch is analyzed with collection,
-   * then an agentic analysis of one of its files goes through the server to the SQAA analyzer, which restores that
-   * context and replays it with the build under test.
+   * Smoke test of the SQAA flow (JS-3143): the main branch is analyzed with collection, then an agentic analysis of one
+   * of its files goes through the server to the SQAA analyzer, which runs the build under test. It checks that the
+   * analysis succeeds and raises the expected issue. It does not prove that the recorded context was used: S1116 also
+   * fires in a source-only analysis. {@link #shouldUseTypesFromTheRecordedContextInSqaa} proves it.
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = { "js", "ts" })
   @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
-  void shouldReplayRecordedContextInSqaa(String language) throws IOException {
+  void shouldRunAgenticAnalysesInSqaa(String language) throws IOException {
     var testProject = TestProject.fromName(language);
     var projectKey = testProject.getProjectKey() + "-sqaa";
     var projectPath = gitBaseDir.resolve(projectKey).toAbsolutePath();
@@ -176,18 +179,25 @@ class PRAnalysisTest {
       assertThat(analysis.errors()).as("agentic analysis errors").isEmpty();
       assertThat(analysis.ruleKeys())
         .as("rules of the issues raised by the replay on %s", indexFile)
-        .anyMatch(rule -> rule.endsWith(":S1116"));
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE));
       assertThat(sqaaAnalyzer.logSince(logStart))
-        .as("SQAA analyzer log of this analysis: the replay must use the recorded context")
+        .as("SQAA analyzer log of this analysis: no fallback to a no-context analysis")
         .doesNotContain(NO_CONTEXT_FALLBACK);
     }
   }
 
   /**
-   * The SQAA replay uses the recorded context, not only the submitted file: {@code index.ts} awaits a value declared in
-   * {@code answer.ts}, and S4123 only reports it when it knows that the value is not a promise. An agentic analysis
-   * sends only {@code index.ts}, so the type comes from the recorded context. A project without a recorded context is
-   * the control: there the type is unknown, and S4123 does not report.
+   * The SQAA replay analyzes the submitted content with the recorded context. The recorded {@code index.ts} raises no
+   * issue. The agentic analysis submits an edit of it, and only of it: the edit awaits a value declared in
+   * {@code answer.ts}, which S4123 only reports when it knows that the value is not a promise, and adds an extra
+   * semicolon, which S1116 reports without any context.
+   *
+   * <ul>
+   *   <li>With the recorded context, S1116 and S4123 show that SQAA analyzed the edit, not the recorded copy, and took
+   *   the type of {@code answer} from the recorded dependency.</li>
+   *   <li>A project without a recorded context is the control: S1116 shows that the edit was analyzed, and S4123 does
+   *   not report because the type of {@code answer} is unknown.</li>
+   * </ul>
    */
   @Test
   @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
@@ -211,20 +221,17 @@ class PRAnalysisTest {
         projectPath
       );
       mainScan.assertCollection(scanWith(mainScan.scanner()));
-      // The CI analysis sees the whole project, so it knows the type of "answer"
+      // The recorded file raises neither rule, so only the submitted edit can raise them
       assertThat(getIssues(orchestrator, projectKey, Main.BRANCH, null))
         .extracting(Issues.Issue::getRule)
         .as("issues of the CI analysis")
-        .contains("typescript:" + CONTEXT_DEPENDENT_RULE);
+        .doesNotContain("typescript:" + CONTEXT_DEPENDENT_RULE, "typescript:" + CONTEXT_FREE_RULE);
 
-      var content = Files.readString(projectPath.resolve("index.ts"));
-      var withContext = sqaaAnalyses.analyze(projectKey, Main.BRANCH, "index.ts", content);
-      var withoutContext = sqaaAnalyses.analyze(
-        noContextProjectKey,
-        Main.BRANCH,
-        "index.ts",
-        content
-      );
+      var recorded = Files.readString(projectPath.resolve("index.ts"));
+      var edit = recorded.replace("return answer;", "return await answer;;");
+      assertThat(edit).as("edit of index.ts").isNotEqualTo(recorded);
+      var withContext = sqaaAnalyses.analyze(projectKey, Main.BRANCH, "index.ts", edit);
+      var withoutContext = sqaaAnalyses.analyze(noContextProjectKey, Main.BRANCH, "index.ts", edit);
 
       assertThat(withContext.status())
         .as("agentic analysis: %s", withContext.rawBody())
@@ -232,7 +239,10 @@ class PRAnalysisTest {
       assertThat(withContext.errors()).as("agentic analysis errors").isEmpty();
       assertThat(withContext.ruleKeys())
         .as("rules raised with the recorded context: %s", withContext.rawBody())
-        .anyMatch(PRAnalysisTest::isContextDependentRule);
+        // S1116: the submitted edit was analyzed, not the recorded copy
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE))
+        // S4123: the type of answer came from the recorded dependency
+        .anyMatch(rule -> isRule(rule, CONTEXT_DEPENDENT_RULE));
       assertThat(withoutContext.status())
         .as("agentic analysis without context: %s", withoutContext.rawBody())
         .isEqualTo(201);
@@ -240,15 +250,15 @@ class PRAnalysisTest {
       assertThat(withoutContext.errors()).as("agentic analysis errors without context").isEmpty();
       assertThat(withoutContext.ruleKeys())
         .as("rules raised without a recorded context: %s", withoutContext.rawBody())
-        // S1116 needs no context: it shows that the file was analyzed
-        .anyMatch(rule -> rule.endsWith(":S1116"))
+        // S1116 needs no context: the submitted edit was analyzed
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE))
         // S4123 needs the type of answer, which is unknown without the recorded context
-        .noneMatch(PRAnalysisTest::isContextDependentRule);
+        .noneMatch(rule -> isRule(rule, CONTEXT_DEPENDENT_RULE));
     }
   }
 
-  private static boolean isContextDependentRule(String ruleKey) {
-    return ruleKey.equals(CONTEXT_DEPENDENT_RULE) || ruleKey.endsWith(":" + CONTEXT_DEPENDENT_RULE);
+  private static boolean isRule(String ruleKey, String rule) {
+    return ruleKey.equals(rule) || ruleKey.endsWith(":" + rule);
   }
 
   /**
@@ -430,7 +440,7 @@ class PRAnalysisTest {
     }
     contextCollection = serverSetup.connect(orchestrator);
     if (sqaaAnalyzer != null) {
-      sqaaAnalyses = serverSetup.startAnalyzer(orchestrator, pluginJar());
+      sqaaAnalyses = serverSetup.startAnalyzer(orchestrator, pluginPackage());
     }
   }
 
@@ -467,7 +477,8 @@ class PRAnalysisTest {
     return SqaaContextCollection.withCollectionDisabled(scanner);
   }
 
-  private static Path pluginJar() {
+  /** The plugin under test as the server installs it: the plugin jar, or the plugin ZIP on DEV servers. */
+  private static Path pluginPackage() {
     try {
       return Path.of(JAVASCRIPT_PLUGIN_LOCATION.getURL().toURI());
     } catch (URISyntaxException e) {

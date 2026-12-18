@@ -81,13 +81,15 @@ public final class SqaaServerSetup {
    * Starts the analyzer given to {@link #forwardAnalysesTo} next to the started server, with the SonarJS plugin under
    * test.
    *
+   * @param pluginPackage the SonarJS plugin as the server installs it: the plugin jar or the plugin ZIP
+   *
    * @return the agentic analyses of the server, which reach that analyzer
    */
-  public SqaaAnalyses startAnalyzer(Orchestrator orchestrator, Path pluginJar) {
+  public SqaaAnalyses startAnalyzer(Orchestrator orchestrator, Path pluginPackage) {
     if (analyzer == null) {
       throw new IllegalStateException("Call forwardAnalysesTo() before configure()");
     }
-    analyzer.start(orchestrator.getServer().getUrl(), pluginJar, signingSecretFile, storageDir);
+    analyzer.start(orchestrator.getServer().getUrl(), pluginPackage, signingSecretFile, storageDir);
     return new SqaaAnalyses(orchestrator);
   }
 }
