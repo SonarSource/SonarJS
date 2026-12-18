@@ -279,6 +279,16 @@ describe('S4325', () => {
             return text!.length + suffix!.length + count!;
           }`,
           },
+          {
+            // Known false negative: the guard makes ! redundant, but the rule
+            // skips this variable because its type evolved from an implicit any.
+            code: `function size(ok: boolean) {
+              let text = null;
+              if (ok) text = 'abc';
+              if (text === null) return 0;
+              return text!.length;
+            }`,
+          },
           { code: 'function unwrap<T>(value: T): NonNullable<T> { return value!; }' },
           {
             code: 'function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> { return obj[key]!; }',
