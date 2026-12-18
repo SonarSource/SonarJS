@@ -22,7 +22,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import ts from 'typescript';
 import { isStrictCompilerOptionEnabled } from 'ts-api-utils';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { getTypeFromTreeNode } from '../helpers/type.js';
+import { getTypeFromTreeNode, isAny, isNullOrUndefinedType } from '../helpers/type.js';
 import { interceptReport } from '../helpers/decorators/interceptor.js';
 import {
   isRequiredParserServices,
@@ -181,17 +181,6 @@ function isNonNullWrappedGenericCall(
   );
 }
 
-/**
- * Suppresses false positives for non-null assertions where the expression's
- * resolved type (with flow narrowing) still contains null or undefined.
- *
- * With strictNullChecks enabled, TypeScript's flow analysis correctly tracks
- * null/undefined, so the upstream rule's analysis is reliable. We only suppress
- * if the resolved type (which respects flow narrowing) still contains null/undefined.
- *
- * Without strictNullChecks, the upstream rule is correct to flag non-null assertions
- * because ! is effectively a no-op when null/undefined are already erased from types.
- */
 function shouldSuppressNonNullAssertion(
   node: TSESTree.TSNonNullExpression,
   services: RequiredParserServices,
@@ -206,18 +195,32 @@ function shouldSuppressNonNullAssertion(
     return true;
   }
 
-  const checker = services.program.getTypeChecker();
-  const tsNode = services.esTreeNodeToTSNodeMap.get(node.expression);
   const compilerOptions = services.program.getCompilerOptions();
-
-  if (isStrictCompilerOptionEnabled(compilerOptions, 'strictNullChecks')) {
-    const resolvedType = checker.getTypeAtLocation(tsNode);
-    if (resolvedType.isUnion()) {
-      return resolvedType.types.some(
-        t => !!(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
-      );
-    }
+  if (!isStrictCompilerOptionEnabled(compilerOptions, 'strictNullChecks')) {
+    return false;
   }
 
-  return false;
+  const checker = services.program.getTypeChecker();
+  const operand = services.esTreeNodeToTSNodeMap.get(node.expression);
+  const type = checker.getTypeAtLocation(operand);
+  // For evolving `any` variables, TypeScript already removes null and
+  // undefined from the operand type inside `x!`.
+  if (ts.isIdentifier(operand) && !isAny(type) && isEvolvingAnyVariable(operand, checker)) {
+    return true;
+  }
+
+  // Generic types such as T and T[K] can be nullable without being unions.
+  return !checker.isTypeAssignableTo(type, checker.getNonNullableType(type));
+}
+
+function isEvolvingAnyVariable(operand: ts.Identifier, checker: ts.TypeChecker): boolean {
+  const declaration = checker.getSymbolAtLocation(operand)?.valueDeclaration;
+  if (!declaration || !ts.isVariableDeclaration(declaration) || declaration.type) {
+    return false;
+  }
+  const { initializer } = declaration;
+  return (
+    isAny(checker.getTypeAtLocation(declaration)) &&
+    (!initializer || !!isNullOrUndefinedType(checker.getTypeAtLocation(initializer)))
+  );
 }

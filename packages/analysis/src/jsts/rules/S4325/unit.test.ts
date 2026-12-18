@@ -257,6 +257,61 @@ describe('S4325', () => {
     );
   });
 
+  it('distinguishes required and redundant non-null assertions in strict mode', () => {
+    const project = path.join(
+      import.meta.dirname,
+      '../../../../tests/jsts/tools/testers/fixtures/tsconfig.strict.json',
+    );
+    const tester = new RuleTester({ parserOptions: { project } });
+    assert.doesNotThrow(() =>
+      tester.run('S4325 non-null assertions', rule, {
+        valid: [
+          {
+            code: `function size(ok: boolean) {
+            let text = null;
+            let suffix = undefined;
+            let count;
+            if (ok) {
+              text = 'abc';
+              suffix = 'def';
+              count = 2;
+            }
+            return text!.length + suffix!.length + count!;
+          }`,
+          },
+          {
+            // Known false negative: the guard makes ! redundant, but the rule
+            // skips this variable because its type evolved from an implicit any.
+            code: `function size(ok: boolean) {
+              let text = null;
+              if (ok) text = 'abc';
+              if (text === null) return 0;
+              return text!.length;
+            }`,
+          },
+          { code: 'function unwrap<T>(value: T): NonNullable<T> { return value!; }' },
+          {
+            code: 'function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> { return obj[key]!; }',
+          },
+        ],
+        invalid: [
+          {
+            code: "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label! + item!.toString(); }",
+            output:
+              "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label + item.toString(); }",
+            errors: 2,
+          },
+          {
+            code: "const data = JSON.parse('{}'); console.log(data!); if (typeof data === 'string') console.log(data!.length);",
+            output:
+              "const data = JSON.parse('{}'); console.log(data); if (typeof data === 'string') console.log(data.length);",
+            errors: 2,
+          },
+        ],
+      }),
+    );
+  });
+
   it('uses TypeScript 6 implicit strictNullChecks for non-null assertions', () => {
     const implicitStrictTester = new RuleTester({
       parser,
