@@ -262,10 +262,12 @@ describe('S4325', () => {
       import.meta.dirname,
       '../../../../tests/jsts/tools/testers/fixtures/tsconfig.strict.json',
     );
-    new RuleTester({ parserOptions: { project } }).run('S4325 non-null assertions', rule, {
-      valid: [
-        {
-          code: `function size(ok: boolean) {
+    const tester = new RuleTester({ parserOptions: { project } });
+    assert.doesNotThrow(() =>
+      tester.run('S4325 non-null assertions', rule, {
+        valid: [
+          {
+            code: `function size(ok: boolean) {
             let text = null;
             let suffix = undefined;
             let count;
@@ -276,27 +278,28 @@ describe('S4325', () => {
             }
             return text!.length + suffix!.length + count!;
           }`,
-        },
-        { code: 'function unwrap<T>(value: T): NonNullable<T> { return value!; }' },
-        {
-          code: 'function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> { return obj[key]!; }',
-        },
-      ],
-      invalid: [
-        {
-          code: "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label! + item!.toString(); }",
-          output:
-            "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label + item.toString(); }",
-          errors: 2,
-        },
-        {
-          code: "const data = JSON.parse('{}'); console.log(data!); if (typeof data === 'string') console.log(data!.length);",
-          output:
-            "const data = JSON.parse('{}'); console.log(data); if (typeof data === 'string') console.log(data.length);",
-          errors: 2,
-        },
-      ],
-    });
+          },
+          { code: 'function unwrap<T>(value: T): NonNullable<T> { return value!; }' },
+          {
+            code: 'function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> { return obj[key]!; }',
+          },
+        ],
+        invalid: [
+          {
+            code: "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label! + item!.toString(); }",
+            output:
+              "function guarded<T>(item: T) { if (item == null) return; const label = 'Item'; return label + item.toString(); }",
+            errors: 2,
+          },
+          {
+            code: "const data = JSON.parse('{}'); console.log(data!); if (typeof data === 'string') console.log(data!.length);",
+            output:
+              "const data = JSON.parse('{}'); console.log(data); if (typeof data === 'string') console.log(data.length);",
+            errors: 2,
+          },
+        ],
+      }),
+    );
   });
 
   it('uses TypeScript 6 implicit strictNullChecks for non-null assertions', () => {
