@@ -142,19 +142,6 @@ describe('S3403', () => {
           },
           {
             code: `
-        function isSentBy(sentBy: number | null, user: { id: number } | null) {
-          return sentBy === user?.id;
-        }`,
-            languageOptions: { parserOptions: { project: strictProject } },
-          },
-          {
-            code: `
-        function compare(a: string | { id: number }, b: number | { id: number; name: string }) {
-          return a !== b;
-        }`,
-          },
-          {
-            code: `
         class MyClass {
           m() {
             let that = new MyClass();
@@ -223,14 +210,6 @@ describe('S3403', () => {
           },
         ],
         invalid: [
-          {
-            code: `
-        function compare(a: number | null, b: string | undefined) {
-          return [a === b, a !== b];
-        }`,
-            languageOptions: { parserOptions: { project: strictProject } },
-            errors: 2,
-          },
           {
             code: `
         let str = 'str', num = 5;
@@ -321,5 +300,52 @@ describe('S3403', () => {
         ],
       },
     );
+
+    const strictTester = new RuleTester({ parserOptions: { project: strictProject } });
+    strictTester.run('Strict comparisons with unions', rule, {
+      valid: [
+        `function isSentBy(sentBy: number | null, user: { id: number } | null) {
+          return sentBy === user?.id;
+        }`,
+        `function compare(a: string | { id: number }, b: number | { id: number; name: string }) {
+          return a !== b;
+        }`,
+        `function compare<T>(a: T | null, b: number) { return a === b; }`,
+        `function compare<T, K extends keyof T>(a: T[K] | null, b: number) { return a !== b; }`,
+        `function compare(a: { id: number | null }, b: { id: number | undefined }) {
+          return a === b;
+        }`,
+        `function compare(a: (number | null)[], b: (number | undefined)[]) { return a !== b; }`,
+        `function compare(a: [number | null], b: [number | undefined]) { return a === b; }`,
+        `function compare(a: () => number | null, b: () => number | undefined) { return a !== b; }`,
+        `function compare(a: Promise<number | null>, b: Promise<number | undefined>) {
+          return a === b;
+        }`,
+      ].map(code => ({ code })),
+      invalid: [
+        {
+          code: `function compare(a: number | null, b: string | undefined) {
+            return [a === b, a !== b];
+          }`,
+          errors: 2,
+        },
+        {
+          code: `function compare<T extends number>(a: T | null, b: string | undefined) {
+            return a !== b;
+          }`,
+          errors: 1,
+        },
+        {
+          code: `function compare(
+            a: { id: number | null },
+            b: { id: number | undefined },
+            c: { id: string | undefined },
+          ) {
+            return a === b || a === c;
+          }`,
+          errors: 1,
+        },
+      ],
+    });
   });
 });

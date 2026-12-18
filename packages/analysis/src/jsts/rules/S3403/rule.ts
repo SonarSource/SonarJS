@@ -17,10 +17,11 @@
 // https://sonarsource.github.io/rspec/#/rspec/S3403/javascript
 
 import type { Rule } from 'eslint';
+import type { TSESTree } from '@typescript-eslint/utils';
 import type estree from 'estree';
 import ts from 'typescript';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { getTypeFromTreeNode, getUnionTypes } from '../helpers/type.js';
+import { getTypeFromTreeNode, getUnionTypes, isObjectType } from '../helpers/type.js';
 import { isRequiredParserServices } from '../helpers/parser-services.js';
 import { report, toSecondaryLocation } from '../helpers/location.js';
 import { isNullLiteral, isUndefined } from '../helpers/ast.js';
@@ -34,10 +35,33 @@ export const rule: Rule.RuleModule = {
       return {};
     }
 
-    function isComparableTo(lhs: estree.Node, rhs: estree.Node) {
-      const checker = services.program.getTypeChecker();
-      const lhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(lhs, services));
-      const rhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(rhs, services));
+    const program: ts.Program = services.program;
+    const checker = program.getTypeChecker();
+    let noOverlapDiagnostics: ts.Diagnostic[] | undefined;
+
+    function compilerAllowsComparison(node: estree.BinaryExpression) {
+      const expression = services.esTreeNodeToTSNodeMap.get(node as TSESTree.BinaryExpression);
+      const file = expression.getSourceFile();
+      const options = program.getCompilerOptions();
+      // An unchecked file has no TS2367 diagnostics, even for disjoint types.
+      if (options.noCheck || (file.flags & ts.NodeFlags.JavaScriptFile && !options.checkJs)) {
+        return false;
+      }
+
+      // TypeScript does not expose its comparability check. Ask for diagnostics only
+      // once per file, then match TS2367 to this exact comparison.
+      noOverlapDiagnostics ??= program
+        .getSemanticDiagnostics(file)
+        .filter(diagnostic => diagnostic.code === 2367);
+      const start = expression.getStart();
+      return !noOverlapDiagnostics.some(
+        diagnostic => diagnostic.start === start && diagnostic.length === expression.end - start,
+      );
+    }
+
+    function isComparableTo(node: estree.BinaryExpression) {
+      const lhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(node.left, services));
+      const rhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(node.right, services));
 
       // If either type is indeterminate (unknown, type parameter, or indexed access),
       // we cannot know at compile time if the comparison will always fail
@@ -46,19 +70,29 @@ export const rule: Rule.RuleModule = {
       }
 
       // Unions can overlap even when neither is assignable to the other.
-      return (
-        getUnionTypes(lhsType).some(member => checker.isTypeAssignableTo(member, rhsType)) ||
-        getUnionTypes(rhsType).some(member => checker.isTypeAssignableTo(member, lhsType))
-      );
+      const left = getUnionTypes(lhsType);
+      const right = getUnionTypes(rhsType);
+      if (
+        left.some(member => checker.isTypeAssignableTo(member, rhsType)) ||
+        right.some(member => checker.isTypeAssignableTo(member, lhsType))
+      ) {
+        return true;
+      }
+
+      const needsCompilerCheck =
+        left.some(isIndeterminateType) ||
+        right.some(isIndeterminateType) ||
+        (left.some(isObjectType) && right.some(isObjectType));
+      return needsCompilerCheck && compilerAllowsComparison(node);
     }
 
     return {
-      BinaryExpression: (node: estree.Node) => {
-        const { left, operator, right } = node as estree.BinaryExpression;
+      BinaryExpression: (node: estree.BinaryExpression) => {
+        const { left, operator, right } = node;
         if (
           ['===', '!=='].includes(operator) &&
           !isDefensiveIndexedNullishCheck(left, right) &&
-          !isComparableTo(left, right)
+          !isComparableTo(node)
         ) {
           const [actual, expected, outcome] =
             operator === '===' ? ['===', '==', 'false'] : ['!==', '!=', 'true'];
