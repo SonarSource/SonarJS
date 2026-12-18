@@ -401,8 +401,13 @@ describe('S3403', () => {
       function recursive(a: Left, b: Right, c: Other) {
         const same = a === b;
         return same || a === c;
-      }`,
-      expected: [6, 10, 13, 20, 27],
+      }
+      type A = { next: B; id: number };
+      type B = { back: A };
+      type C = { next: D; id: string };
+      type D = { back: C };
+      function mutuallyRecursive(a: A | B, b: C | D) { return a === b; }`,
+      expected: [6, 10, 13, 20, 27, 33],
     },
     ...['', '// @ts-check', '// @ts-nocheck'].map(directive => ({
       name: directive || 'unchecked JavaScript',

@@ -149,7 +149,8 @@ function uncheckedTypesOverlap(
   leftMembers: ts.Type[],
   rightMembers: ts.Type[],
 ) {
-  const pairs: { left: ts.Type; right: ts.Type; overlap: boolean }[] = [];
+  const active: { left: ts.Type; right: ts.Type }[] = [];
+  let comparisons = 0;
 
   function nestedTypesOverlap(a: ts.Type, b: ts.Type): boolean {
     return overlaps(checker, a, b) || anyMembersOverlap(getUnionTypes(a), getUnionTypes(b));
@@ -160,19 +161,20 @@ function uncheckedTypesOverlap(
   }
 
   function membersOverlap(left: ts.Type, right: ts.Type): boolean {
-    const previous = pairs.find(pair => pair.left === left && pair.right === right);
-    if (previous) {
-      return previous.overlap;
-    }
-    // Recursive generics can produce a new pair at every step.
-    if (pairs.length >= MAX_TYPE_COMPARISONS) {
+    // A cycle is a possible match only along the current path. Recheck the pair
+    // in other union branches, where a different property can rule out overlap.
+    if (active.some(pair => pair.left === left && pair.right === right)) {
       return true;
     }
-    // Treat a cycle as a possible match and continue checking the other properties.
-    const pair = { left, right, overlap: true };
-    pairs.push(pair);
-    pair.overlap = compareMembers(left, right);
-    return pair.overlap;
+    // Recursive generics can produce a new pair at every step.
+    if (comparisons >= MAX_TYPE_COMPARISONS) {
+      return true;
+    }
+    comparisons++;
+    active.push({ left, right });
+    const result = compareMembers(left, right);
+    active.pop();
+    return result;
   }
 
   function compareMembers(left: ts.Type, right: ts.Type): boolean {
