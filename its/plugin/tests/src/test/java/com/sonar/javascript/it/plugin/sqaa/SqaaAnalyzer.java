@@ -67,8 +67,8 @@ public final class SqaaAnalyzer implements AutoCloseable {
   private final Path jar;
   private final Path workDir;
   private final Path logFile;
-  private final int httpPort = LocalProcesses.findOpenPort();
-  private final int grpcPort = LocalProcesses.findOpenPort();
+  // Held from creation, because the server must know the analyzer URL at install, minutes before the analyzer starts
+  private final LocalProcesses.ReservedPort httpPort = LocalProcesses.reservePort();
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
   // Set by start()
@@ -99,7 +99,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
 
   /** The base URL SonarQube Server forwards agentic analyses to, known before the analyzer starts. */
   String url() {
-    return "http://localhost:" + httpPort;
+    return "http://localhost:" + httpPort.port();
   }
 
   /**
@@ -112,10 +112,10 @@ public final class SqaaAnalyzer implements AutoCloseable {
     try {
       Files.createDirectories(workDir);
       bridge = SonarJsBridge.start(pluginJar, workDir);
-      process = LocalProcesses.start(
-        command(writeConfig(pluginJar), signingSecretFile, storageDir, sonarQubeUrl),
-        logFile
-      );
+      var command = command(writeConfig(pluginJar), signingSecretFile, storageDir, sonarQubeUrl);
+      // Released right before the analyzer binds it
+      httpPort.close();
+      process = LocalProcesses.start(command, logFile);
       waitUntilReady();
     } catch (IOException e) {
       close();
@@ -126,8 +126,18 @@ public final class SqaaAnalyzer implements AutoCloseable {
     }
   }
 
-  /** The analyzer log, to check how it handled the context. */
-  public String log() {
+  /** The current end of the analyzer log, to read only what one analysis writes with {@link #logSince}. */
+  public int logLength() {
+    return log().length();
+  }
+
+  /** What the analyzer logged since {@code offset}, a value of {@link #logLength()}, to check how it handled one analysis. */
+  public String logSince(int offset) {
+    var log = log();
+    return log.substring(Math.min(offset, log.length()));
+  }
+
+  private String log() {
     try {
       return Files.readString(logFile, StandardCharsets.UTF_8);
     } catch (IOException e) {
@@ -167,13 +177,15 @@ public final class SqaaAnalyzer implements AutoCloseable {
       workDir.resolve("agentic-shared.key")
     );
     var treeSitterDir = Files.createDirectories(workDir.resolve("tree-sitter"));
+    // Only the analyzer uses it, so it is picked right before the analyzer starts
+    var grpcPort = LocalProcesses.findOpenPort();
     var builder = new ProcessBuilder(
       Path.of(System.getProperty("java.home"), "bin", "java").toString(),
       "-Dtree-sitter-lib=" + treeSitterDir,
       "-jar",
       jar.toString(),
       "--spring.config.additional-location=file:" + config,
-      "--server.port=" + httpPort,
+      "--server.port=" + httpPort.port(),
       "--spring.grpc.server.port=" + grpcPort
     ).directory(workDir.toFile());
     // The environment the analyzer image sets, adapted to local ports and paths
@@ -206,6 +218,11 @@ public final class SqaaAnalyzer implements AutoCloseable {
     var deadline = Instant.now().plus(START_TIMEOUT);
     var health = "";
     while (Instant.now().isBefore(deadline)) {
+      if (!bridge.isAlive()) {
+        throw new IllegalStateException(
+          "The SonarJS Node.js bridge of the SQAA analyzer exited:\n" + bridge.logTail()
+        );
+      }
       if (!process.isAlive()) {
         throw new IllegalStateException(
           "The SQAA analyzer exited with code " +
@@ -225,8 +242,10 @@ public final class SqaaAnalyzer implements AutoCloseable {
         START_TIMEOUT +
         ". Health: " +
         health +
-        "\n" +
-        LocalProcesses.tail(logFile, 40)
+        "\nAnalyzer log:\n" +
+        LocalProcesses.tail(logFile, 40) +
+        "\nNode.js bridge log:\n" +
+        bridge.logTail()
     );
   }
 
@@ -263,6 +282,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
 
   @Override
   public void close() {
+    httpPort.close();
     LocalProcesses.stop(process);
     if (bridge != null) {
       bridge.close();

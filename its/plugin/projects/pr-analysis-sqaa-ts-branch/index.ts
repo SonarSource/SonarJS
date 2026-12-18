@@ -4,3 +4,6 @@ import { answer } from './answer';
 export async function read() {
   return await answer;
 }
+
+// S1116 (extra semicolon) needs no context: it shows that the file was analyzed
+;

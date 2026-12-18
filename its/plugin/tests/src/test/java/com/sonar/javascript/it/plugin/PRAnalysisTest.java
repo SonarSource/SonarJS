@@ -163,6 +163,8 @@ class PRAnalysisTest {
 
       // The file the main branch analysis raises the S1116 issue on
       var indexFile = "index." + language;
+      // Only what the analyzer logs for this analysis: the log accumulates across the test cases
+      var logStart = sqaaAnalyzer.logLength();
       var analysis = sqaaAnalyses.analyze(
         projectKey,
         Main.BRANCH,
@@ -175,8 +177,8 @@ class PRAnalysisTest {
       assertThat(analysis.ruleKeys())
         .as("rules of the issues raised by the replay on %s", indexFile)
         .anyMatch(rule -> rule.endsWith(":S1116"));
-      assertThat(sqaaAnalyzer.log())
-        .as("SQAA analyzer log: the replay must use the recorded context")
+      assertThat(sqaaAnalyzer.logSince(logStart))
+        .as("SQAA analyzer log of this analysis: the replay must use the recorded context")
         .doesNotContain(NO_CONTEXT_FALLBACK);
     }
   }
@@ -237,7 +239,10 @@ class PRAnalysisTest {
       // A 201 response can carry an analysis error and no issues: the control must be a successful analysis
       assertThat(withoutContext.errors()).as("agentic analysis errors without context").isEmpty();
       assertThat(withoutContext.ruleKeys())
-        .as("rules raised without a recorded context, where the type of answer is unknown")
+        .as("rules raised without a recorded context: %s", withoutContext.rawBody())
+        // S1116 needs no context: it shows that the file was analyzed
+        .anyMatch(rule -> rule.endsWith(":S1116"))
+        // S4123 needs the type of answer, which is unknown without the recorded context
         .noneMatch(PRAnalysisTest::isContextDependentRule);
     }
   }

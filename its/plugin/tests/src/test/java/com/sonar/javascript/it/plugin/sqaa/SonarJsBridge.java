@@ -35,12 +35,16 @@ final class SonarJsBridge implements AutoCloseable {
 
   private static final String BUNDLE = "sonarjs-1.0.0.tgz";
 
-  private final int port = LocalProcesses.findOpenPort();
+  private final Path logFile;
+  private final int port;
   private final Process process;
 
   private SonarJsBridge(Path pluginJar, Path workDir) {
     var bundleDir = workDir.resolve("js-analyzer");
     extractBundle(pluginJar, bundleDir);
+    logFile = workDir.resolve("node.log");
+    // Picked right before the process starts, so that no other process takes it in between
+    port = LocalProcesses.findOpenPort();
     process = LocalProcesses.start(
       new ProcessBuilder(
         LocalProcesses.findExecutable("node").toString(),
@@ -49,7 +53,7 @@ final class SonarJsBridge implements AutoCloseable {
         Integer.toString(port),
         "localhost"
       ).directory(bundleDir.toFile()),
-      workDir.resolve("node.log")
+      logFile
     );
   }
 
@@ -61,6 +65,15 @@ final class SonarJsBridge implements AutoCloseable {
   /** The port the analysis server listens on, for {@code SONARJS_EXISTING_NODE_PROCESS_PORT}. */
   int port() {
     return port;
+  }
+
+  boolean isAlive() {
+    return process.isAlive();
+  }
+
+  /** The last lines of the analysis server output, to quote in a failure message. */
+  String logTail() {
+    return LocalProcesses.tail(logFile, 20);
   }
 
   private static void extractBundle(Path pluginJar, Path bundleDir) {
@@ -78,7 +91,7 @@ final class SonarJsBridge implements AutoCloseable {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    LocalProcesses.run(bundleDir, "/usr/bin/tar", "-xzf", BUNDLE);
+    LocalProcesses.run(bundleDir, LocalProcesses.findExecutable("tar").toString(), "-xzf", BUNDLE);
   }
 
   @Override

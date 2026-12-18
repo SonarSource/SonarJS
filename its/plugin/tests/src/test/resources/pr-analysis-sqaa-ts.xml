@@ -8,5 +8,10 @@
       <key>S4123</key> <!-- "await" should only be used with promises: needs the type of a value from another file -->
       <priority>INFO</priority>
     </rule>
+    <rule>
+      <repositoryKey>typescript</repositoryKey>
+      <key>S1116</key> <!-- empty statement: needs no context, shows that a file was analyzed -->
+      <priority>INFO</priority>
+    </rule>
   </rules>
 </profile>

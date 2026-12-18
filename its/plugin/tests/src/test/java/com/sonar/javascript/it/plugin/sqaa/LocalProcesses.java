@@ -19,6 +19,7 @@ package com.sonar.javascript.it.plugin.sqaa;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,14 +35,54 @@ final class LocalProcesses {
   private LocalProcesses() {}
 
   /**
-   * A port that is free now. Another process can take it before it is bound; the window is short, and the ports
-   * must be known before the processes start.
+   * A port that is free now, for a process that starts right away. Another process can take it before it is bound,
+   * so pick it as late as possible. When the port must be known long before the process starts, use
+   * {@link #reservePort()}.
    */
   static int findOpenPort() {
-    try (var socket = new ServerSocket(0)) {
-      return socket.getLocalPort();
+    try (var reserved = reservePort()) {
+      return reserved.port();
+    }
+  }
+
+  /**
+   * Reserves a free port until {@link ReservedPort#close()}: the port stays bound, so the OS cannot give it to another
+   * process in the meantime. Release it right before the process that uses it starts.
+   */
+  static ReservedPort reservePort() {
+    try {
+      var socket = new ServerSocket();
+      socket.setReuseAddress(true);
+      socket.bind(new InetSocketAddress(0));
+      return new ReservedPort(socket);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+  }
+
+  /** A port held by a bound socket until it is closed. */
+  static final class ReservedPort implements AutoCloseable {
+
+    private final ServerSocket socket;
+    private final int port;
+
+    private ReservedPort(ServerSocket socket) {
+      this.socket = socket;
+      this.port = socket.getLocalPort();
+    }
+
+    int port() {
+      return port;
+    }
+
+    /** Releases the port, so that the process that uses it can bind it. Does nothing when already released. */
+    @Override
+    public void close() {
+      try {
+        socket.close();
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
     }
   }
 
@@ -61,16 +102,26 @@ final class LocalProcesses {
 
   /** Runs a command to completion and fails if it does not succeed. */
   static void run(Path directory, String... command) {
+    Process process;
     try {
-      var process = new ProcessBuilder(command).directory(directory.toFile()).inheritIO().start();
-      if (!process.waitFor(2, TimeUnit.MINUTES) || process.exitValue() != 0) {
-        throw new IllegalStateException("Command failed: " + String.join(" ", command));
-      }
+      process = new ProcessBuilder(command).directory(directory.toFile()).inheritIO().start();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+    try {
+      if (!process.waitFor(2, TimeUnit.MINUTES)) {
+        process.destroyForcibly();
+        throw new IllegalStateException("Command timed out: " + String.join(" ", command));
+      }
     } catch (InterruptedException e) {
+      process.destroyForcibly();
       Thread.currentThread().interrupt();
-      throw new IllegalStateException(e);
+      throw new IllegalStateException("Command interrupted: " + String.join(" ", command), e);
+    }
+    if (process.exitValue() != 0) {
+      throw new IllegalStateException(
+        "Command failed with exit code " + process.exitValue() + ": " + String.join(" ", command)
+      );
     }
   }
 
