@@ -280,6 +280,11 @@ describe('S4325', () => {
         const label = 'Item';
         return label! + item!.toString();
       }
+      function logData() {
+        const data = JSON.parse('{}');
+        console.log(data!);
+        if (typeof data === 'string') console.log(data!.length);
+      }
     `;
     const filename = path.join(import.meta.dirname, 'fixtures/index.ts');
     function compile(text: string) {
@@ -314,7 +319,10 @@ describe('S4325', () => {
       return text.slice(0, fix.range[0]) + fix.text + text.slice(fix.range[1]);
     }, code);
     compile(fixed);
-    assert.strictEqual(fixed, code.replace('label!', 'label').replace('item!', 'item'));
+    assert.strictEqual(
+      fixed,
+      code.replace('label!', 'label').replace('item!', 'item').replaceAll('data!', 'data'),
+    );
   });
 
   it('uses TypeScript 6 implicit strictNullChecks for non-null assertions', () => {

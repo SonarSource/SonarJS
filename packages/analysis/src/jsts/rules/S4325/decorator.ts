@@ -22,7 +22,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import ts from 'typescript';
 import { isStrictCompilerOptionEnabled } from 'ts-api-utils';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { getTypeFromTreeNode, isAny } from '../helpers/type.js';
+import { getTypeFromTreeNode, isAny, isNullOrUndefinedType } from '../helpers/type.js';
 import { interceptReport } from '../helpers/decorators/interceptor.js';
 import {
   isRequiredParserServices,
@@ -202,21 +202,25 @@ function shouldSuppressNonNullAssertion(
 
   const checker = services.program.getTypeChecker();
   const operand = services.esTreeNodeToTSNodeMap.get(node.expression);
-  if (ts.isIdentifier(operand)) {
-    // For evolving `any` variables (e.g. `let x = null`), TypeScript already
-    // removes null and undefined from the operand type inside `x!`.
-    const declaration = checker.getSymbolAtLocation(operand)?.valueDeclaration;
-    if (
-      declaration &&
-      ts.isVariableDeclaration(declaration) &&
-      !declaration.type &&
-      isAny(checker.getTypeAtLocation(declaration))
-    ) {
-      return true;
-    }
+  const type = checker.getTypeAtLocation(operand);
+  // For evolving `any` variables, TypeScript already removes null and
+  // undefined from the operand type inside `x!`.
+  if (ts.isIdentifier(operand) && !isAny(type) && isEvolvingAnyVariable(operand, checker)) {
+    return true;
   }
 
   // Generic types such as T and T[K] can be nullable without being unions.
-  const type = checker.getTypeAtLocation(operand);
   return !checker.isTypeAssignableTo(type, checker.getNonNullableType(type));
+}
+
+function isEvolvingAnyVariable(operand: ts.Identifier, checker: ts.TypeChecker): boolean {
+  const declaration = checker.getSymbolAtLocation(operand)?.valueDeclaration;
+  if (!declaration || !ts.isVariableDeclaration(declaration) || declaration.type) {
+    return false;
+  }
+  const { initializer } = declaration;
+  return (
+    isAny(checker.getTypeAtLocation(declaration)) &&
+    (!initializer || !!isNullOrUndefinedType(checker.getTypeAtLocation(initializer)))
+  );
 }
