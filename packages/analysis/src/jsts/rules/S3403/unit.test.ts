@@ -20,6 +20,10 @@ import {
   RuleTester,
 } from '../../../../tests/jsts/tools/testers/rule-tester.js';
 import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Linter } from 'eslint';
+import parser from '@typescript-eslint/parser';
+import ts from 'typescript';
 import path from 'node:path';
 
 describe('S3403', () => {
@@ -348,4 +352,75 @@ describe('S3403', () => {
       ],
     });
   });
+
+  for (const { name, options, code, expected, checked } of [
+    {
+      name: 'noCheck',
+      options: { noCheck: true },
+      checked: false,
+      code: `function compare<T, K extends keyof T>(a: T | null, b: T[K] | null, n: number) {
+        return a === n || b === n;
+      }
+      function arrays(a: (number | null)[], b: (number | undefined)[], c: string[]) {
+        const same = a === b;
+        return same || a !== c;
+      }
+      function objects(a: { id: number | null }, b: { id: number | undefined }, c: { id: string }) {
+        const different = a !== b;
+        return different || a === c;
+      }
+      function constrained<T extends number>(a: T | null, b: string | undefined) {
+        return a === b;
+      }
+      function promises(a: Promise<number | null>, b: Promise<number | undefined>) {
+        return a === b;
+      }
+      function callbacks(a: () => number | null, b: () => number | undefined, c: () => string) {
+        const different = a !== b;
+        return different || a === c;
+      }`,
+      expected: [6, 10, 13, 20],
+    },
+    ...['', '// @ts-check', '// @ts-nocheck'].map(directive => ({
+      name: directive || 'unchecked JavaScript',
+      options: { allowJs: true, checkJs: directive === '// @ts-nocheck' ? true : undefined },
+      checked: directive === '// @ts-check',
+      code: `${directive}
+      /** @param {(number|null)[]} a @param {(number|undefined)[]} b @param {string[]} c */
+      function arrays(a, b, c) {
+        const same = a === b;
+        return same || a !== c;
+      }
+      /** @param {{id: number}} a @param {{id: string}} b */
+      function objects(a, b) { return a === b; }`,
+      expected: [5, 8],
+    })),
+  ]) {
+    it(`checks overlapping and disjoint types with ${name}`, t => {
+      const filename = path.join(import.meta.dirname, 'allowJs' in options ? 'test.js' : 'test.ts');
+      const compilerOptions = { strict: true, types: [], ...options };
+      const host = ts.createCompilerHost(compilerOptions);
+      const readFile = host.readFile;
+      host.readFile = file => (path.normalize(file) === filename ? code : readFile(file));
+      const program = ts.createProgram([filename], compilerOptions, host);
+      const diagnostics = t.mock.method(program, 'getSemanticDiagnostics');
+      const messages = new Linter({ cwd: import.meta.dirname }).verify(
+        code,
+        [
+          {
+            files: ['**/*.ts', '**/*.js'],
+            languageOptions: { parser, parserOptions: { programs: [program] } },
+            plugins: { sonarjs: { rules: { S3403: rule } } },
+            rules: { 'sonarjs/S3403': 'error' },
+          },
+        ],
+        { filename },
+      );
+      assert.equal(diagnostics.mock.callCount(), checked ? 1 : 0);
+      assert.deepEqual(
+        messages.map(m => m.line),
+        expected,
+      );
+    });
+  }
 });

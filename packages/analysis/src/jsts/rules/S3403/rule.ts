@@ -20,12 +20,15 @@ import type { Rule } from 'eslint';
 import type { TSESTree } from '@typescript-eslint/utils';
 import type estree from 'estree';
 import ts from 'typescript';
+import { isTypeReference } from 'ts-api-utils';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { getTypeFromTreeNode, getUnionTypes, isObjectType } from '../helpers/type.js';
 import { isRequiredParserServices } from '../helpers/parser-services.js';
 import { report, toSecondaryLocation } from '../helpers/location.js';
 import { isNullLiteral, isUndefined } from '../helpers/ast.js';
 import * as meta from './generated-meta.js';
+
+const NO_OVERLAP_DIAGNOSTIC = 2367;
 
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta, { hasSuggestions: true }),
@@ -41,21 +44,75 @@ export const rule: Rule.RuleModule = {
 
     function compilerAllowsComparison(node: estree.BinaryExpression) {
       const expression = services.esTreeNodeToTSNodeMap.get(node as TSESTree.BinaryExpression);
-      const file = expression.getSourceFile();
+      // Use the directive parsed by TypeScript, including @ts-check and @ts-nocheck.
+      const file = expression.getSourceFile() as ts.SourceFile & {
+        checkJsDirective?: ts.CheckJsDirective;
+      };
       const options = program.getCompilerOptions();
-      // An unchecked file has no TS2367 diagnostics, even for disjoint types.
-      if (options.noCheck || (file.flags & ts.NodeFlags.JavaScriptFile && !options.checkJs)) {
-        return false;
+      const checked =
+        file.checkJsDirective?.enabled ??
+        (!(file.flags & ts.NodeFlags.JavaScriptFile) || options.checkJs);
+      if (options.noCheck || !checked) {
+        return undefined;
       }
 
       // TypeScript does not expose its comparability check. Ask for diagnostics only
       // once per file, then match TS2367 to this exact comparison.
       noOverlapDiagnostics ??= program
         .getSemanticDiagnostics(file)
-        .filter(diagnostic => diagnostic.code === 2367);
+        .filter(diagnostic => diagnostic.code === NO_OVERLAP_DIAGNOSTIC);
       const start = expression.getStart();
       return !noOverlapDiagnostics.some(
         diagnostic => diagnostic.start === start && diagnostic.length === expression.end - start,
+      );
+    }
+
+    function hasAssignableMember(source: ts.Type, target: ts.Type) {
+      return getUnionTypes(source).some(member => checker.isTypeAssignableTo(member, target));
+    }
+
+    function overlaps(left: ts.Type, right: ts.Type) {
+      return hasAssignableMember(left, right) || hasAssignableMember(right, left);
+    }
+
+    // Unchecked files still expose generic constraints and inferred types.
+    function uncheckedMembersOverlap(left: ts.Type, right: ts.Type) {
+      if (isIndeterminateType(left) || isIndeterminateType(right)) {
+        const a = isIndeterminateType(left) ? checker.getBaseConstraintOfType(left) : left;
+        const b = isIndeterminateType(right) ? checker.getBaseConstraintOfType(right) : right;
+        return !a || !b || overlaps(a, b);
+      }
+      if (!isObjectType(left) || !isObjectType(right)) {
+        return false;
+      }
+      if (isTypeReference(left) && isTypeReference(right) && left.target === right.target) {
+        const leftArgs = checker.getTypeArguments(left);
+        const rightArgs = checker.getTypeArguments(right);
+        return (
+          leftArgs.length > 0 &&
+          leftArgs.length === rightArgs.length &&
+          leftArgs.every((type, index) => overlaps(type, rightArgs[index]))
+        );
+      }
+
+      const leftCalls = left.getCallSignatures();
+      const rightCalls = right.getCallSignatures();
+      if (leftCalls.length === 1 && rightCalls.length === 1) {
+        const a = leftCalls[0].getReturnType();
+        const b = rightCalls[0].getReturnType();
+        return (a.isUnion() || b.isUnion()) && overlaps(a, b);
+      }
+
+      const properties = left.getProperties();
+      return (
+        properties.length > 0 &&
+        properties.length === right.getProperties().length &&
+        properties.every(property => {
+          const other = right.getProperty(property.name);
+          return (
+            other && overlaps(checker.getTypeOfSymbol(property), checker.getTypeOfSymbol(other))
+          );
+        })
       );
     }
 
@@ -63,27 +120,27 @@ export const rule: Rule.RuleModule = {
       const lhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(node.left, services));
       const rhsType = checker.getBaseTypeOfLiteralType(getTypeFromTreeNode(node.right, services));
 
-      // If either type is indeterminate (unknown, type parameter, or indexed access),
-      // we cannot know at compile time if the comparison will always fail
-      if (isIndeterminateType(lhsType) || isIndeterminateType(rhsType)) {
-        return true;
-      }
-
-      // Unions can overlap even when neither is assignable to the other.
-      const left = getUnionTypes(lhsType);
-      const right = getUnionTypes(rhsType);
       if (
-        left.some(member => checker.isTypeAssignableTo(member, rhsType)) ||
-        right.some(member => checker.isTypeAssignableTo(member, lhsType))
+        isIndeterminateType(lhsType) ||
+        isIndeterminateType(rhsType) ||
+        overlaps(lhsType, rhsType)
       ) {
         return true;
       }
 
+      const left = getUnionTypes(lhsType);
+      const right = getUnionTypes(rhsType);
       const needsCompilerCheck =
         left.some(isIndeterminateType) ||
         right.some(isIndeterminateType) ||
         (left.some(isObjectType) && right.some(isObjectType));
-      return needsCompilerCheck && compilerAllowsComparison(node);
+      if (!needsCompilerCheck) {
+        return false;
+      }
+      return (
+        compilerAllowsComparison(node) ??
+        left.some(a => right.some(b => uncheckedMembersOverlap(a, b)))
+      );
     }
 
     return {
