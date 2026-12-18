@@ -328,6 +328,22 @@ describe('S3403', () => {
       ].map(code => ({ code })),
       invalid: [
         {
+          code: `function same(a: { id: number }, b: { id: string }) {
+            // @ts-ignore
+            return a === b;
+          }`,
+          errors: 1,
+        },
+        {
+          code: `function different(a: { id: number }, b: { id: string }) {
+            // @ts-expect-error These types are disjoint.
+            // S3403 should still report this comparison.
+
+            return a !== b;
+          }`,
+          errors: 1,
+        },
+        {
           code: `function compare(a: number | null, b: string | undefined) {
             return [a === b, a !== b];
           }`,
@@ -378,8 +394,15 @@ describe('S3403', () => {
       function callbacks(a: () => number | null, b: () => number | undefined, c: () => string) {
         const different = a !== b;
         return different || a === c;
+      }
+      type Left = { next: Left; id: number | null };
+      type Right = { next: Right; id: number | undefined };
+      type Other = { next: Other; id: string | undefined };
+      function recursive(a: Left, b: Right, c: Other) {
+        const same = a === b;
+        return same || a === c;
       }`,
-      expected: [6, 10, 13, 20],
+      expected: [6, 10, 13, 20, 27],
     },
     ...['', '// @ts-check', '// @ts-nocheck'].map(directive => ({
       name: directive || 'unchecked JavaScript',
@@ -392,8 +415,17 @@ describe('S3403', () => {
         return same || a !== c;
       }
       /** @param {{id: number}} a @param {{id: string}} b */
-      function objects(a, b) { return a === b; }`,
-      expected: [5, 8],
+      function objects(a, b) { return a === b; }
+      /**
+       * @param {{ user: { id: number | null } }} a
+       * @param {{ user: { id: number | undefined } }} b
+       */
+      function same(a, b) { return a === b; }
+      const shared = { user: { id: 1 } };
+      same(shared, shared);
+      /** @param {{user: {id: number}}} a @param {{user: {id: string}}} b */
+      function different(a, b) { return a !== b; }`,
+      expected: [5, 8, 17],
     })),
   ]) {
     it(`checks overlapping and disjoint types with ${name}`, t => {

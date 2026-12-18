@@ -29,6 +29,13 @@ import { isNullLiteral, isUndefined } from '../helpers/ast.js';
 import * as meta from './generated-meta.js';
 
 const NO_OVERLAP_DIAGNOSTIC = 2367;
+const MAX_TYPE_COMPARISONS = 64;
+
+// TypeScript parses these directives but omits them from the public SourceFile type.
+type SourceFileWithDirectives = ts.SourceFile & {
+  checkJsDirective?: ts.CheckJsDirective;
+  commentDirectives?: { range: ts.TextRange }[];
+};
 
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta, { hasSuggestions: true }),
@@ -40,14 +47,12 @@ export const rule: Rule.RuleModule = {
 
     const program: ts.Program = services.program;
     const checker = program.getTypeChecker();
+    let suppressedLines: Set<number> | undefined;
     let noOverlapDiagnostics: ts.Diagnostic[] | undefined;
 
     function compilerAllowsComparison(node: estree.BinaryExpression) {
       const expression = services.esTreeNodeToTSNodeMap.get(node as TSESTree.BinaryExpression);
-      // Use the directive parsed by TypeScript, including @ts-check and @ts-nocheck.
-      const file = expression.getSourceFile() as ts.SourceFile & {
-        checkJsDirective?: ts.CheckJsDirective;
-      };
+      const file = expression.getSourceFile() as SourceFileWithDirectives;
       const options = program.getCompilerOptions();
       const checked =
         file.checkJsDirective?.enabled ??
@@ -56,63 +61,21 @@ export const rule: Rule.RuleModule = {
         return undefined;
       }
 
+      const start = expression.getStart();
+      if (file.commentDirectives) {
+        suppressedLines ??= getSuppressedLines(file);
+        if (suppressedLines.has(file.getLineAndCharacterOfPosition(start).line)) {
+          return undefined;
+        }
+      }
+
       // TypeScript does not expose its comparability check. Ask for diagnostics only
       // once per file, then match TS2367 to this exact comparison.
       noOverlapDiagnostics ??= program
         .getSemanticDiagnostics(file)
         .filter(diagnostic => diagnostic.code === NO_OVERLAP_DIAGNOSTIC);
-      const start = expression.getStart();
       return !noOverlapDiagnostics.some(
         diagnostic => diagnostic.start === start && diagnostic.length === expression.end - start,
-      );
-    }
-
-    function hasAssignableMember(source: ts.Type, target: ts.Type) {
-      return getUnionTypes(source).some(member => checker.isTypeAssignableTo(member, target));
-    }
-
-    function overlaps(left: ts.Type, right: ts.Type) {
-      return hasAssignableMember(left, right) || hasAssignableMember(right, left);
-    }
-
-    // Unchecked files still expose generic constraints and inferred types.
-    function uncheckedMembersOverlap(left: ts.Type, right: ts.Type) {
-      if (isIndeterminateType(left) || isIndeterminateType(right)) {
-        const a = isIndeterminateType(left) ? checker.getBaseConstraintOfType(left) : left;
-        const b = isIndeterminateType(right) ? checker.getBaseConstraintOfType(right) : right;
-        return !a || !b || overlaps(a, b);
-      }
-      if (!isObjectType(left) || !isObjectType(right)) {
-        return false;
-      }
-      if (isTypeReference(left) && isTypeReference(right) && left.target === right.target) {
-        const leftArgs = checker.getTypeArguments(left);
-        const rightArgs = checker.getTypeArguments(right);
-        return (
-          leftArgs.length > 0 &&
-          leftArgs.length === rightArgs.length &&
-          leftArgs.every((type, index) => overlaps(type, rightArgs[index]))
-        );
-      }
-
-      const leftCalls = left.getCallSignatures();
-      const rightCalls = right.getCallSignatures();
-      if (leftCalls.length === 1 && rightCalls.length === 1) {
-        const a = leftCalls[0].getReturnType();
-        const b = rightCalls[0].getReturnType();
-        return (a.isUnion() || b.isUnion()) && overlaps(a, b);
-      }
-
-      const properties = left.getProperties();
-      return (
-        properties.length > 0 &&
-        properties.length === right.getProperties().length &&
-        properties.every(property => {
-          const other = right.getProperty(property.name);
-          return (
-            other && overlaps(checker.getTypeOfSymbol(property), checker.getTypeOfSymbol(other))
-          );
-        })
       );
     }
 
@@ -123,7 +86,7 @@ export const rule: Rule.RuleModule = {
       if (
         isIndeterminateType(lhsType) ||
         isIndeterminateType(rhsType) ||
-        overlaps(lhsType, rhsType)
+        overlaps(checker, lhsType, rhsType)
       ) {
         return true;
       }
@@ -137,10 +100,7 @@ export const rule: Rule.RuleModule = {
       if (!needsCompilerCheck) {
         return false;
       }
-      return (
-        compilerAllowsComparison(node) ??
-        left.some(a => right.some(b => uncheckedMembersOverlap(a, b)))
-      );
+      return compilerAllowsComparison(node) ?? uncheckedTypesOverlap(checker, left, right);
     }
 
     return {
@@ -175,6 +135,109 @@ export const rule: Rule.RuleModule = {
     };
   },
 };
+
+function overlaps(checker: ts.TypeChecker, left: ts.Type, right: ts.Type) {
+  function hasAssignableMember(source: ts.Type, target: ts.Type) {
+    return getUnionTypes(source).some(member => checker.isTypeAssignableTo(member, target));
+  }
+
+  return hasAssignableMember(left, right) || hasAssignableMember(right, left);
+}
+
+function uncheckedTypesOverlap(
+  checker: ts.TypeChecker,
+  leftMembers: ts.Type[],
+  rightMembers: ts.Type[],
+) {
+  const pairs: { left: ts.Type; right: ts.Type; overlap: boolean }[] = [];
+
+  function nestedTypesOverlap(a: ts.Type, b: ts.Type): boolean {
+    return overlaps(checker, a, b) || anyMembersOverlap(getUnionTypes(a), getUnionTypes(b));
+  }
+
+  function anyMembersOverlap(a: ts.Type[], b: ts.Type[]) {
+    return a.some(left => b.some(right => membersOverlap(left, right)));
+  }
+
+  function membersOverlap(left: ts.Type, right: ts.Type): boolean {
+    const previous = pairs.find(pair => pair.left === left && pair.right === right);
+    if (previous) {
+      return previous.overlap;
+    }
+    // Recursive generics can produce a new pair at every step.
+    if (pairs.length >= MAX_TYPE_COMPARISONS) {
+      return true;
+    }
+    // Treat a cycle as a possible match and continue checking the other properties.
+    const pair = { left, right, overlap: true };
+    pairs.push(pair);
+    pair.overlap = compareMembers(left, right);
+    return pair.overlap;
+  }
+
+  function compareMembers(left: ts.Type, right: ts.Type): boolean {
+    if (isIndeterminateType(left) || isIndeterminateType(right)) {
+      const a = isIndeterminateType(left) ? checker.getBaseConstraintOfType(left) : left;
+      const b = isIndeterminateType(right) ? checker.getBaseConstraintOfType(right) : right;
+      return !a || !b || nestedTypesOverlap(a, b);
+    }
+    if (!isObjectType(left) || !isObjectType(right)) {
+      return false;
+    }
+    if (isTypeReference(left) && isTypeReference(right) && left.target === right.target) {
+      const leftArgs = checker.getTypeArguments(left);
+      const rightArgs = checker.getTypeArguments(right);
+      return (
+        leftArgs.length > 0 &&
+        leftArgs.length === rightArgs.length &&
+        leftArgs.every((type, index) => nestedTypesOverlap(type, rightArgs[index]))
+      );
+    }
+
+    const leftCalls = left.getCallSignatures();
+    const rightCalls = right.getCallSignatures();
+    if (leftCalls.length === 1 && rightCalls.length === 1) {
+      const a = leftCalls[0].getReturnType();
+      const b = rightCalls[0].getReturnType();
+      const bothObjects = Boolean(isObjectType(a) && isObjectType(b));
+      return (a.isUnion() || b.isUnion() || bothObjects) && nestedTypesOverlap(a, b);
+    }
+
+    const properties = left.getProperties();
+    return (
+      properties.length > 0 &&
+      properties.length === right.getProperties().length &&
+      properties.every(property => {
+        const other = right.getProperty(property.name);
+        return (
+          other &&
+          nestedTypesOverlap(checker.getTypeOfSymbol(property), checker.getTypeOfSymbol(other))
+        );
+      })
+    );
+  }
+
+  return anyMembersOverlap(leftMembers, rightMembers);
+}
+
+// TypeScript skips blank lines and single-line comments when it applies
+// an @ts-ignore or @ts-expect-error directive to the next line of code.
+function getSuppressedLines(file: SourceFileWithDirectives) {
+  const starts = file.getLineStarts();
+  const suppressed = new Set<number>();
+  for (const { range } of file.commentDirectives ?? []) {
+    let line = file.getLineAndCharacterOfPosition(range.end).line + 1;
+    while (line < starts.length) {
+      const text = file.text.slice(starts[line], starts[line + 1]).trim();
+      if (text && !text.startsWith('//')) {
+        suppressed.add(line);
+        break;
+      }
+      line++;
+    }
+  }
+  return suppressed;
+}
 
 function isDefensiveIndexedNullishCheck(left: estree.Node, right: estree.Node) {
   return (
