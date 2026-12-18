@@ -234,6 +234,8 @@ class PRAnalysisTest {
       assertThat(withoutContext.status())
         .as("agentic analysis without context: %s", withoutContext.rawBody())
         .isEqualTo(201);
+      // A 201 response can carry an analysis error and no issues: the control must be a successful analysis
+      assertThat(withoutContext.errors()).as("agentic analysis errors without context").isEmpty();
       assertThat(withoutContext.ruleKeys())
         .as("rules raised without a recorded context, where the type of answer is unknown")
         .noneMatch(PRAnalysisTest::isContextDependentRule);

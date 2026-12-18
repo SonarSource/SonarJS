@@ -180,6 +180,8 @@
                       <classifier>jar-with-dependencies</classifier>
                       <type>jar</type>
                       <destFileName>sqaa-analyzer.jar</destFileName>
+                      <!-- Every version goes to the same file: always copy, so a pinned older build replaces a newer one -->
+                      <overWrite>true</overWrite>
                     </artifactItem>
                   </artifactItems>
                   <outputDirectory>${project.build.directory}/sqaa-analyzer</outputDirectory>
