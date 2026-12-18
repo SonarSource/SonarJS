@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.sonar.javascript.it.plugin.assertj.BuildResultAssert;
 import com.sonar.javascript.it.plugin.assertj.Measures;
 import com.sonar.javascript.it.plugin.assertj.MeasuresAssert;
+import com.sonar.javascript.it.plugin.sqaa.SqaaAnalyses;
+import com.sonar.javascript.it.plugin.sqaa.SqaaAnalyzer;
 import com.sonar.javascript.it.plugin.sqaa.SqaaContextCollection;
 import com.sonar.javascript.it.plugin.sqaa.SqaaServerSetup;
 import com.sonar.orchestrator.Orchestrator;
@@ -35,6 +37,7 @@ import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.MavenLocation;
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -46,6 +49,7 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -68,6 +72,22 @@ class PRAnalysisTest {
   static Path agenticSecretDir;
 
   private static SqaaContextCollection contextCollection;
+
+  // Where the SQAA analyzer runs, when the sqaa-analyzer Maven profile provides its jar (JS-3143)
+  @TempDir
+  static Path sqaaAnalyzerDir;
+
+  // Null when the sqaa-analyzer Maven profile is not active
+  private static SqaaAnalyzer sqaaAnalyzer;
+  private static SqaaAnalyses sqaaAnalyses;
+
+  // Logged by WebSensor when it cannot use the restored context and analyzes the sources only
+  private static final String NO_CONTEXT_FALLBACK = "using no-context analysis";
+
+  // "await" should only be used with promises: needs the type of a value declared in another file
+  private static final String CONTEXT_DEPENDENT_RULE = "S4123";
+  // Extra semicolon: needs no context
+  private static final String CONTEXT_FREE_RULE = "S1116";
 
   @TempDir
   private Path gitBaseDir;
@@ -112,6 +132,133 @@ class PRAnalysisTest {
       prScan.assertCollection(prBuildResult);
       assertPullRequestAnalysis(orchestrator, prBuildResult, projectKey, language);
     }
+  }
+
+  /**
+   * Smoke test of the SQAA flow (JS-3143): the main branch is analyzed with collection, then an agentic analysis of one
+   * of its files goes through the server to the SQAA analyzer, which runs the build under test. It checks that the
+   * analysis succeeds and raises the expected issue. It does not prove that the recorded context was used: S1116 also
+   * fires in a source-only analysis. {@link #shouldUseTypesFromTheRecordedContextInSqaa} proves it.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = { "js", "ts" })
+  @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
+  void shouldRunAgenticAnalysesInSqaa(String language) throws IOException {
+    var testProject = TestProject.fromName(language);
+    var projectKey = testProject.getProjectKey() + "-sqaa";
+    var projectPath = gitBaseDir.resolve(projectKey).toAbsolutePath();
+    OrchestratorStarter.setProfiles(
+      orchestrator,
+      projectKey,
+      Map.of(testProject.getProfileName(), testProject.getLanguage())
+    );
+
+    try (var gitExecutor = testProject.createIn(projectPath)) {
+      gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
+      var mainScan = contextCollection.prepareScan(
+        getMasterScannerIn(projectPath, projectKey),
+        true,
+        projectKey,
+        Main.BRANCH,
+        projectPath
+      );
+      mainScan.assertCollection(scanWith(mainScan.scanner()));
+
+      // The file the main branch analysis raises the S1116 issue on
+      var indexFile = "index." + language;
+      // Only what the analyzer logs for this analysis: the log accumulates across the test cases
+      var logStart = sqaaAnalyzer.logLength();
+      var analysis = sqaaAnalyses.analyze(
+        projectKey,
+        Main.BRANCH,
+        indexFile,
+        Files.readString(projectPath.resolve(indexFile))
+      );
+
+      assertThat(analysis.status()).as("agentic analysis: %s", analysis.rawBody()).isEqualTo(201);
+      assertThat(analysis.errors()).as("agentic analysis errors").isEmpty();
+      assertThat(analysis.ruleKeys())
+        .as("rules of the issues raised by the replay on %s", indexFile)
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE));
+      assertThat(sqaaAnalyzer.logSince(logStart))
+        .as("SQAA analyzer log of this analysis: no fallback to a no-context analysis")
+        .doesNotContain(NO_CONTEXT_FALLBACK);
+    }
+  }
+
+  /**
+   * The SQAA replay analyzes the submitted content with the recorded context. The recorded {@code index.ts} raises no
+   * issue. The agentic analysis submits an edit of it, and only of it: the edit awaits a value declared in
+   * {@code answer.ts}, which S4123 only reports when it knows that the value is not a promise, and adds an extra
+   * semicolon, which S1116 reports without any context.
+   *
+   * <ul>
+   *   <li>With the recorded context, S1116 and S4123 show that SQAA analyzed the edit, not the recorded copy, and took
+   *   the type of {@code answer} from the recorded dependency.</li>
+   *   <li>A project without a recorded context is the control: S1116 shows that the edit was analyzed, and S4123 does
+   *   not report because the type of {@code answer} is unknown.</li>
+   * </ul>
+   */
+  @Test
+  @EnabledIfSystemProperty(named = SqaaAnalyzer.JAR_PROPERTY, matches = ".+")
+  void shouldUseTypesFromTheRecordedContextInSqaa() throws IOException {
+    var testProject = TestProject.SQAA_TS;
+    var projectKey = testProject.getProjectKey();
+    var noContextProjectKey = projectKey + "-no-context";
+    var projectPath = gitBaseDir.resolve(projectKey).toAbsolutePath();
+    var profiles = Map.of(testProject.getProfileName(), testProject.getLanguage());
+    OrchestratorStarter.setProfiles(orchestrator, projectKey, profiles);
+    // Provisioned only: never analyzed, so it has no recorded context
+    OrchestratorStarter.setProfiles(orchestrator, noContextProjectKey, profiles);
+
+    try (var gitExecutor = testProject.createIn(projectPath)) {
+      gitExecutor.execute(git -> git.checkout().setName(Main.BRANCH));
+      var mainScan = contextCollection.prepareScan(
+        getMasterScannerIn(projectPath, projectKey),
+        true,
+        projectKey,
+        Main.BRANCH,
+        projectPath
+      );
+      mainScan.assertCollection(scanWith(mainScan.scanner()));
+      // The recorded file raises neither rule, so only the submitted edit can raise them
+      assertThat(getIssues(orchestrator, projectKey, Main.BRANCH, null))
+        .extracting(Issues.Issue::getRule)
+        .as("issues of the CI analysis")
+        .doesNotContain("typescript:" + CONTEXT_DEPENDENT_RULE, "typescript:" + CONTEXT_FREE_RULE);
+
+      var recorded = Files.readString(projectPath.resolve("index.ts"));
+      var edit = recorded.replace("return answer;", "return await answer;;");
+      assertThat(edit).as("edit of index.ts").isNotEqualTo(recorded);
+      var withContext = sqaaAnalyses.analyze(projectKey, Main.BRANCH, "index.ts", edit);
+      var withoutContext = sqaaAnalyses.analyze(noContextProjectKey, Main.BRANCH, "index.ts", edit);
+
+      assertThat(withContext.status())
+        .as("agentic analysis: %s", withContext.rawBody())
+        .isEqualTo(201);
+      assertThat(withContext.errors()).as("agentic analysis errors").isEmpty();
+      assertThat(withContext.ruleKeys())
+        .as("rules raised with the recorded context: %s", withContext.rawBody())
+        // S1116: the submitted edit was analyzed, not the recorded copy
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE))
+        // S4123: the type of answer came from the recorded dependency
+        .anyMatch(rule -> isRule(rule, CONTEXT_DEPENDENT_RULE));
+      assertThat(withoutContext.status())
+        .as("agentic analysis without context: %s", withoutContext.rawBody())
+        .isEqualTo(201);
+      // A 201 response can carry an analysis error and no issues: the control must be a successful analysis
+      assertThat(withoutContext.errors()).as("agentic analysis errors without context").isEmpty();
+      assertThat(withoutContext.ruleKeys())
+        .as("rules raised without a recorded context: %s", withoutContext.rawBody())
+        // S1116 needs no context: the submitted edit was analyzed
+        .anyMatch(rule -> isRule(rule, CONTEXT_FREE_RULE))
+        // S4123 needs the type of answer, which is unknown without the recorded context
+        .noneMatch(rule -> isRule(rule, CONTEXT_DEPENDENT_RULE));
+    }
+  }
+
+  private static boolean isRule(String ruleKey, String rule) {
+    return ruleKey.equals(rule) || ruleKey.endsWith(":" + rule);
   }
 
   /**
@@ -254,6 +401,10 @@ class PRAnalysisTest {
   @BeforeAll
   static void startOrchestrator() {
     var serverSetup = new SqaaServerSetup(agenticStorageDir, agenticSecretDir);
+    sqaaAnalyzer = SqaaAnalyzer.fromSystemProperty(sqaaAnalyzerDir).orElse(null);
+    if (sqaaAnalyzer != null) {
+      serverSetup.forwardAnalysesTo(sqaaAnalyzer);
+    }
     var version = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     var builder = OrchestratorExtension.builderEnv()
       .useDefaultAdminCredentialsForBuilds(true)
@@ -288,10 +439,16 @@ class PRAnalysisTest {
       orchestrator.start();
     }
     contextCollection = serverSetup.connect(orchestrator);
+    if (sqaaAnalyzer != null) {
+      sqaaAnalyses = serverSetup.startAnalyzer(orchestrator, pluginPackage());
+    }
   }
 
   @AfterAll
   public static void stopOrchestrator() {
+    if (sqaaAnalyzer != null) {
+      sqaaAnalyzer.close();
+    }
     orchestrator.stop();
   }
 
@@ -320,6 +477,15 @@ class PRAnalysisTest {
     return SqaaContextCollection.withCollectionDisabled(scanner);
   }
 
+  /** The plugin under test as the server installs it: the plugin jar, or the plugin ZIP on DEV servers. */
+  private static Path pluginPackage() {
+    try {
+      return Path.of(JAVASCRIPT_PLUGIN_LOCATION.getURL().toURI());
+    } catch (URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   private static BuildResult scanWith(SonarScanner scanner) {
     var result = orchestrator.executeBuild(scanner);
     assertThat(result.isSuccess()).isTrue();
@@ -331,7 +497,8 @@ class PRAnalysisTest {
     TS("ts", "ts"),
     YAML("yaml", "js"),
     CPD_JS("cpd-js", "js"),
-    CPD_TS("cpd-ts", "ts");
+    CPD_TS("cpd-ts", "ts"),
+    SQAA_TS("sqaa-ts", "ts");
 
     private final String name;
     private final String language;

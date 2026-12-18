@@ -40,6 +40,7 @@ jobs:
       contents: read
     outputs:
       node-matrix: ${{ steps.generate-matrix.outputs.matrix }}
+      sqaa-node-version: ${{ steps.generate-matrix.outputs.sqaa-node-version }}
       js-files-hash: ${{ steps.compute-js-hash.outputs.hash }}
       maven-hash: ${{ steps.compute-maven-hash.outputs.hash }}
       npm-hash: ${{ steps.compute-npm-hash.outputs.hash }}
@@ -62,6 +63,16 @@ jobs:
 
           echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
           echo "Generated Node.js version matrix from package.json: $MATRIX"
+
+          # The SQAA replay tests of PRAnalysisTest run in one job only: the Node.js 24 entry, the major version of the
+          # SQAA analyzer image. Fail when the supported versions no longer have exactly one, so the tests cannot stop
+          # running unnoticed.
+          SQAA_NODE_VERSIONS=$(jq -c '[.["node-version"][] | select(startswith("24."))]' <<< "$MATRIX")
+          if [ "$(jq 'length' <<< "$SQAA_NODE_VERSIONS")" -ne 1 ]; then
+            echo "::error::Expected exactly one Node.js 24 entry for the SQAA replay tests, got $SQAA_NODE_VERSIONS"
+            exit 1
+          fi
+          echo "sqaa-node-version=$(jq -r '.[0]' <<< "$SQAA_NODE_VERSIONS")" >> $GITHUB_OUTPUT
       - name: Compute JS test hash for skip caching
         id: compute-js-hash
         run: |
@@ -842,6 +853,9 @@ jobs:
     env:
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
       MISE_NODE_VERSION: ${{ matrix.node-version }}
+      # Activates the sqaa-analyzer Maven profile in one job only: it downloads the SQAA analyzer, and PRAnalysisTest
+      # replays the recorded context in it (JS-3143)
+      SQAA_ANALYZER: ${{ matrix.node-version == needs.setup.outputs.sqaa-node-version && 'true' || '' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.setup.outputs.node-matrix) }}
