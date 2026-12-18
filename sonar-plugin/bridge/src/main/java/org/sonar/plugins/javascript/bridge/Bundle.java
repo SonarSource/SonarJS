@@ -17,12 +17,12 @@
 package org.sonar.plugins.javascript.bridge;
 
 import java.io.IOException;
-import java.nio.file.Path;
+import org.sonar.api.config.Configuration;
+import org.sonar.api.utils.TempFolder;
 import org.sonar.plugins.javascript.nodejs.BundlePathResolver;
 
 public interface Bundle extends BundlePathResolver {
-  void setDeployLocation(Path deployLocation);
-  void deploy(Path deployLocation) throws IOException;
+  void deploy(Configuration configuration, TempFolder tempFolder) throws IOException;
 
   String startServerScript();
 }

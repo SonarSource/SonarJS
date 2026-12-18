@@ -30,7 +30,7 @@ import org.sonar.plugins.javascript.nodejs.ProcessWrapper;
 @ScannerSide
 public class ScannerEmbeddedNode extends EmbeddedNode {
 
-  private static final String PLUGIN_KEY = "javascript";
+  static final String PLUGIN_KEY = "javascript";
 
   @Nullable
   private final ResourceFetcher resourceFetcher;

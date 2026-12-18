@@ -11,6 +11,10 @@ The extension is now branded **SonarQube for IDE**, but the VS Code package name
 
 This is a local testing workflow only. Updating or reinstalling the extension will overwrite the patched files.
 
+This procedure applies to extensions that supply an extracted bridge. If SonarLint Core provides
+`bridge.tar.gz` from the plugin ZIP, SonarJS uses that cached bridge and ignores
+`sonar.js.internal.bundlePath`. In that case, test the complete ZIP.
+
 ## Why both `sonarjs.jar` and `eslint-bridge` must be updated
 
 Replacing `analyzers/sonarjs.jar` alone is not enough.
