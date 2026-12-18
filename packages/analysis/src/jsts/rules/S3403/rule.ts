@@ -20,7 +20,7 @@ import type { Rule } from 'eslint';
 import type estree from 'estree';
 import ts from 'typescript';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { getTypeFromTreeNode } from '../helpers/type.js';
+import { getTypeFromTreeNode, getUnionTypes } from '../helpers/type.js';
 import { isRequiredParserServices } from '../helpers/parser-services.js';
 import { report, toSecondaryLocation } from '../helpers/location.js';
 import { isNullLiteral, isUndefined } from '../helpers/ast.js';
@@ -45,9 +45,10 @@ export const rule: Rule.RuleModule = {
         return true;
       }
 
-      // @ts-ignore private API
+      // Unions can overlap even when neither is assignable to the other.
       return (
-        checker.isTypeAssignableTo(lhsType, rhsType) || checker.isTypeAssignableTo(rhsType, lhsType)
+        getUnionTypes(lhsType).some(member => checker.isTypeAssignableTo(member, rhsType)) ||
+        getUnionTypes(rhsType).some(member => checker.isTypeAssignableTo(member, lhsType))
       );
     }
 

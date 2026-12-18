@@ -142,6 +142,19 @@ describe('S3403', () => {
           },
           {
             code: `
+        function isSentBy(sentBy: number | null, user: { id: number } | null) {
+          return sentBy === user?.id;
+        }`,
+            languageOptions: { parserOptions: { project: strictProject } },
+          },
+          {
+            code: `
+        function compare(a: string | { id: number }, b: number | { id: number; name: string }) {
+          return a !== b;
+        }`,
+          },
+          {
+            code: `
         class MyClass {
           m() {
             let that = new MyClass();
@@ -210,6 +223,14 @@ describe('S3403', () => {
           },
         ],
         invalid: [
+          {
+            code: `
+        function compare(a: number | null, b: string | undefined) {
+          return [a === b, a !== b];
+        }`,
+            languageOptions: { parserOptions: { project: strictProject } },
+            errors: 2,
+          },
           {
             code: `
         let str = 'str', num = 5;
