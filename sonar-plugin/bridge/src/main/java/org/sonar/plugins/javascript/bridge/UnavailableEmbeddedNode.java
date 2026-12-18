@@ -16,17 +16,12 @@
  */
 package org.sonar.plugins.javascript.bridge;
 
-import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
-
 import java.io.InputStream;
 import org.sonar.plugins.javascript.nodejs.ProcessWrapper;
-import org.sonarsource.api.sonarlint.SonarLintSide;
 
 /**
- * SonarLint-side embedded Node.js runtime: there is none. SonarLint relies on the host Node.js, provided through
- * the {@code sonar.nodejs.executable} option.
+ * The standalone parser has no resource fetcher and relies on the host Node.js runtime.
  */
-@SonarLintSide(lifespan = INSTANCE)
 public class UnavailableEmbeddedNode extends EmbeddedNode {
 
   public UnavailableEmbeddedNode(ProcessWrapper processWrapper, Environment env) {

@@ -390,7 +390,7 @@ class EmbeddedNodeTest {
   }
 
   @Test
-  void should_fall_back_to_host_node_on_sonarlint() throws Exception {
+  void should_fall_back_to_host_node_in_standalone_parser() throws Exception {
     var env = linuxX64Environment(tempDir);
 
     var embeddedNode = new UnavailableEmbeddedNode(successfulProcessWrapper(), env);
