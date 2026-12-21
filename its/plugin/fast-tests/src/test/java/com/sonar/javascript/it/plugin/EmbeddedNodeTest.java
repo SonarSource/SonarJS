@@ -34,7 +34,7 @@ class EmbeddedNodeTest {
     List.of(JavaScriptLanguage.KEY),
     List.of(SonarScannerIntegrationHelper.getJavascriptPlugin()),
     List.of(Path.of("src", "test", "resources", "eslint-based-rules.xml")),
-    SonarScannerIntegrationHelper.getEmbeddedNodeRuntimeResources()
+    SonarScannerIntegrationHelper.getPluginResources()
   );
 
   @Test
@@ -42,7 +42,7 @@ class EmbeddedNodeTest {
     var projectKey = "eslint_based_rules";
     var projectDir = TestUtils.projectDir(projectKey);
 
-    var build = ScannerInput.create(projectKey, projectDir).withScmDisabled().build();
+    var build = ScannerInput.create(projectKey, projectDir).withVerbose().withScmDisabled().build();
 
     var result = ScannerRunner.run(SERVER_CONTEXT, build, ScannerRunnerConfig.builder().build());
 
@@ -59,6 +59,10 @@ class EmbeddedNodeTest {
           l.level().equals(Log.Level.INFO) && l.message().equals("Using embedded Node.js runtime.")
       )
       .hasSize(1);
+    assertThat(result.logOutput())
+      .extracting(Log::message)
+      .anyMatch(message -> message.startsWith("Setting deploy location to "))
+      .noneMatch(message -> message.startsWith("Deploying the bridge server into "));
     assertThat(result.logOutput())
       .filteredOn(l -> l.level().equals(Log.Level.ERROR))
       .isEmpty();

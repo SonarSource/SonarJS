@@ -95,7 +95,6 @@ public class BridgeServerImpl implements BridgeServer {
   private static final int STARTUP_PORT_WAIT_POLL_INTERVAL_MS = 100;
   private static final String ANALYSIS_CANCELLED_MESSAGE =
     "Analysis interrupted because the SensorContext is in cancelled state";
-  private static final String BRIDGE_DEPLOY_LOCATION = "bridge-bundle";
 
   private final NodeCommandBuilder nodeCommandBuilder;
   private final int timeoutSeconds;
@@ -108,7 +107,7 @@ public class BridgeServerImpl implements BridgeServer {
   private List<Path> deployedBundles = Collections.emptyList();
   private String workdir;
   private final NodeDeprecationWarning deprecationWarning;
-  private final Path temporaryDeployLocation;
+  private final TempFolder tempFolder;
   private final EmbeddedNode embeddedNode;
   private Long restartDelayStartMs;
   private ManagedChannel channel;
@@ -160,7 +159,7 @@ public class BridgeServerImpl implements BridgeServer {
     this.rulesBundles = rulesBundles;
     this.deprecationWarning = deprecationWarning;
     this.hostAddress = InetAddress.getLoopbackAddress().getHostAddress();
-    this.temporaryDeployLocation = tempFolder.newDir(BRIDGE_DEPLOY_LOCATION).toPath();
+    this.tempFolder = tempFolder;
     this.embeddedNode = embeddedNode;
   }
 
@@ -173,18 +172,8 @@ public class BridgeServerImpl implements BridgeServer {
     return timeoutSeconds;
   }
 
-  /**
-   * Extracts the bridge files and node.js runtime (if included)
-   *
-   * @throws IOException
-   */
   void deploy(Configuration configuration) throws IOException {
-    var bundlePath = configuration.get(SONARLINT_BUNDLE_PATH);
-    if (bundlePath.isPresent()) {
-      bundle.setDeployLocation(Path.of(bundlePath.get()));
-    } else {
-      bundle.deploy(temporaryDeployLocation);
-    }
+    bundle.deploy(configuration, tempFolder);
     if (
       configuration.get(NODE_EXECUTABLE_PROPERTY).isPresent() ||
       configuration.getBoolean(SKIP_NODE_PROVISIONING_PROPERTY).orElse(false) ||

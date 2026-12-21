@@ -17,32 +17,25 @@
 package org.sonar.plugins.javascript;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.sonarsource.scanner.engine.sensor.test.fixtures.TestSonarRuntime;
 import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-import org.slf4j.event.Level;
 import org.sonar.api.Plugin;
 import org.sonar.api.SonarEdition;
 import org.sonar.api.SonarQubeSide;
 import org.sonar.api.SonarRuntime;
 import org.sonar.api.config.PropertyDefinition;
-import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.api.utils.Version;
 import org.sonar.css.CssLanguage;
 import org.sonar.plugins.javascript.analysis.DefaultFilesystemCacheContext;
 import org.sonar.plugins.javascript.analysis.NoOpFilesystemCacheContext;
+import org.sonar.plugins.javascript.sonarlint.FSListenerImpl;
 
 class JavaScriptPluginTest {
 
   public static final Version LTS_VERSION = Version.create(7, 9);
-
-  @RegisterExtension
-  public LogTesterJUnit5 logTester = new LogTesterJUnit5().setLevel(Level.DEBUG);
 
   @Test
   void count_extensions_lts() {
@@ -58,11 +51,19 @@ class JavaScriptPluginTest {
   }
 
   @Test
-  void count_extensions_for_sonarlint() {
+  void should_register_sonarlint_extensions() {
     Plugin.Context context = setupContext(TestSonarRuntime.forSonarLint(LTS_VERSION));
-    assertThat(context.getExtensions()).isNotEmpty();
-    assertThat(context.getExtensions()).contains(NoOpFilesystemCacheContext.class);
-    assertThat(context.getExtensions()).doesNotContain(DefaultFilesystemCacheContext.class);
+    assertThat(context.getExtensions())
+      .contains(FSListenerImpl.class, NoOpFilesystemCacheContext.class)
+      .doesNotContain(DefaultFilesystemCacheContext.class);
+  }
+
+  @Test
+  void should_not_register_the_file_listener_in_the_scanner() {
+    Plugin.Context context = setupContext(
+      TestSonarRuntime.forSonarQube(LTS_VERSION, SonarQubeSide.SCANNER, SonarEdition.COMMUNITY)
+    );
+    assertThat(context.getExtensions()).doesNotContain(FSListenerImpl.class);
   }
 
   @Test
@@ -91,19 +92,6 @@ class JavaScriptPluginTest {
 
     assertThat(context.getExtensions()).contains(NoOpFilesystemCacheContext.class);
     assertThat(context.getExtensions()).doesNotContain(DefaultFilesystemCacheContext.class);
-  }
-
-  @Test
-  void classNotAvailable() {
-    var sonarLintPluginAPIVersion = mock(JavaScriptPlugin.SonarLintPluginAPIVersion.class);
-    when(sonarLintPluginAPIVersion.isDependencyAvailable()).thenReturn(false);
-    var sonarLintPluginAPIManager = new JavaScriptPlugin.SonarLintPluginAPIManager();
-    var context = mock(Plugin.Context.class);
-
-    sonarLintPluginAPIManager.addSonarLintExtensions(context, sonarLintPluginAPIVersion);
-    assertThat(logTester.logs(Level.DEBUG)).containsExactly(
-      "Error while trying to inject SonarLint extensions"
-    );
   }
 
   @Test

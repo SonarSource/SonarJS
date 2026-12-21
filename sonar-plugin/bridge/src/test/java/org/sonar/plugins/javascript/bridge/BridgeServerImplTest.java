@@ -70,6 +70,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.sonar.api.SonarProduct;
 import org.sonar.api.batch.fs.InputFile;
+import org.sonar.api.config.Configuration;
+import org.sonar.api.scanner.ResourceFetcher;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.api.utils.TempFolder;
 import org.sonar.api.utils.Version;
@@ -1320,6 +1322,30 @@ class BridgeServerImplTest {
   }
 
   @Test
+  void should_start_cached_bridge_with_explicit_node_and_ignore_stale_ide_path() throws Exception {
+    var fetcher = mock(ResourceFetcher.class);
+    var cached = Path.of("src/test/resources").toAbsolutePath();
+    when(fetcher.fetchAndExtract("javascript", BundleImpl.BRIDGE_RESOURCE)).thenReturn(cached);
+    var node = new ProcessBuilder("node", "-p", "process.execPath").start();
+    var executable = node.inputReader().readLine();
+    assertThat(node.waitFor()).isZero();
+    context.setSettings(
+      new MapSettings()
+        .setProperty(NODE_EXECUTABLE_PROPERTY, executable)
+        .setProperty(BridgeServerImpl.SONARLINT_BUNDLE_PATH, "old-bridge")
+    );
+    var bundle = new BundleImpl(fetcher);
+    bridgeServer = createBridgeServer(bundle);
+
+    bridgeServer.startServerLazily(BridgeServerConfig.fromSensorContext(context));
+
+    assertThat(bundle.startServerScript()).isEqualTo(
+      cached.resolve(BundleImpl.DEFAULT_STARTUP_SCRIPT).toString()
+    );
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  @Test
   void should_start_bridge_from_path() throws IOException, InterruptedException {
     bridgeServer = createBridgeServer(new BundleImpl());
     var deployLocation = Path.of("src", "test", "resources");
@@ -1474,12 +1500,7 @@ class BridgeServerImplTest {
     }
 
     @Override
-    public void setDeployLocation(Path deployLocation) {
-      // no-op for unit test
-    }
-
-    @Override
-    public void deploy(Path deployLocation) {
+    public void deploy(Configuration configuration, TempFolder tempFolder) {
       // no-op for unit test
     }
 

@@ -207,24 +207,6 @@
         <scope>test</scope>
       </dependency>
       <dependency>
-        <groupId>org.sonarsource.sonarlint.core</groupId>
-        <artifactId>sonarlint-analysis-engine</artifactId>
-        <version>${sonarlint.plugin.api.version}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.sonarsource.sonarlint.core</groupId>
-        <artifactId>sonarlint-commons</artifactId>
-        <version>${sonarlint.plugin.api.version}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.sonarsource.sonarlint.core</groupId>
-        <artifactId>sonarlint-plugin-commons</artifactId>
-        <version>${sonarlint.plugin.api.version}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
         <groupId>org.sonarsource.orchestrator</groupId>
         <artifactId>sonar-orchestrator-junit5</artifactId>
         <version>${sonar-orchestrator.version}</version>

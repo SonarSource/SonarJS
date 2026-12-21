@@ -15,12 +15,13 @@
   <name>SonarQube JavaScript :: Plugin ZIP</name>
   <description>
     Plugin resources ZIP: the final sonar-javascript-plugin JAR under plugin/, and the
-    per-platform Node.js runtime binaries under resources/, fetched on demand at analysis time.
+    bridge archive and per-platform Node.js runtime binaries under resources/, fetched on demand at analysis time.
   </description>
 
   <properties>
     <!-- No source to analyze in this module, which only packages the ZIP. -->
     <sonar.skip>true</sonar.skip>
+    <plugin.resources.directory>${project.build.directory}/downloads/runtimes</plugin.resources.directory>
   </properties>
 
   <dependencies>
@@ -45,7 +46,7 @@
         <version>2.1.1.13105</version>
         <extensions>true</extensions>
         <configuration>
-          <resourcesDirectory>${project.build.directory}/downloads/runtimes</resourcesDirectory>
+          <resourcesDirectory>${plugin.resources.directory}</resourcesDirectory>
         </configuration>
       </plugin>
 
@@ -53,6 +54,31 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
         <executions>
+          <execution>
+            <id>copy-bridge-archive</id>
+            <!-- The reactor only produces the plugin JAR for builds that reach package. -->
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>unpack</goal>
+            </goals>
+            <configuration>
+              <!-- Publish the exact archive used by JAR-only callers under the extension expected by ResourceFetcher. -->
+              <artifactItems>
+                <artifactItem>
+                  <groupId>${project.groupId}</groupId>
+                  <artifactId>sonar-javascript-plugin</artifactId>
+                  <version>${project.version}</version>
+                  <includes>sonarjs-*.tgz</includes>
+                  <outputDirectory>${plugin.resources.directory}</outputDirectory>
+                  <fileMappers>
+                    <fileMapper implementation="org.codehaus.plexus.components.io.filemappers.MergeFileMapper">
+                      <targetName>bridge.tar.gz</targetName>
+                    </fileMapper>
+                  </fileMappers>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
           <execution>
             <id>unpack-node-runtimes</id>
             <phase>${node.resources.phase}</phase>
@@ -87,7 +113,7 @@
             <configuration>
               <rules>
                 <!--
-                  Loose bound: the ZIP contains the slim plugin jar plus the supported platforms' Node.js runtime
+                  Loose bound: the ZIP contains the plugin JAR, the bridge and the supported platforms' Node.js runtime
                   binaries, so it should land somewhere around 100-250MB. Its only job is to catch a gross
                   regression (resources missing/empty, or an unexpectedly huge file), not to pin an exact size.
                 -->
