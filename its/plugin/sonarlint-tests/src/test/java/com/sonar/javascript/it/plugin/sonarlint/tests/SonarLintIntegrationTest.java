@@ -58,6 +58,7 @@ class SonarLintIntegrationTest {
   private static final String CONNECTION_ID = "connection";
   private static final String PROJECT_KEY = "project";
   private static final String PLUGIN_KEY = "javascript";
+  private static final String BRIDGE_ARCHIVE = "bridge.tar.gz";
   private SonarLintBackendFixture.FakeSonarLintRpcClient client;
   private SonarLintTestRpcServer backend;
 
@@ -99,14 +100,27 @@ class SonarLintIntegrationTest {
     @TempDir Path baseDir,
     @TempDir Path storage
   ) throws IOException {
+    var executable = resetNodeRuntime();
+    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
+    var server = startServer(harness, SonarLintIntegrationTest::addNodeResources);
+    initConnected(harness, server, storage, file);
+    clearClientNodePath(baseDir);
+
+    analyzeTypeScript(file);
+
+    assertNodeDownloads(server);
+    assertEmbeddedNode(executable);
+  }
+
+  private static Path resetNodeRuntime() throws IOException {
     var home = Path.of("target/sonar-home").toAbsolutePath();
     assertThat(Path.of(System.getenv("SONAR_USER_HOME"))).isEqualTo(home);
     var runtime = home.resolve("js/node-runtime");
     deleteDirectory(runtime.toFile());
-    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
-    var server = startServer(harness, SonarLintIntegrationTest::addNodeResources);
-    initConnected(harness, server, storage, file);
+    return runtime.resolve(NodeRuntimeResources.executablePath());
+  }
 
+  private void clearClientNodePath(Path baseDir) {
     // Core needs host Node.js to load SonarJS. Simulate losing that executable after loading
     // so Core leaves sonar.nodejs.executable unset when it starts the analysis.
     var node = backend
@@ -116,23 +130,35 @@ class SonarLintIntegrationTest {
       )
       .join();
     assertThat(node.getDetails()).isNull();
-    triggerAnalysisByFileOpened(file);
+  }
 
+  private void analyzeTypeScript(ClientFileDto file) {
+    triggerAnalysisByFileOpened(file);
     assertResults(results ->
       assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
     );
+  }
+
+  private static void assertNodeDownloads(Server server) {
+    for (var resource : NodeRuntimeResources.currentPlatformPaths()) {
+      assertDownloadedOnce(server, resource);
+    }
+  }
+
+  private static void assertDownloadedOnce(Server server, String resource) {
     server
       .getMockServer()
       .verify(
         1,
-        WireMock.getRequestedFor(WireMock.urlPathMatching("/static/javascript/[^/]+/version\\.txt"))
+        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/" + PLUGIN_KEY + "/" + resource))
       );
-    server
-      .getMockServer()
-      .verify(1, WireMock.getRequestedFor(WireMock.urlPathMatching("/static/javascript/.*\\.xz")));
-    assertThat(client.getLogMessages()).contains("Using embedded Node.js runtime.");
-    assertThat(client.getLogMessages()).anyMatch(message ->
-      message.startsWith("Using Node.js executable: '" + runtime)
+  }
+
+  private void assertEmbeddedNode(Path executable) {
+    assertThat(executable).isRegularFile();
+    assertThat(client.getLogMessages()).contains(
+      "Using embedded Node.js runtime.",
+      "Using Node.js executable: '" + executable + "'."
     );
   }
 
@@ -382,19 +408,16 @@ class SonarLintIntegrationTest {
   ) {
     var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
     var server = startServer(harness, plugin ->
-      plugin.withStaticResource("bridge.tar.gz", resource -> resource.withEmptyResponse())
+      plugin.withStaticResource(BRIDGE_ARCHIVE, resource -> resource.withEmptyResponse())
     );
     initConnected(harness, server, storage, file);
 
-    triggerAnalysisByFileOpened(file);
+    analyzeTypeScript(file);
 
-    assertResults(results ->
-      assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
-    );
     server
       .getMockServer()
       .verify(
-        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/javascript/bridge.tar.gz"))
+        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/javascript/" + BRIDGE_ARCHIVE))
       );
     assertThat(client.getLogMessages()).contains("Cannot fetch the bridge. Using the plugin JAR.");
   }
@@ -406,43 +429,73 @@ class SonarLintIntegrationTest {
     @TempDir Path storage
   ) throws IOException {
     var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
-    // Serve the same bytes as the ZIP module. The IDE test classpath only needs the plugin JAR.
-    byte[] bytes;
-    try (var jar = new JarFile(TestUtils.JAVASCRIPT_PLUGIN_LOCATION.toFile())) {
-      bytes = jar.getInputStream(jar.getJarEntry("sonarjs-1.0.0.tgz")).readAllBytes();
-    }
-    var archive = "bridge.tar.gz";
-    var server = startServer(harness, plugin -> plugin.withStaticResource(archive, bytes));
+    var server = startServer(harness, SonarLintIntegrationTest::addBridgeResource);
 
-    var script = analyzeWithBridge(harness, server, storage, file);
+    initConnected(harness, server, storage, file);
+    var script = analyzeWithBridge(file);
     var modified = Files.getLastModifiedTime(script);
     harness.shutdown(backend);
-    var afterRestart = analyzeWithBridge(harness, server, storage, file);
+
+    initConnected(harness, server, storage, file);
+    var afterRestart = analyzeWithBridge(file);
     assertThat(afterRestart).isEqualTo(script);
     assertThat(Files.getLastModifiedTime(afterRestart)).isEqualTo(modified);
-    server
-      .getMockServer()
-      .verify(
-        1,
-        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/" + PLUGIN_KEY + "/" + archive))
-      );
+    assertDownloadedOnce(server, BRIDGE_ARCHIVE);
   }
 
-  private Path analyzeWithBridge(
+  @SonarLintTest
+  void should_reuse_both_node_and_the_bridge_after_restart(
     SonarLintTestHarness harness,
-    Server server,
-    Path storage,
-    ClientFileDto file
-  ) {
+    @TempDir Path baseDir,
+    @TempDir Path storage
+  ) throws IOException {
+    var executable = resetNodeRuntime();
+    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
+    var server = startServer(harness, plugin -> {
+      addNodeResources(plugin);
+      addBridgeResource(plugin);
+    });
+
     initConnected(harness, server, storage, file);
+    clearClientNodePath(baseDir);
+    var script = analyzeWithBridge(file);
+    assertEmbeddedNode(executable);
+    var scriptModified = Files.getLastModifiedTime(script);
+    var nodeModified = Files.getLastModifiedTime(executable);
+    harness.shutdown(backend);
+
+    initConnected(harness, server, storage, file);
+    clearClientNodePath(baseDir);
+    assertThat(analyzeWithBridge(file)).isEqualTo(script);
+    assertEmbeddedNode(executable);
+    assertThat(Files.getLastModifiedTime(script)).isEqualTo(scriptModified);
+    assertThat(Files.getLastModifiedTime(executable)).isEqualTo(nodeModified);
+    assertDownloadedOnce(server, BRIDGE_ARCHIVE);
+    assertNodeDownloads(server);
+  }
+
+  private static void addBridgeResource(ServerPluginBuilder plugin) {
+    // Serve the same bytes as the ZIP module. The IDE test classpath only needs the plugin JAR.
+    try (var jar = new JarFile(TestUtils.JAVASCRIPT_PLUGIN_LOCATION.toFile())) {
+      var bytes = jar.getInputStream(jar.getJarEntry("sonarjs-1.0.0.tgz")).readAllBytes();
+      plugin.withStaticResource(BRIDGE_ARCHIVE, bytes);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private Path analyzeWithBridge(ClientFileDto file) {
     var connection = backend.getIssueStorageService().connection(CONNECTION_ID);
     var plugin = connection.plugins().getStoredPluginsByKey().get(PLUGIN_KEY);
-    var hash = plugin.getStaticResources().getFirst().hash();
+    var hash = plugin
+      .getStaticResources()
+      .stream()
+      .filter(resource -> BRIDGE_ARCHIVE.equals(resource.path()))
+      .findFirst()
+      .orElseThrow()
+      .hash();
     var cached = connection.staticResources().extractionDirectory(hash);
-    triggerAnalysisByFileOpened(file);
-    assertResults(results ->
-      assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
-    );
+    analyzeTypeScript(file);
     assertThat(client.getLogMessages()).contains("Setting deploy location to " + cached);
     return cached.resolve("package/bin/server.cjs");
   }

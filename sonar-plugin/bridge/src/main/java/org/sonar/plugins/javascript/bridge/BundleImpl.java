@@ -20,6 +20,7 @@ import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
@@ -43,6 +44,7 @@ public class BundleImpl implements Bundle {
   private final ResourceFetcher resourceFetcher;
 
   private Path deployLocation;
+  private boolean warnedAboutFetchFailure;
 
   // The standalone parser and light SQAA have no resource fetcher.
   public BundleImpl() {
@@ -65,16 +67,55 @@ public class BundleImpl implements Bundle {
   ) throws IOException {
     if (resourceFetcher != null) {
       try {
-        return resourceFetcher.fetchAndExtract(ScannerEmbeddedNode.PLUGIN_KEY, BRIDGE_RESOURCE);
+        var cached = resourceFetcher.fetchAndExtract(
+          ScannerEmbeddedNode.PLUGIN_KEY,
+          BRIDGE_RESOURCE
+        );
+        var script = cached.resolve(DEFAULT_STARTUP_SCRIPT);
+        if (Files.isRegularFile(script)) {
+          return cached;
+        }
+        LOG.debug("Missing cached bridge script {}. Using the plugin JAR.", script);
       } catch (IllegalArgumentException e) {
         // Older IDEs supply a placeholder fetcher and may provide an extracted bridge instead.
         LOG.debug("Bridge resource unavailable: {}", e.getMessage());
+        return legacyPathOrJar(configuration, tempFolder);
       } catch (RuntimeException e) {
-        // Use this analyzer's own bridge if the cache or download fails.
-        LOG.debug("Cannot fetch the bridge. Using the plugin JAR.", e);
-        return extractFromJar(tempFolder);
+        logFetchFailure(e);
+      }
+      return extractFromJar(tempFolder);
+    }
+    return legacyPathOrJar(configuration, tempFolder);
+  }
+
+  private void logFetchFailure(RuntimeException failure) {
+    var message = "Cannot fetch the bridge. Using the plugin JAR.";
+    if (
+      warnedAboutFetchFailure ||
+      failure instanceof IllegalStateException ||
+      causedByIOException(failure)
+    ) {
+      LOG.debug(message, failure);
+    } else {
+      warnedAboutFetchFailure = true;
+      LOG.warn(message, failure);
+    }
+  }
+
+  private static boolean causedByIOException(Throwable failure) {
+    // Core can wrap network and extraction failures in different runtime exceptions.
+    for (var cause = failure.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof IOException) {
+        return true;
       }
     }
+    return false;
+  }
+
+  private Path legacyPathOrJar(
+    Configuration configuration,
+    TempFolder tempFolder
+  ) throws IOException {
     var bundlePath = configuration.get(BridgeServerImpl.SONARLINT_BUNDLE_PATH);
     return bundlePath.isPresent() ? Path.of(bundlePath.get()) : extractFromJar(tempFolder);
   }
