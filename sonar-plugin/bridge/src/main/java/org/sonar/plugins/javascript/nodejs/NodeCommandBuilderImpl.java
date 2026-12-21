@@ -47,6 +47,7 @@ public class NodeCommandBuilderImpl implements NodeCommandBuilder {
   public static final String NODE_EXECUTABLE_PROPERTY = "sonar.nodejs.executable";
   public static final String NODE_FORCE_HOST_PROPERTY = "sonar.nodejs.forceHost";
   public static final String SKIP_NODE_PROVISIONING_PROPERTY = "sonar.scanner.skipNodeProvisioning";
+  public static final String MAX_OLD_SPACE_SIZE_PROPERTY = "sonar.javascript.node.maxspace";
 
   private static final Pattern NODEJS_VERSION_PATTERN = Pattern.compile(
     "v?(\\d+)\\.(\\d+)\\.(\\d+)"
@@ -84,9 +85,12 @@ public class NodeCommandBuilderImpl implements NodeCommandBuilder {
 
   @Override
   public NodeCommandBuilder maxOldSpaceSize(int maxOldSpaceSize) {
-    nodeJsArgs("--max-old-space-size=" + maxOldSpaceSize);
+    return nodeJsArgs(maxOldSpaceSizeArgument(maxOldSpaceSize));
+  }
+
+  private static String maxOldSpaceSizeArgument(int maxOldSpaceSize) {
     LOG.info("Configured Node.js --max-old-space-size={}.", maxOldSpaceSize);
-    return this;
+    return "--max-old-space-size=" + maxOldSpaceSize;
   }
 
   @Override
@@ -150,7 +154,13 @@ public class NodeCommandBuilderImpl implements NodeCommandBuilder {
     String nodeExecutable = retrieveNodeExecutable(configuration);
     checkNodeCompatibility(nodeExecutable);
 
-    if (nodeJsArgs.isEmpty() && scriptFilename == null && args.isEmpty()) {
+    var commandArgs = new ArrayList<>(nodeJsArgs);
+    configuration
+      .getInt(MAX_OLD_SPACE_SIZE_PROPERTY)
+      .map(NodeCommandBuilderImpl::maxOldSpaceSizeArgument)
+      .ifPresent(commandArgs::add);
+
+    if (commandArgs.isEmpty() && scriptFilename == null && args.isEmpty()) {
       throw new IllegalArgumentException("Missing arguments for Node.js.");
     }
     if (scriptFilename == null && !args.isEmpty()) {
@@ -160,7 +170,7 @@ public class NodeCommandBuilderImpl implements NodeCommandBuilder {
       processWrapper,
       nodeExecutable,
       actualNodeVersion,
-      nodeJsArgs,
+      commandArgs,
       scriptFilename,
       args,
       outputConsumer,

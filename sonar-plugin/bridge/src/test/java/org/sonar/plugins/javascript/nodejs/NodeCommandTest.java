@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.sonar.plugins.javascript.nodejs.NodeCommandBuilderImpl.MAX_OLD_SPACE_SIZE_PROPERTY;
 
 import com.google.gson.Gson;
 import java.io.File;
@@ -174,6 +175,25 @@ class NodeCommandTest {
       "Configured Node.js --max-old-space-size=" + maxOldSpaceSize + "."
     );
     assertThat(total_available_size).isGreaterThan(maxOldSpaceSize * 1000);
+  }
+
+  @Test
+  void should_keep_explicit_args_and_use_the_current_heap_limit_on_each_build() throws IOException {
+    var settings = new MapSettings().setProperty(MAX_OLD_SPACE_SIZE_PROPERTY, 1024);
+    var commandBuilder = builder(mockProcessWrapper)
+      .configuration(settings.asConfig())
+      .nodeJsArgs("--no-warnings")
+      .script("script.js");
+
+    assertThat(commandBuilder.build().toString()).endsWith(
+      "--no-warnings --max-old-space-size=1024 script.js"
+    );
+    settings.setProperty(MAX_OLD_SPACE_SIZE_PROPERTY, 2048);
+    assertThat(commandBuilder.build().toString()).endsWith(
+      "--no-warnings --max-old-space-size=2048 script.js"
+    );
+    settings.removeProperty(MAX_OLD_SPACE_SIZE_PROPERTY);
+    assertThat(commandBuilder.build().toString()).endsWith("node --no-warnings script.js");
   }
 
   @Test
