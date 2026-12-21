@@ -17,6 +17,8 @@
 package org.sonar.plugins.javascript.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.util.Map;
@@ -30,7 +32,6 @@ import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.javascript.TypeScriptLanguage;
 import org.sonar.plugins.javascript.sonarlint.FSListenerImpl;
-import org.sonarsource.sonarlint.core.analysis.container.module.DefaultModuleFileEvent;
 import org.sonarsource.sonarlint.plugin.api.module.file.ModuleFileEvent;
 
 class FSListenerTest {
@@ -52,7 +53,9 @@ class FSListenerTest {
   @EnumSource(ModuleFileEvent.Type.class)
   void testResolvesTsConfigsOnProjectFileChanges(ModuleFileEvent.Type operationType) {
     var file = prepareFile("file.ts");
-    var fileEvent = DefaultModuleFileEvent.of(file, operationType);
+    var fileEvent = mock(ModuleFileEvent.class);
+    when(fileEvent.getTarget()).thenReturn(file);
+    when(fileEvent.getType()).thenReturn(operationType);
     fsListener.process(fileEvent);
 
     assertThat(fsListener.listFSEvents()).containsExactly(
