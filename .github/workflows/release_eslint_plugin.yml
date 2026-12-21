@@ -39,7 +39,7 @@ jobs:
         with:
           jfrogAccessToken: ${{ fromJSON(steps.secrets.outputs.vault).qa_deployer_access_token }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
       - name: Configure Maven
@@ -57,7 +57,7 @@ jobs:
           npm run eslint-plugin:compile
           cd lib
           npm version $RELEASE_TAG --no-git-tag-version
-          npm publish --provenance
+          npm publish --provenance --registry=https://registry.npmjs.org/
           jfrog rt npm-publish --build-name=eslint-plugin-sonarjs --build-number=${{ github.event.inputs.release_version }}
           jfrog rt build-publish eslint-plugin-sonarjs ${{ github.event.inputs.release_version }}
       - name: Promote npm package

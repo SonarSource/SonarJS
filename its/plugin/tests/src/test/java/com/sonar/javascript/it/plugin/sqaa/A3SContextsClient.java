@@ -18,7 +18,6 @@ package com.sonar.javascript.it.plugin.sqaa;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.sonarsource.sonarqube.agentic.signing.Hkdf;
 import com.sonarsource.sonarqube.agentic.signing.RequestSignature;
 import com.sonarsource.sonarqube.agentic.signing.RequestSigner;
 import com.sonarsource.sonarqube.agentic.signing.SigningKeyId;
@@ -30,10 +29,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.SecureRandom;
-import java.util.Base64;
 
 /**
  * Minimal client for the private SQAA context API of SonarQube Server ({@code /api/v2/a3s/private/...}).
@@ -44,13 +40,8 @@ import java.util.Base64;
  */
 final class A3SContextsClient {
 
-  // Server property that points to the instance secret the agentic-shared key is derived from
-  static final String SIGNING_SECRET_FILE_PROPERTY = "sonar.agentic.signing.secretFile";
-
   private static final String PRIVATE_CONTEXTS_PATH =
     "/api/v2/a3s/private/a3s-frontend-context/contexts";
-
-  private static final SecureRandom RANDOM = new SecureRandom();
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
   private final RequestSigner signer = new RequestSigner();
@@ -58,36 +49,11 @@ final class A3SContextsClient {
   private final byte[] agenticSharedKey;
 
   /**
-   * @param secretFile the file that the server's {@value #SIGNING_SECRET_FILE_PROPERTY} points to
+   * @param secretFile the file that the server's {@value AgenticSigning#SECRET_FILE_PROPERTY} points to
    */
   A3SContextsClient(String baseUrl, Path secretFile) {
     this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-    try {
-      // Derived exactly as the server does, from the instance secret without trailing line breaks
-      var instanceSecret = Files.readString(secretFile).strip();
-      this.agenticSharedKey = Hkdf.deriveKey(
-        instanceSecret.getBytes(StandardCharsets.US_ASCII),
-        SigningKeyId.AGENTIC_SHARED
-      );
-    } catch (IOException e) {
-      throw new UncheckedIOException("Cannot read the agentic signing secret " + secretFile, e);
-    }
-  }
-
-  /**
-   * Writes a random instance secret, long enough for the server to accept it, for {@value #SIGNING_SECRET_FILE_PROPERTY}.
-   */
-  static Path newSigningSecretFile(Path directory) {
-    var secret = new byte[Hkdf.MIN_INSTANCE_SECRET_BYTES];
-    RANDOM.nextBytes(secret);
-    try {
-      return Files.write(
-        directory.resolve("agentic-instance-secret"),
-        Base64.getEncoder().encode(secret)
-      );
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    this.agenticSharedKey = AgenticSigning.sharedKey(secretFile);
   }
 
   ApiResponse listContexts(String projectId, String branchName) {
