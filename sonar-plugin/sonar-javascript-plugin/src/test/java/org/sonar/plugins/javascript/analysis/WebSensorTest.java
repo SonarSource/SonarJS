@@ -1147,7 +1147,8 @@ class WebSensorTest {
   }
 
   @Test
-  void should_send_project_metadata_files_on_sonarlint_when_filesystem_access_is_disabled() throws Exception {
+  void should_send_project_metadata_files_on_sonarlint_when_filesystem_access_is_disabled()
+    throws Exception {
     setSonarLintRuntime(context);
     context.settings().setProperty(JavaScriptPlugin.NO_FS, "false");
 
@@ -1460,9 +1461,8 @@ class WebSensorTest {
 
   @ParameterizedTest
   @ValueSource(booleans = { false, true })
-  void should_record_cached_files_without_reading_a_context_baseline(
-    boolean corruptBaseline
-  ) throws IOException {
+  void should_record_cached_files_without_reading_a_context_baseline(boolean corruptBaseline)
+    throws IOException {
     context = CacheTestUtils.createContextWithCache(
       baseDir,
       workDir,
@@ -1528,9 +1528,8 @@ class WebSensorTest {
 
   @ParameterizedTest
   @ValueSource(booleans = { false, true })
-  void should_send_cached_and_changed_files_with_separate_analysis_decisions(
-    boolean hasChangedFile
-  ) throws Exception {
+  void should_send_cached_and_changed_files_with_separate_analysis_decisions(boolean hasChangedFile)
+    throws Exception {
     context = CacheTestUtils.createContextWithCache(
       baseDir,
       workDir,

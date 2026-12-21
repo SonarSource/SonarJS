@@ -556,10 +556,8 @@ public class WebSensor implements ProjectSensor {
       }
     }
 
-    private void addInputFileToRequest(
-      Map<String, ProjectFileInput> files,
-      InputFile inputFile
-    ) throws IOException {
+    private void addInputFileToRequest(Map<String, ProjectFileInput> files, InputFile inputFile)
+      throws IOException {
       if (shouldUseCache(inputFile)) {
         handleCachedInputFile(files, inputFile);
       } else {
@@ -577,10 +575,8 @@ public class WebSensor implements ProjectSensor {
       );
     }
 
-    private void handleCachedInputFile(
-      Map<String, ProjectFileInput> files,
-      InputFile inputFile
-    ) throws IOException {
+    private void handleCachedInputFile(Map<String, ProjectFileInput> files, InputFile inputFile)
+      throws IOException {
       CacheStrategy cacheStrategy = CacheStrategies.getStrategyFor(handlerContext, inputFile);
       if (cacheStrategy.isAnalysisRequired()) {
         addFileToAnalyze(files, inputFile);
@@ -602,9 +598,8 @@ public class WebSensor implements ProjectSensor {
       }
     }
 
-    private void addProjectMetadataFilesToRequest(
-      Map<String, ProjectFileInput> files
-    ) throws IOException {
+    private void addProjectMetadataFilesToRequest(Map<String, ProjectFileInput> files)
+      throws IOException {
       for (InputFile metadataFile : projectMetadataFiles) {
         addFileToAnalyze(files, metadataFile);
       }
@@ -723,10 +718,8 @@ public class WebSensor implements ProjectSensor {
       }
     }
 
-    private void addFileToAnalyze(
-      Map<String, ProjectFileInput> files,
-      InputFile inputFile
-    ) throws IOException {
+    private void addFileToAnalyze(Map<String, ProjectFileInput> files, InputFile inputFile)
+      throws IOException {
       // SQAA replay must overlay the submitted contents rather than read the CI archive.
       // Keep normal CI (including context recording) path-only for UTF-8 files.
       var sendFileContent =

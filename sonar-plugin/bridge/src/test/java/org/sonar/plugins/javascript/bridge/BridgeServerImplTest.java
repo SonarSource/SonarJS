@@ -325,10 +325,8 @@ class BridgeServerImplTest {
 
   private record AnalysisResponse(List<Issue> issues, Node ast) {}
 
-  private ProjectAnalysisHandler createStreamingHandler(
-    DefaultInputFile inputFile,
-    boolean skipAst
-  ) throws IOException {
+  private ProjectAnalysisHandler createStreamingHandler(DefaultInputFile inputFile, boolean skipAst)
+    throws IOException {
     var request = createProjectRequest(inputFile, skipAst);
     var future = new CompletableFuture<Void>();
     return new ProjectAnalysisHandler() {
@@ -483,7 +481,8 @@ class BridgeServerImplTest {
   }
 
   @Test
-  void test_use_existing_node_should_validate_port_configuration_and_reuse_alive_process() throws Exception {
+  void test_use_existing_node_should_validate_port_configuration_and_reuse_alive_process()
+    throws Exception {
     String starting = "Creating Node.js process to start the bridge server on port";
     var useExisting = "Using existing Node.js process on port 60000";
     var alreadyStarted = "The bridge server is up, no need to start.";
@@ -1443,11 +1442,8 @@ class BridgeServerImplTest {
     field.setBoolean(bridgeServer, value);
   }
 
-  private static void setPrivateField(
-    BridgeServerImpl bridgeServer,
-    String fieldName,
-    Object value
-  ) throws Exception {
+  private static void setPrivateField(BridgeServerImpl bridgeServer, String fieldName, Object value)
+    throws Exception {
     var field = BridgeServerImpl.class.getDeclaredField(fieldName);
     field.setAccessible(true);
     field.set(bridgeServer, value);

@@ -517,9 +517,8 @@ public class BridgeServerImpl implements BridgeServer {
    * request instead of consuming the project-analysis stream incrementally.
    */
   @Override
-  public AnalyzeProjectUnaryResponse analyzeProject(
-    AnalyzeProjectRequest request
-  ) throws IOException {
+  public AnalyzeProjectUnaryResponse analyzeProject(AnalyzeProjectRequest request)
+    throws IOException {
     var grpcRequest = enrichAnalyzeProjectRequest(request);
     try {
       return blockingAnalyzeProjectUnaryStub().analyzeProjectUnary(grpcRequest);
