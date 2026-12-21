@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "strict": true
   },
-  "files": ["tseslint.config.mjs", "fixtures/file.ts"]
+  "files": ["tseslint.config.mjs", "fixtures/native.ts"]
 }

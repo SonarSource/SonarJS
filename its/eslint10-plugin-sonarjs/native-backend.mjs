@@ -35,20 +35,12 @@ const eslint = new ESLint({
     rules: Object.fromEntries(Object.keys(sonarjs.rules).map(key => [`sonarjs/${key}`, 'error'])),
   },
 });
-const [result] = await eslint.lintText(
-  `/** @deprecated */
-function old(value: string) { return value.trim(); }
-const result = old('hello');
-console.log(result.length);`,
-  {
-    filePath: 'fixtures/file.ts',
-  },
-);
+const [result] = await eslint.lintFiles(['fixtures/native.ts']);
 assert.deepStrictEqual(
   result.messages.filter(m => m.fatal),
   [],
 );
 assert.deepStrictEqual(
   result.messages.filter(m => m.ruleId === 'sonarjs/deprecation').map(m => m.line),
-  [3],
+  [7, 11],
 );
