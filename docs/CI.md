@@ -258,15 +258,19 @@ Core's published POM and logs its JAR location. Keep API dependency management o
 POM and the `its/**` parent POMs; it belongs in `sonar-plugin/pom.xml` so Core upgrades continue
 to select their own API version.
 
-On a fresh checkout, run `npm run rspec:refresh` to generate the rule descriptions before you
-build the plugin JAR and ZIP. Core still needs a compatible host Node.js to load the JAR.
-The connected-mode test serves the Node.js resources from the ZIP on a local fake SonarQube
-Server. It checks that Core downloads the version file and runtime archive once and that
-SonarJS starts the bridge from a fresh runtime cache.
+On a fresh checkout, generate the rule descriptions and install the plugin artifacts before
+running the tests. The tests use the `bridge` module to select only the current platform's
+Node.js resources. Core still needs a compatible host Node.js to load the plugin JAR.
 
 ```shell
+npm run rspec:refresh
+mvn -pl sonar-plugin/sonar-javascript-plugin-zip -am -DskipTests install
 mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false verify
 ```
+
+The connected-mode test serves the selected resources on a local fake SonarQube Server.
+It checks that Core downloads the version file and runtime archive once and that SonarJS
+starts the bridge from a fresh runtime cache.
 
 Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`. In CI,
 `SONARSOURCE_QA=true` activates the existing Maven copy step, which uses the inherited project

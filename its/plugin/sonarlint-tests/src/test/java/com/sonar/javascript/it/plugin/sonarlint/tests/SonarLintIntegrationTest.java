@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.io.TempDir;
+import org.sonar.plugins.javascript.bridge.NodeRuntimeResources;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.analysis.DidChangeClientNodeJsPathParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidCloseFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidOpenFileParams;
@@ -141,10 +142,9 @@ class SonarLintIntegrationTest {
         "../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes"
       );
     }
-    try (var files = Files.walk(resources)) {
-      for (var file : files.filter(Files::isRegularFile).toList()) {
-        var path = resources.relativize(file).toString().replace('\\', '/');
-        plugin.withStaticResource(path, Files.readAllBytes(file));
+    try {
+      for (var path : NodeRuntimeResources.currentPlatformPaths()) {
+        plugin.withStaticResource(path, Files.readAllBytes(resources.resolve(path)));
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);

@@ -17,6 +17,7 @@
 package org.sonar.plugins.javascript.bridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -25,11 +26,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.OS;
@@ -191,6 +195,42 @@ class EmbeddedNodeTest {
         PosixFilePermission.OWNER_EXECUTE
       );
     }
+  }
+
+  @Test
+  void should_share_one_extraction_between_concurrent_provisioners() throws Exception {
+    logTester.setLevel(Level.DEBUG);
+    var fetcher = resourceFetcherFor(hostArchivePath(), hostVersionPath(), "v1");
+    var first = new ScannerEmbeddedNode(successfulProcessWrapper(), hostEnvironment(), fetcher);
+    var second = new ScannerEmbeddedNode(successfulProcessWrapper(), hostEnvironment(), fetcher);
+    var lockFile = Files.createDirectories(deployDirectory()).resolve("lockfile");
+
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<Boolean> firstDeployment;
+      Future<Boolean> secondDeployment;
+      // Force both provisioners to encounter the same JVM lock before either can extract.
+      try (var out = new FileOutputStream(lockFile.toFile()); var lock = out.getChannel().lock()) {
+        firstDeployment = executor.submit(() -> {
+          first.deploy();
+          return first.isAvailable();
+        });
+        secondDeployment = executor.submit(() -> {
+          second.deploy();
+          return second.isAvailable();
+        });
+        await().untilAsserted(() ->
+          assertThat(logTester.logs(Level.DEBUG))
+            .filteredOn(message -> message.startsWith("Lock taken, waiting"))
+            .hasSize(2)
+        );
+      }
+      assertThat(firstDeployment.get()).isTrue();
+      assertThat(secondDeployment.get()).isTrue();
+    }
+    assertThat(first.binary()).hasContent("node-binary-v1");
+    assertThat(logTester.logs(Level.DEBUG))
+      .filteredOn(message -> message.startsWith("Extracting embedded node"))
+      .hasSize(1);
   }
 
   @Test
