@@ -120,11 +120,12 @@ function isDeprecatedReference(node: TSESTree.Identifier, services: RequiredPars
   if (declarations?.length === 1) {
     return true;
   }
-  // A symbol combines tags from all overloads. An untagged implementation also counts.
+  // A callback exposes only the overload signatures, not the implementation.
+  const isCallback = call.type === 'CallExpression' && call.arguments.includes(reference);
   const signatures = services.getTypeAtLocation(node).getCallSignatures();
   return (
     signatures.length > 0 &&
-    signatures.length === declarations?.length &&
+    (isCallback || signatures.length === declarations?.length) &&
     signatures.every(signature => signature.getJsDocTags().some(isDeprecated))
   );
 }

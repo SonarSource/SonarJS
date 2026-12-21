@@ -40,3 +40,13 @@ function callableReturns(flag: boolean) {
   if (flag) return replaceMatch;
   return () => 42;
 }
+
+/** @deprecated */
+function allDeprecated(value: string): string;
+/** @deprecated */
+function allDeprecated(value: number): number;
+function allDeprecated(value: string | number) {
+  return value;
+}
+const deprecatedResults = [1, 2, 3].map(allDeprecated); // All exposed overloads are deprecated.
+const mixedResults = [1, 2, 3].map(old); // Mixed overloads

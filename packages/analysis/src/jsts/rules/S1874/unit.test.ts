@@ -45,7 +45,16 @@ class Example {
   method() {}
 }
 new Example().method();
-missing();`;
+missing();
+/** @deprecated */
+function allDeprecated(value: string): string;
+/** @deprecated */
+function allDeprecated(value: number): number;
+function allDeprecated(value: string | number) {
+  return value;
+}
+[1, 2, 3].map(allDeprecated); // All exposed overloads are deprecated.
+[1, 2, 3].map(old); // Mixed overloads`;
   const filename = path.join(import.meta.dirname, 'test.ts');
   const host = ts.createCompilerHost({});
   const readFile = host.readFile;
@@ -70,6 +79,6 @@ missing();`;
   assert.equal(messages[0]?.message, "'old' is deprecated.");
   assert.deepEqual(
     messages.map(message => message.line),
-    [6, 13, 17, 22],
+    [6, 13, 17, 22, 31],
   );
 });

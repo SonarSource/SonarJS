@@ -184,3 +184,5 @@ function allDeprecated(a: number | string): number | string {
 allDeprecated('yolo'); // Noncompliant {{The signature '(a: string): string' of 'allDeprecated' is deprecated.}}
 allDeprecated(42); // Noncompliant {{The signature '(a: number): number' of 'allDeprecated' is deprecated.}}
 allDeprecated; // OK
+[1, 2, 3].map(allDeprecated); // Noncompliant {{'allDeprecated' is deprecated.}}
+[1, 2, 3].map(someDeprecated); // Noncompliant {{'someDeprecated' is deprecated.}}
