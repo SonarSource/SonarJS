@@ -36,6 +36,10 @@ describe('S2966', () => {
       valid: [],
       invalid: [
         size,
+        "function widen(x?: string) { return x!.length ?? 'missing'; } widen('abc').toFixed();",
+        "function rename(user?: { profile: { name: string } }) { user!.profile.name = 'Ada'; }",
+        'function increment(user?: { profile: { count: number } }) { user!.profile.count++; }',
+        'class Example { value?: string; run() { if (this.value === undefined) this.value!.trim(); } }',
         'function run(fn?: () => number): number { return fn!(); }',
         'function first(xs?: string[]): string { return xs![0]; }',
         'function inferred(x?: string) { const n = x!.length; return n.toFixed(); }',
@@ -64,6 +68,10 @@ describe('S2966', () => {
     tester.run('S2966 with a quick fix', rule, {
       valid: [],
       invalid: [
+        [
+          'class C { value?: string; run() { this.value!.trim(); } }',
+          'class C { value?: string; run() { this.value?.trim(); } }',
+        ],
         [
           'function optional(x?: string): number | undefined { return x!.length; }',
           'function optional(x?: string): number | undefined { return x?.length; }',

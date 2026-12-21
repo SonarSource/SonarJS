@@ -93,13 +93,19 @@ function acceptsUndefined(node: ts.NonNullExpression, checker: ts.TypeChecker): 
     parent = result.parent;
   }
 
-  if (
-    ts.isExpressionStatement(parent) ||
-    (ts.isBinaryExpression(parent) &&
-      parent.left === result &&
-      parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
-  ) {
+  if (ts.isExpressionStatement(parent)) {
     return true;
+  }
+  if (
+    ts.isBinaryExpression(parent) &&
+    parent.left === result &&
+    parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+  ) {
+    // Optional chaining can make a previously unreachable fallback widen the result.
+    return checker.isTypeAssignableTo(
+      checker.getTypeAtLocation(parent.right),
+      checker.getTypeAtLocation(parent),
+    );
   }
 
   // An inferred result can be used later where undefined is not accepted.
@@ -117,6 +123,22 @@ function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expr
   while (receiver.type === 'MemberExpression') {
     receiver = receiver.object;
   }
+  if (receiver.type === 'ThisExpression') {
+    // ESLint does not record this as a variable reference.
+    const source = context.sourceCode;
+    const scope = source.getScope(receiver).variableScope;
+    const start = receiver.range[0];
+    return source.getTokens(scope.block).some(token => {
+      if (token.value !== 'this' || token.range[0] >= start) {
+        return false;
+      }
+      const node = source.getNodeByRangeIndex(token.range[0]) as TSESTree.Node | null;
+      return (
+        node?.type === 'ThisExpression' &&
+        !!findFirstMatchingLocalAncestor(node, ancestor => isGuardOrWrite(ancestor, node))
+      );
+    });
+  }
   if (receiver.type !== 'Identifier') {
     return false;
   }
@@ -133,7 +155,10 @@ function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expr
   });
 }
 
-function isGuardOrWrite(ancestor: TSESTree.Node, id: TSESTree.Identifier): boolean {
+function isGuardOrWrite(
+  ancestor: TSESTree.Node,
+  id: TSESTree.Identifier | TSESTree.ThisExpression,
+): boolean {
   const containsReference = (node: TSESTree.Node | null) =>
     !!node && node.range[0] <= id.range[0] && id.range[1] <= node.range[1];
   switch (ancestor.type) {
