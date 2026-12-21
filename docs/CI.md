@@ -268,9 +268,11 @@ mvn -pl sonar-plugin/sonar-javascript-plugin-zip -am -DskipTests install
 mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false verify
 ```
 
-The connected-mode test serves the selected resources on a local fake SonarQube Server.
-It checks that Core downloads the version file and runtime archive once and that SonarJS
-starts the bridge from a fresh runtime cache.
+The connected-mode tests serve the Node.js runtime and bridge archives on a local fake
+SonarQube Server. The combined test starts with empty caches and restarts the backend
+with the same storage. It checks both paths and modification times, the reported issue
+and one request per resource across both analyses. After each plugin load, the test
+simulates loss of the host executable so Core leaves `sonar.nodejs.executable` unset.
 
 Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`. In CI,
 `SONARSOURCE_QA=true` activates the existing Maven copy step, which uses the inherited project

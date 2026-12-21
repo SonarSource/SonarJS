@@ -58,8 +58,17 @@ and `node.min.version=22.12.0`.
    [Support check](../sonar-plugin/bridge/src/main/java/org/sonar/plugins/javascript/bridge/NodeDeprecationWarning.java)
 
 SonarLint Core passes the selected executable to SonarJS through `sonar.nodejs.executable`. The IDE
-uses the compatibility metadata in the SonarJS JAR it loads. To check an analyzer build in VS Code,
-install the JAR and bridge bundle from the same build.
+uses the compatibility metadata in the SonarJS JAR it loads. An explicit Node.js executable
+does not change how SonarJS selects the bridge.
+
+For ZIP installations, the scanner or SonarLint Core downloads and extracts `bridge.tar.gz`
+on demand. SonarJS starts the bridge from the returned directory. The cache belongs to the host.
+Analysis files and custom rules stay outside it. IDE clients can stop passing
+`sonar.js.internal.bundlePath` when they use the ZIP with this resource.
+
+For older IDEs without resource support, install the JAR and the extracted bridge from the
+same build. The standalone parser and light SQAA extract the bridge from the JAR.
+
 [Analysis settings](https://github.com/SonarSource/sonarlint-core/blob/master/backend/analysis-engine/src/main/java/org/sonarsource/sonarlint/core/analysis/api/AnalysisSchedulerConfiguration.java) ·
 [VS Code test procedure](vscode-sonarlint-master-build.md)
 
@@ -415,6 +424,10 @@ Explicit RSPEC refresh
 - copies the packaged bridge tarball into the bridge module output
 - unpacks embedded Node runtimes for plugin packaging
 
+`prepare-package`
+
+- copies the bridge archive from the plugin JAR to the ZIP resources as `bridge.tar.gz`
+
 `prepare-package`, `package` with `-Psbom`
 
 - generates the Maven and production npm CycloneDX BOMs
@@ -428,7 +441,7 @@ Explicit RSPEC refresh
 - run unit tests
 - assemble plugin artifacts: a single `sonar-javascript-plugin-<version>.jar` (scanner code
   and the bridge, no embedded Node.js runtime) plus a `sonar-javascript-plugin-zip-<version>.zip`
-  containing that jar under `plugin/` and the per-platform Node.js runtime binaries under
+  containing that JAR under `plugin/`, the bridge under `resources/bridge.tar.gz` and the Node.js runtimes under
   `resources/<platform>/...`, built by the `sonar-javascript-plugin-zip` module (`sonar-plugin-zip` packaging)
 - run packaging checks (jar and zip size enforcement)
 - install artifacts in the local Maven repository

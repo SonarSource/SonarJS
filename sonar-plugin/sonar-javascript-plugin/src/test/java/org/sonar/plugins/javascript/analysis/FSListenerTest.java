@@ -20,15 +20,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.nio.file.Path;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.sonar.api.batch.fs.InputFile;
-import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.javascript.TypeScriptLanguage;
 import org.sonar.plugins.javascript.sonarlint.FSListenerImpl;
@@ -51,17 +50,22 @@ class FSListenerTest {
 
   @ParameterizedTest
   @EnumSource(ModuleFileEvent.Type.class)
-  void testResolvesTsConfigsOnProjectFileChanges(ModuleFileEvent.Type operationType) {
+  void should_drain_each_changed_path_once_per_module(ModuleFileEvent.Type operationType) {
+    var otherModule = new FSListenerImpl();
     var file = prepareFile("file.ts");
     var fileEvent = mock(ModuleFileEvent.class);
     when(fileEvent.getTarget()).thenReturn(file);
     when(fileEvent.getType()).thenReturn(operationType);
     fsListener.process(fileEvent);
+    fsListener.process(fileEvent);
+    otherModule.process(fileEvent);
 
-    assertThat(fsListener.listFSEvents()).containsExactly(
-      Map.entry(file.absolutePath(), fileEvent.getType().toString())
-    );
-    assertThat(fsListener.listFSEvents()).isEmpty();
+    assertThat(fsListener.drainChangedPaths()).containsExactly(file.absolutePath());
+    assertThat(fsListener.drainChangedPaths()).isEmpty();
+    assertThat(otherModule.drainChangedPaths()).containsExactly(file.absolutePath());
+
+    fsListener.process(fileEvent);
+    assertThat(fsListener.drainChangedPaths()).containsExactly(file.absolutePath());
   }
 
   private InputFile prepareFile(String filename) {
