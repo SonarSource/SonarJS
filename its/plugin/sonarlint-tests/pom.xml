@@ -12,8 +12,6 @@
   <name>JavaScript :: IT :: Plugin :: SonarLint Tests</name>
 
   <properties>
-    <!-- SonarLint Core master build with ResourceFetcher support (SLCORE-2802 and SLCORE-2806). -->
-    <sonarlint.plugin.api.version>12.6.0.88691</sonarlint.plugin.api.version>
     <surefire.argLine>-server</surefire.argLine>
     <!-- sonar scanner properties -->
     <sonar.sources/>
@@ -74,6 +72,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
+          <environmentVariables>
+            <SONAR_USER_HOME>${project.build.directory}/sonar-home</SONAR_USER_HOME>
+          </environmentVariables>
         </configuration>
       </plugin>
       <plugin>
