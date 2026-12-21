@@ -22,6 +22,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestSonarRuntime;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +56,6 @@ import org.sonarsource.sonarlint.core.analysis.container.analysis.filesystem.Son
 import org.sonarsource.sonarlint.core.analysis.sonarapi.DefaultSensorContext;
 import org.sonarsource.sonarlint.core.analysis.sonarapi.DefaultSonarLintIssue;
 import org.sonarsource.sonarlint.core.commons.progress.ProgressMonitor;
-import org.sonarsource.sonarlint.core.plugin.commons.sonarapi.SonarLintRuntimeImpl;
 
 class QuickFixSupportTest {
 
@@ -86,10 +86,10 @@ class QuickFixSupportTest {
     );
   }
 
-  JsTsContext<DefaultSensorContext> createContext(Version version) {
+  JsTsContext<DefaultSensorContext> createContext() {
     var settings = new MapSettings();
     var fs = new DefaultFileSystem(baseDir);
-    var runtime = new SonarLintRuntimeImpl(Version.create(8, 9), version, 1L);
+    var runtime = TestSonarRuntime.forSonarLint(Version.create(14, 3));
     sensorStorage = mock(SensorStorage.class);
     return new JsTsContext<DefaultSensorContext>(
       new DefaultSensorContext(
@@ -108,7 +108,7 @@ class QuickFixSupportTest {
 
   @Test
   void test() {
-    var context = createContext(Version.create(6, 3));
+    var context = createContext();
 
     var response = ProjectAnalysisFileResult.newBuilder()
       .addIssues(issueWithQuickFix())
@@ -170,7 +170,7 @@ class QuickFixSupportTest {
 
   @Test
   void test_incomplete_quick_fix_location() {
-    var context = createContext(Version.create(6, 3));
+    var context = createContext();
     var response = ProjectAnalysisFileResult.newBuilder()
       .addIssues(issueWithQuickFix(IssueLocation.getDefaultInstance()))
       .setMetrics(Metrics.getDefaultInstance())
@@ -184,23 +184,8 @@ class QuickFixSupportTest {
   }
 
   @Test
-  void test_old_version() {
-    var context = createContext(Version.create(6, 2));
-    var response = ProjectAnalysisFileResult.newBuilder()
-      .addIssues(issueWithQuickFix())
-      .setMetrics(Metrics.getDefaultInstance())
-      .build();
-
-    var issueCaptor = ArgumentCaptor.forClass(DefaultSonarLintIssue.class);
-    doNothing().when(sensorStorage).store(issueCaptor.capture());
-    analysisProcessor.processResponse(context, checks, inputFile, response);
-
-    assertThat(issueCaptor.getValue().quickFixes()).isEmpty();
-  }
-
-  @Test
   void test_null() {
-    var context = createContext(Version.create(6, 3));
+    var context = createContext();
     var issue = Issue.newBuilder()
       .setLine(1)
       .setColumn(1)
