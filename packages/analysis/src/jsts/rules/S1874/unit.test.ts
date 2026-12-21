@@ -51,7 +51,9 @@ missing();`;
   const readFile = host.readFile;
   host.readFile = file => (path.normalize(file) === filename ? code : readFile(file));
   const program = ts.createProgram([filename], {}, host);
-  Reflect.deleteProperty(program.getTypeChecker(), 'getSuggestionDiagnostics');
+  const checker = program.getTypeChecker();
+  assert.ok(Reflect.deleteProperty(checker, 'getSuggestionDiagnostics'));
+  assert.equal('getSuggestionDiagnostics' in program.getTypeChecker(), false);
   const messages = new Linter({ cwd: import.meta.dirname }).verify(
     code,
     [
@@ -64,6 +66,8 @@ missing();`;
     ],
     { filename },
   );
+  // Classic diagnostics include the overload signature in this message.
+  assert.equal(messages[0]?.message, "'old' is deprecated.");
   assert.deepEqual(
     messages.map(message => message.line),
     [6, 13, 17, 22],
