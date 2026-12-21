@@ -16,13 +16,12 @@
  */
 package com.sonar.javascript.it.plugin.sonarlint.tests;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.BackendCapability.FULL_SYNCHRONIZATION;
 import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.BackendCapability.PROJECT_SYNCHRONIZATION;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,21 +40,20 @@ import org.sonarsource.sonarlint.core.rpc.protocol.client.issue.RaisedIssueDto;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.ClientFileDto;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.Language;
 import org.sonarsource.sonarlint.core.rpc.protocol.common.TextRangeDto;
-import org.sonarsource.sonarlint.core.storage.StorageService;
 import org.sonarsource.sonarlint.core.test.utils.SonarLintBackendFixture;
 import org.sonarsource.sonarlint.core.test.utils.SonarLintTestRpcServer;
 import org.sonarsource.sonarlint.core.test.utils.junit5.SonarLintTest;
 import org.sonarsource.sonarlint.core.test.utils.junit5.SonarLintTestHarness;
 import org.sonarsource.sonarlint.core.test.utils.plugins.Plugin;
+import org.sonarsource.sonarlint.core.test.utils.server.ServerFixture.AbstractServerBuilder.ServerPluginBuilder;
 import org.sonarsource.sonarlint.core.test.utils.server.ServerFixture.Server;
 
 class SonarLintIntegrationTest {
 
   private static final String CONFIG_SCOPE_ID = "CONFIG_SCOPE_ID";
-  private static final String BRIDGE_ARCHIVE = "bridge.tar.gz";
   private static final String CONNECTION_ID = "connection";
+  private static final String PROJECT_KEY = "project";
   private static final String PLUGIN_KEY = "javascript";
-  private static final String PLUGIN_HASH = "javascript-hash";
   private SonarLintBackendFixture.FakeSonarLintRpcClient client;
   private SonarLintTestRpcServer backend;
 
@@ -325,69 +323,33 @@ class SonarLintIntegrationTest {
     try (var jar = new JarFile(TestUtils.JAVASCRIPT_PLUGIN_LOCATION.toFile())) {
       bytes = jar.getInputStream(jar.getJarEntry("sonarjs-1.0.0.tgz")).readAllBytes();
     }
-    var server = harness
-      .newFakeSonarQubeServer("2025.1")
-      .withProject("project", project ->
-        project.withBranch("main").withFile("foo.ts").withQualityProfile("ts-profile")
-      )
-      .withQualityProfile("ts-profile", profile ->
-        profile.withLanguage("ts").withActiveRule("typescript:S3923", rule -> rule)
-      )
-      .withPlugin(PLUGIN_KEY, plugin ->
-        plugin
-          .withJarPath(TestUtils.JAVASCRIPT_PLUGIN_LOCATION)
-          .withHash(PLUGIN_HASH)
-          .withStaticResource(BRIDGE_ARCHIVE, bytes)
-      )
-      .start();
+    var archive = "bridge.tar.gz";
+    var server = startServer(harness, plugin -> plugin.withStaticResource(archive, bytes));
 
-    var script = analyzeWithBridge(harness, baseDir, file, storage, server);
+    var script = analyzeWithBridge(harness, server, storage, file);
     var modified = Files.getLastModifiedTime(script);
     harness.shutdown(backend);
-    var afterRestart = analyzeWithBridge(harness, baseDir, file, storage, server);
+    var afterRestart = analyzeWithBridge(harness, server, storage, file);
     assertThat(afterRestart).isEqualTo(script);
     assertThat(Files.getLastModifiedTime(afterRestart)).isEqualTo(modified);
     server
       .getMockServer()
-      .verify(1, getRequestedFor(urlPathEqualTo("/static/" + PLUGIN_KEY + "/" + BRIDGE_ARCHIVE)));
+      .verify(
+        1,
+        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/" + PLUGIN_KEY + "/" + archive))
+      );
   }
 
   private Path analyzeWithBridge(
     SonarLintTestHarness harness,
-    Path baseDir,
-    ClientFileDto file,
+    Server server,
     Path storage,
-    Server server
+    ClientFileDto file
   ) {
-    client = harness.newFakeClient().withInitialFs(CONFIG_SCOPE_ID, baseDir, List.of(file)).build();
-    var builder = harness
-      .newBackend()
-      .withStorageRoot(storage.resolve("storage"))
-      .withExtraEnabledLanguagesInConnectedMode(Language.TS)
-      .withSonarQubeConnection(CONNECTION_ID, server);
-    if (backend == null) {
-      builder.withStorage(CONNECTION_ID, store ->
-        store.withPlugin(PLUGIN_KEY, TestUtils.JAVASCRIPT_PLUGIN_LOCATION, PLUGIN_HASH)
-      );
-    }
-    backend = builder
-      .withBoundConfigScope(CONFIG_SCOPE_ID, CONNECTION_ID, "project")
-      .withBackendCapability(FULL_SYNCHRONIZATION, PROJECT_SYNCHRONIZATION)
-      .start(client);
-
-    var connection = backend
-      .getApplicationContext()
-      .getBean(StorageService.class)
-      .connection(CONNECTION_ID);
-    // Core synchronizes the resource list in the background.
-    var plugins = await()
-      .atMost(20, TimeUnit.SECONDS)
-      .until(
-        connection.plugins()::getStoredPluginsByKey,
-        stored ->
-          stored.containsKey(PLUGIN_KEY) && !stored.get(PLUGIN_KEY).getStaticResources().isEmpty()
-      );
-    var hash = plugins.get(PLUGIN_KEY).getStaticResources().getFirst().hash();
+    initConnected(harness, server, storage, file);
+    var connection = backend.getIssueStorageService().connection(CONNECTION_ID);
+    var plugin = connection.plugins().getStoredPluginsByKey().get(PLUGIN_KEY);
+    var hash = plugin.getStaticResources().getFirst().hash();
     var cached = connection.staticResources().extractionDirectory(hash);
     triggerAnalysisByFileOpened(file);
     assertResults(results ->
@@ -431,6 +393,46 @@ class SonarLintIntegrationTest {
     backend
       .getFileService()
       .didUpdateFileSystem(new DidUpdateFileSystemParams(List.of(), List.of(fileDTO), List.of()));
+  }
+
+  private static Server startServer(
+    SonarLintTestHarness harness,
+    Consumer<ServerPluginBuilder> resources
+  ) {
+    return harness
+      .newFakeSonarQubeServer("2025.1")
+      .withProject(PROJECT_KEY, project ->
+        project.withBranch("main").withFile("foo.ts").withQualityProfile("ts-profile")
+      )
+      .withQualityProfile("ts-profile", profile ->
+        profile.withLanguage("ts").withActiveRule("typescript:S3923", rule -> rule)
+      )
+      .withPlugin(PLUGIN_KEY, plugin -> {
+        resources.accept(plugin);
+        return plugin.withJarPath(TestUtils.JAVASCRIPT_PLUGIN_LOCATION);
+      })
+      .start();
+  }
+
+  private void initConnected(
+    SonarLintTestHarness harness,
+    Server server,
+    Path storage,
+    ClientFileDto file
+  ) {
+    client = harness
+      .newFakeClient()
+      .withInitialFs(CONFIG_SCOPE_ID, file.getFsPath().getParent(), List.of(file))
+      .build();
+    backend = harness
+      .newBackend()
+      .withStorageRoot(storage.resolve("storage"))
+      .withExtraEnabledLanguagesInConnectedMode(Language.TS)
+      .withSonarQubeConnection(CONNECTION_ID, server)
+      .withBoundConfigScope(CONFIG_SCOPE_ID, CONNECTION_ID, PROJECT_KEY)
+      .withBackendCapability(FULL_SYNCHRONIZATION, PROJECT_SYNCHRONIZATION)
+      .start(client);
+    client.waitForSynchronization();
   }
 
   private void initWithFiles(
