@@ -5,13 +5,15 @@
     "test": "node index.test.js"
   },
   "devDependencies": {
-    "eslint-plugin-sonarjs": "file:../../lib/eslint-plugin-sonarjs-0.0.0-SNAPSHOT.tgz",
+    "@typescript-eslint/parser": "8.76.0",
+    "@typescript/native": "npm:typescript@7.1.1-rc",
     "cross-spawn": "7.0.6",
     "eslint": "^10",
-    "typescript": "^5",
-    "typescript-eslint": "^8",
-    "@typescript-eslint/parser": "^8",
+    "eslint-plugin-sonarjs": "file:../../lib/eslint-plugin-sonarjs-0.0.0-SNAPSHOT.tgz",
     "svelte": "^5",
-    "svelte-eslint-parser": "^1"
+    "svelte-eslint-parser": "^1",
+    "tsrs": "7.1.0-rc.4",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
   }
 }

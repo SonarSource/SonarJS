@@ -23,11 +23,15 @@ import {
   getTypeScriptDiagnosticLocation,
 } from '../helpers/parser-services.js';
 import type ts from 'typescript';
+import { rules } from '../external/typescript-eslint/index.js';
 import * as meta from './generated-meta.js';
+
+const noDeprecated = rules['no-deprecated'];
 
 export const rule: Rule.RuleModule = {
   meta: generateMeta(meta, {
     messages: {
+      ...noDeprecated.meta?.messages,
       deprecation: '{{deprecation}}',
     },
   }),
@@ -36,14 +40,19 @@ export const rule: Rule.RuleModule = {
     if (!isRequiredParserServices(services)) {
       return {};
     }
+    const checker = services.program.getTypeChecker();
+    // Native typescript-eslint backends do not expose the classic checker's private API.
+    if (
+      !('getSuggestionDiagnostics' in checker) ||
+      typeof checker.getSuggestionDiagnostics !== 'function'
+    ) {
+      return noDeprecated.create(context);
+    }
+    const getDiagnostics = checker.getSuggestionDiagnostics.bind(checker);
     return {
       Program: () => {
-        const program = services.program;
-        const checker = program.getTypeChecker();
-        const sourceFile = program.getSourceFile(context.filename);
-        const diagnostics: ts.DiagnosticWithLocation[] =
-          // @ts-ignore: TypeChecker#getSuggestionDiagnostics is not publicly exposed
-          checker.getSuggestionDiagnostics(sourceFile);
+        const sourceFile = services.program.getSourceFile(context.filename);
+        const diagnostics: ts.DiagnosticWithLocation[] = getDiagnostics(sourceFile);
         for (const diagnostic of diagnostics) {
           if (diagnostic.reportsDeprecated === true) {
             const sourceCode = context.sourceCode;
