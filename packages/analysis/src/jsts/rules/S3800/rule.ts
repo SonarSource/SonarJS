@@ -158,14 +158,11 @@ function prettyPrint(type: ts.Type, checker: ts.TypeChecker): string {
       .filter((val, i, arr) => distinct(val, i, arr))
       .join(delimiter);
   }
-  const typeNode = checker.typeToTypeNode(type, undefined, undefined);
-  if (typeNode !== undefined) {
-    if (ts.isFunctionTypeNode(typeNode)) {
-      return 'function';
-    }
-    if (ts.isArrayTypeNode(typeNode) || isTypedArray(type, checker)) {
-      return 'array';
-    }
+  if (type.getCallSignatures().length > 0) {
+    return 'function';
+  }
+  if (checker.isArrayType(type) || isTypedArray(type, checker)) {
+    return 'array';
   }
   if (isObjectLikeType(type)) {
     return 'object';

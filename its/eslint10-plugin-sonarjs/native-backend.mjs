@@ -44,3 +44,11 @@ assert.deepStrictEqual(
   result.messages.filter(m => m.ruleId === 'sonarjs/deprecation').map(m => m.line),
   [7, 11, 18],
 );
+assert.deepStrictEqual(
+  result.messages.filter(m => m.ruleId === 'sonarjs/no-ignored-return').map(m => m.line),
+  [25],
+);
+assert.deepStrictEqual(
+  result.messages.filter(m => m.ruleId === 'sonarjs/function-return-type').map(m => m.line),
+  [27],
+);

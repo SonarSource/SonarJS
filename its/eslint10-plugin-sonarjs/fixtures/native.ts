@@ -16,3 +16,17 @@ declare function obsolete(value: string): string;
 /** @deprecated */
 declare function obsolete(value: number): number;
 const callback = obsolete;
+
+interface Replacer {
+  (match: string): string;
+}
+declare const replaceMatch: Replacer;
+'abc'.replace(/ab/, replaceMatch);
+'abc'.replace(/ab/, 'x');
+
+function mixedReturn(flag: boolean) {
+  if (flag) {
+    return new Error();
+  }
+  return 42;
+}
