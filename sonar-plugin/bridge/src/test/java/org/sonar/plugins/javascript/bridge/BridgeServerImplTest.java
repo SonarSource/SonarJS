@@ -35,6 +35,7 @@ import static org.slf4j.event.Level.DEBUG;
 import static org.slf4j.event.Level.ERROR;
 import static org.slf4j.event.Level.INFO;
 import static org.slf4j.event.Level.WARN;
+import static org.sonar.plugins.javascript.nodejs.NodeCommandBuilderImpl.MAX_OLD_SPACE_SIZE_PROPERTY;
 import static org.sonar.plugins.javascript.nodejs.NodeCommandBuilderImpl.NODE_EXECUTABLE_PROPERTY;
 import static org.sonar.plugins.javascript.nodejs.NodeCommandBuilderImpl.NODE_FORCE_HOST_PROPERTY;
 import static org.sonar.plugins.javascript.nodejs.NodeCommandBuilderImpl.SKIP_NODE_PROVISIONING_PROPERTY;
@@ -68,6 +69,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
+import org.sonar.api.SonarProduct;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.scanner.ResourceFetcher;
@@ -439,7 +441,7 @@ class BridgeServerImplTest {
       "Node.js command to start the bridge server was not built yet."
     );
 
-    context.setSettings(new MapSettings().setProperty("sonar.javascript.node.maxspace", 2048));
+    context.setSettings(new MapSettings().setProperty(MAX_OLD_SPACE_SIZE_PROPERTY, 2048));
     BridgeServerConfig serverConfigForMaxSpace = BridgeServerConfig.fromSensorContext(context);
     bridgeServer.startServer(serverConfigForMaxSpace);
 
@@ -672,15 +674,24 @@ class BridgeServerImplTest {
   }
 
   @Test
-  void should_throw_special_exception_when_failed_start_server_before() {
-    bridgeServer = createBridgeServer("throw.js", SHORT_STARTUP_TIMEOUT_SECONDS);
+  void should_retry_after_node_exits_during_startup() throws Exception {
+    var bundle = spy(new TestBundle("throw.js"));
+    bridgeServer = spy(createBridgeServer(SHORT_STARTUP_TIMEOUT_SECONDS, bundle));
+
+    doReturn(0L).when(bridgeServer).nanoTime();
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig))
       .isInstanceOf(NodeCommandException.class)
       .hasMessage("The Node.js process exited with code 1 during bridge startup");
 
+    doReturn(testBundle.startServerScript()).when(bundle).startServerScript();
+    doReturn(TimeUnit.SECONDS.toNanos(59)).when(bridgeServer).nanoTime();
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig)).isInstanceOf(
       ServerAlreadyFailedException.class
     );
+
+    doReturn(TimeUnit.SECONDS.toNanos(61)).when(bridgeServer).nanoTime();
+    bridgeServer.startServerLazily(serverConfig);
+    assertThat(analyzeSingleFile(bridgeServer, createInputFile(), true).issues()).hasSize(1);
   }
 
   @Test
@@ -693,6 +704,40 @@ class BridgeServerImplTest {
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig)).isInstanceOf(
       ServerAlreadyFailedException.class
     );
+  }
+
+  @Test
+  void should_retry_failed_first_startup_after_each_delay() throws Exception {
+    bridgeServer = spy(createBridgeServer(START_SERVER_SCRIPT));
+    var settings = new MapSettings()
+      .setProperty(NODE_EXECUTABLE_PROPERTY, "missing-node")
+      .setProperty(MAX_OLD_SPACE_SIZE_PROPERTY, 1024);
+    var config = new BridgeServerConfig(
+      settings.asConfig(),
+      serverConfig.workDirAbsolutePath(),
+      SonarProduct.SONARLINT
+    );
+
+    doReturn(0L).when(bridgeServer).nanoTime();
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("Provided Node.js executable file does not exist.");
+
+    doReturn(TimeUnit.SECONDS.toNanos(61)).when(bridgeServer).nanoTime();
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config)).isInstanceOf(
+      NodeCommandException.class
+    );
+
+    settings.removeProperty(NODE_EXECUTABLE_PROPERTY);
+    settings.removeProperty(MAX_OLD_SPACE_SIZE_PROPERTY);
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config)).isInstanceOf(
+      ServerAlreadyFailedException.class
+    );
+
+    doReturn(TimeUnit.SECONDS.toNanos(122)).when(bridgeServer).nanoTime();
+    bridgeServer.startServerLazily(config);
+    assertThat(bridgeServer.getCommandInfo()).doesNotContain("--max-old-space-size");
+    assertThat(analyzeSingleFile(bridgeServer, createInputFile(), true).issues()).hasSize(1);
   }
 
   @Test

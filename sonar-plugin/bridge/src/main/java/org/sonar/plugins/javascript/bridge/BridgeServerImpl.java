@@ -74,11 +74,9 @@ public class BridgeServerImpl implements BridgeServer {
   // An externally managed Node.js process should already be running. Do not wait for the full
   // analyzer startup timeout when its port is unavailable (for example after a worker OOM).
   private static final int EXTERNAL_NODE_CONNECTION_TIMEOUT_SECONDS = 5;
-  private static final int TIME_AFTER_FAILURE_TO_RESTART_MS = 60 * 1000;
+  private static final long RESTART_DELAY_NANOS = TimeUnit.SECONDS.toNanos(60);
   private static final int MAX_INBOUND_GRPC_MESSAGE_SIZE = Integer.MAX_VALUE;
   private static final int STREAM_CANCELLATION_POLL_INTERVAL_MS = 100;
-  // internal property to set "--max-old-space-size" for Node process running this server
-  private static final String MAX_OLD_SPACE_SIZE_PROPERTY = "sonar.javascript.node.maxspace";
   private static final String DEBUG_MEMORY = "sonar.javascript.node.debugMemory";
   public static final String SONARLINT_BUNDLE_PATH = "sonar.js.internal.bundlePath";
   /**
@@ -109,7 +107,7 @@ public class BridgeServerImpl implements BridgeServer {
   private final NodeDeprecationWarning deprecationWarning;
   private final TempFolder tempFolder;
   private final EmbeddedNode embeddedNode;
-  private Long latestOKIsAliveTimestamp;
+  private Long restartDelayStartNanos;
   private ManagedChannel channel;
   private StreamObserver<LeaseRequest> leaseObserver;
   private volatile boolean leaseTerminated;
@@ -165,7 +163,7 @@ public class BridgeServerImpl implements BridgeServer {
 
   void serverHasStarted() {
     status = Status.STARTED;
-    latestOKIsAliveTimestamp = System.currentTimeMillis();
+    restartDelayStartNanos = nanoTime();
   }
 
   int getTimeoutSeconds() {
@@ -246,7 +244,7 @@ public class BridgeServerImpl implements BridgeServer {
       startLease();
       return !leaseTerminated;
     }
-    latestOKIsAliveTimestamp = System.currentTimeMillis();
+    restartDelayStartNanos = nanoTime();
     return true;
   }
 
@@ -276,7 +274,7 @@ public class BridgeServerImpl implements BridgeServer {
           state = channel.getState(false);
         }
       }
-      latestOKIsAliveTimestamp = System.currentTimeMillis();
+      restartDelayStartNanos = nanoTime();
       return true;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -296,13 +294,13 @@ public class BridgeServerImpl implements BridgeServer {
     var debugMemory = config.getBoolean(DEBUG_MEMORY).orElse(false);
     var nodeTimeout = config.getInt(NODE_TIMEOUT_PROPERTY).orElse(DEFAULT_NODE_SHUTDOWN_TIMEOUT_MS);
 
-    nodeCommandBuilder
+    return nodeCommandBuilder
       .outputConsumer(outputConsumer)
       .errorConsumer(LOG::error)
       .embeddedNode(embeddedNode)
       .pathResolver(bundle)
       .minNodeVersion(NodeDeprecationWarning.MIN_SUPPORTED_NODE_VERSION)
-      .configuration(serverConfig.config())
+      .configuration(config)
       .script(scriptFile.getAbsolutePath())
       .scriptArgs(
         String.valueOf(port),
@@ -310,14 +308,8 @@ public class BridgeServerImpl implements BridgeServer {
         String.valueOf(debugMemory),
         String.valueOf(nodeTimeout)
       )
-      .env(getEnv());
-
-    serverConfig
-      .config()
-      .getInt(MAX_OLD_SPACE_SIZE_PROPERTY)
-      .ifPresent(nodeCommandBuilder::maxOldSpaceSize);
-
-    return nodeCommandBuilder.build();
+      .env(getEnv())
+      .build();
   }
 
   private static Map<String, String> getEnv() {
@@ -454,6 +446,7 @@ public class BridgeServerImpl implements BridgeServer {
       startServer(serverConfig);
     } catch (NodeCommandException e) {
       status = Status.FAILED;
+      restartDelayStartNanos = nanoTime();
       throw e;
     }
   }
@@ -631,7 +624,7 @@ public class BridgeServerImpl implements BridgeServer {
       state == ConnectivityState.READY &&
       (!ownsNodeProcess || (leaseObserver != null && !leaseTerminated));
     if (result) {
-      latestOKIsAliveTimestamp = System.currentTimeMillis();
+      restartDelayStartNanos = nanoTime();
     }
     return result;
   }
@@ -641,10 +634,13 @@ public class BridgeServerImpl implements BridgeServer {
     return nodeAlreadyRunningPort() != 0;
   }
 
+  long nanoTime() {
+    return System.nanoTime();
+  }
+
   private boolean shouldRestartFailedServer() {
     return (
-      latestOKIsAliveTimestamp != null &&
-      System.currentTimeMillis() - latestOKIsAliveTimestamp > TIME_AFTER_FAILURE_TO_RESTART_MS
+      restartDelayStartNanos != null && nanoTime() - restartDelayStartNanos > RESTART_DELAY_NANOS
     );
   }
 
