@@ -89,7 +89,7 @@ class QuickFixSupportTest {
   JsTsContext<DefaultSensorContext> createContext() {
     var settings = new MapSettings();
     var fs = new DefaultFileSystem(baseDir);
-    var runtime = TestSonarRuntime.forSonarLint(Version.create(13, 6));
+    var runtime = TestSonarRuntime.forSonarLint(Version.create(14, 3));
     sensorStorage = mock(SensorStorage.class);
     return new JsTsContext<DefaultSensorContext>(
       new DefaultSensorContext(
