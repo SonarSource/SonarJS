@@ -312,6 +312,31 @@ class SonarLintIntegrationTest {
   }
 
   @SonarLintTest
+  void should_use_the_bundled_bridge_when_the_download_fails(
+    SonarLintTestHarness harness,
+    @TempDir Path baseDir,
+    @TempDir Path storage
+  ) {
+    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
+    var server = startServer(harness, plugin ->
+      plugin.withStaticResource("bridge.tar.gz", resource -> resource.withEmptyResponse())
+    );
+    initConnected(harness, server, storage, file);
+
+    triggerAnalysisByFileOpened(file);
+
+    assertResults(results ->
+      assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
+    );
+    server
+      .getMockServer()
+      .verify(
+        WireMock.getRequestedFor(WireMock.urlPathEqualTo("/static/javascript/bridge.tar.gz"))
+      );
+    assertThat(client.getLogMessages()).contains("Cannot fetch the bridge. Using the plugin JAR.");
+  }
+
+  @SonarLintTest
   void should_reuse_the_cached_bridge_after_restart(
     SonarLintTestHarness harness,
     @TempDir Path baseDir,

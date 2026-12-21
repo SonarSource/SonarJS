@@ -20,7 +20,6 @@ import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
@@ -70,7 +69,7 @@ public class BundleImpl implements Bundle {
       } catch (IllegalArgumentException e) {
         // Older IDEs supply a placeholder fetcher and may provide an extracted bridge instead.
         LOG.debug("Bridge resource unavailable: {}", e.getMessage());
-      } catch (IllegalStateException | UncheckedIOException e) {
+      } catch (RuntimeException e) {
         // Use this analyzer's own bridge if the cache or download fails.
         LOG.debug("Cannot fetch the bridge. Using the plugin JAR.", e);
         return extractFromJar(tempFolder);
@@ -83,11 +82,12 @@ public class BundleImpl implements Bundle {
   private Path extractFromJar(TempFolder tempFolder) throws IOException {
     var directory = tempFolder.newDir("bridge-bundle").toPath();
     LOG.debug("Deploying the bridge server into {}", directory);
-    InputStream bundle = getClass().getResourceAsStream("/sonarjs-1.0.0.tgz");
-    if (bundle == null) {
-      throw new IllegalStateException("The bridge server was not found in the plugin jar");
+    try (InputStream bundle = getClass().getResourceAsStream("/sonarjs-1.0.0.tgz")) {
+      if (bundle == null) {
+        throw new IllegalStateException("The bridge server was not found in the plugin jar");
+      }
+      BundleUtils.extractFromClasspath(bundle, directory);
     }
-    BundleUtils.extractFromClasspath(bundle, directory);
     return directory;
   }
 
