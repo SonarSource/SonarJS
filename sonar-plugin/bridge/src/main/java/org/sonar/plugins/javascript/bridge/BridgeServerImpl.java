@@ -110,7 +110,7 @@ public class BridgeServerImpl implements BridgeServer {
   private final NodeDeprecationWarning deprecationWarning;
   private final Path temporaryDeployLocation;
   private final EmbeddedNode embeddedNode;
-  private Long latestOKIsAliveTimestamp;
+  private Long restartDelayStartMs;
   private ManagedChannel channel;
   private StreamObserver<LeaseRequest> leaseObserver;
   private volatile boolean leaseTerminated;
@@ -166,7 +166,7 @@ public class BridgeServerImpl implements BridgeServer {
 
   void serverHasStarted() {
     status = Status.STARTED;
-    latestOKIsAliveTimestamp = System.currentTimeMillis();
+    restartDelayStartMs = currentTimeMillis();
   }
 
   int getTimeoutSeconds() {
@@ -257,7 +257,7 @@ public class BridgeServerImpl implements BridgeServer {
       startLease();
       return !leaseTerminated;
     }
-    latestOKIsAliveTimestamp = System.currentTimeMillis();
+    restartDelayStartMs = currentTimeMillis();
     return true;
   }
 
@@ -287,7 +287,7 @@ public class BridgeServerImpl implements BridgeServer {
           state = channel.getState(false);
         }
       }
-      latestOKIsAliveTimestamp = System.currentTimeMillis();
+      restartDelayStartMs = currentTimeMillis();
       return true;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -465,6 +465,7 @@ public class BridgeServerImpl implements BridgeServer {
       startServer(serverConfig);
     } catch (NodeCommandException e) {
       status = Status.FAILED;
+      restartDelayStartMs = currentTimeMillis();
       throw e;
     }
   }
@@ -642,7 +643,7 @@ public class BridgeServerImpl implements BridgeServer {
       state == ConnectivityState.READY &&
       (!ownsNodeProcess || (leaseObserver != null && !leaseTerminated));
     if (result) {
-      latestOKIsAliveTimestamp = System.currentTimeMillis();
+      restartDelayStartMs = currentTimeMillis();
     }
     return result;
   }
@@ -652,10 +653,14 @@ public class BridgeServerImpl implements BridgeServer {
     return nodeAlreadyRunningPort() != 0;
   }
 
+  long currentTimeMillis() {
+    return System.currentTimeMillis();
+  }
+
   private boolean shouldRestartFailedServer() {
     return (
-      latestOKIsAliveTimestamp != null &&
-      System.currentTimeMillis() - latestOKIsAliveTimestamp > TIME_AFTER_FAILURE_TO_RESTART_MS
+      restartDelayStartMs != null &&
+      currentTimeMillis() - restartDelayStartMs > TIME_AFTER_FAILURE_TO_RESTART_MS
     );
   }
 

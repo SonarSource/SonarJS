@@ -68,6 +68,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
+import org.sonar.api.SonarProduct;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.api.utils.TempFolder;
@@ -691,6 +692,36 @@ class BridgeServerImplTest {
     assertThatThrownBy(() -> bridgeServer.startServerLazily(serverConfig)).isInstanceOf(
       ServerAlreadyFailedException.class
     );
+  }
+
+  @Test
+  void should_retry_failed_first_startup_after_each_delay() throws Exception {
+    bridgeServer = spy(createBridgeServer(START_SERVER_SCRIPT));
+    var settings = new MapSettings().setProperty(NODE_EXECUTABLE_PROPERTY, "missing-node");
+    var config = new BridgeServerConfig(
+      settings.asConfig(),
+      serverConfig.workDirAbsolutePath(),
+      SonarProduct.SONARLINT
+    );
+
+    doReturn(0L).when(bridgeServer).currentTimeMillis();
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config))
+      .isInstanceOf(NodeCommandException.class)
+      .hasMessage("Provided Node.js executable file does not exist.");
+
+    doReturn(61_000L).when(bridgeServer).currentTimeMillis();
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config)).isInstanceOf(
+      NodeCommandException.class
+    );
+
+    settings.removeProperty(NODE_EXECUTABLE_PROPERTY);
+    assertThatThrownBy(() -> bridgeServer.startServerLazily(config)).isInstanceOf(
+      ServerAlreadyFailedException.class
+    );
+
+    doReturn(122_000L).when(bridgeServer).currentTimeMillis();
+    bridgeServer.startServerLazily(config);
+    assertThat(analyzeSingleFile(bridgeServer, createInputFile(), true).issues()).hasSize(1);
   }
 
   @Test
