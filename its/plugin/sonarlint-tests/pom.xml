@@ -26,6 +26,18 @@
   and declaring it here also leaks its embedded gRPC transport jars into Surefire's parent classloader.
   -->
   <dependencies>
+    <!-- Reuse Node.js platform detection without bringing the bridge's gRPC or Sonar API dependencies into Core. -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>bridge</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <!-- Prefer SonarLint's Jackson dependencies over the older versions brought by WireMock. -->
     <dependency>
       <groupId>org.sonarsource.sonarlint.core</groupId>
@@ -72,6 +84,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
+          <environmentVariables>
+            <SONAR_USER_HOME>${project.build.directory}/sonar-home</SONAR_USER_HOME>
+          </environmentVariables>
         </configuration>
       </plugin>
       <plugin>
@@ -132,6 +147,28 @@
                     </artifactItem>
                   </artifactItems>
                   <outputDirectory>../../../sonar-plugin/sonar-javascript-plugin/target</outputDirectory>
+                  <overWriteReleases>true</overWriteReleases>
+                  <overWriteSnapshots>true</overWriteSnapshots>
+                </configuration>
+              </execution>
+              <execution>
+                <id>unpack-plugin-resources</id>
+                <phase>generate-test-resources</phase>
+                <goals>
+                  <goal>unpack</goal>
+                </goals>
+                <configuration>
+                  <artifactItems>
+                    <artifactItem>
+                      <groupId>${project.groupId}</groupId>
+                      <artifactId>sonar-javascript-plugin-zip</artifactId>
+                      <version>${project.version}</version>
+                      <type>zip</type>
+                      <overWrite>true</overWrite>
+                      <includes>resources/**</includes>
+                      <outputDirectory>${project.build.directory}/sonar-javascript-plugin</outputDirectory>
+                    </artifactItem>
+                  </artifactItems>
                   <overWriteReleases>true</overWriteReleases>
                   <overWriteSnapshots>true</overWriteSnapshots>
                 </configuration>

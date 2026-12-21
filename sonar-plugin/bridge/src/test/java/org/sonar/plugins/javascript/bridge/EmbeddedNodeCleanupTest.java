@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,7 +42,7 @@ class EmbeddedNodeCleanupTest {
     var processWrapper = mock(ProcessWrapper.class);
     when(processWrapper.startProcess(any(), any(), any(), any())).thenReturn(mock(Process.class));
     when(processWrapper.waitFor(any(), anyLong(), any())).thenReturn(true);
-    when(processWrapper.exitValue(any())).thenReturn(1);
+    when(processWrapper.exitValue(any())).thenReturn(0, 1);
 
     var env = mock(Environment.class);
     when(env.getOsName()).thenReturn("Linux");
@@ -78,10 +79,13 @@ class EmbeddedNodeCleanupTest {
     Files.copy(versionResource, runtimeVersion);
 
     embeddedNode.deploy();
+    assertThat(embeddedNode.isAvailable()).isTrue();
+
+    embeddedNode.deploy();
 
     assertThat(embeddedNode.isAvailable()).isFalse();
     assertThat(Files.exists(runtimeBinary)).isFalse();
     assertThat(Files.exists(runtimeVersion)).isFalse();
-    verify(processWrapper).startProcess(any(), any(), any(), any());
+    verify(processWrapper, times(2)).startProcess(any(), any(), any(), any());
   }
 }

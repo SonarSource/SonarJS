@@ -15,6 +15,9 @@
 "desktop:app/src/lib/diff-parser.ts": [
 271
 ],
+"desktop:app/src/lib/drag-and-drop-manager.ts": [
+86
+],
 "desktop:app/src/lib/git/for-each-ref.ts": [
 27
 ],
@@ -24,6 +27,12 @@
 "desktop:app/src/lib/git/reflog.ts": [
 45,
 116
+],
+"desktop:app/src/lib/git/reorder.ts": [
+84
+],
+"desktop:app/src/lib/git/rev-list.ts": [
+172
 ],
 "desktop:app/src/lib/http.ts": [
 38,
@@ -55,8 +64,12 @@
 ],
 "desktop:app/src/lib/menu-update.ts": [
 181,
+217,
 318,
 332
+],
+"desktop:app/src/lib/multi-commit-operation.ts": [
+46
 ],
 "desktop:app/src/lib/oauth.ts": [
 45
@@ -66,6 +79,9 @@
 ],
 "desktop:app/src/lib/progress/lfs.ts": [
 55
+],
+"desktop:app/src/lib/repository-matching.ts": [
+144
 ],
 "desktop:app/src/lib/stats/stats-store.ts": [
 638,
@@ -81,17 +97,23 @@
 165
 ],
 "desktop:app/src/lib/stores/app-store.ts": [
+1288,
 1755,
-2060,
+2021,
+2336,
+2361,
+2397,
+2659,
 2863,
 4764,
-5702,
 5801,
 6122,
+6294,
 6469,
 6571,
 6575,
 6968,
+6981,
 7017
 ],
 "desktop:app/src/lib/stores/git-store.ts": [
@@ -110,10 +132,14 @@
 "desktop:app/src/lib/stores/helpers/create-tutorial-repository.ts": [
 44
 ],
+"desktop:app/src/lib/stores/helpers/tutorial-assessor.ts": [
+120
+],
 "desktop:app/src/lib/stores/issues-store.ts": [
 54
 ],
 "desktop:app/src/lib/stores/sign-in-store.ts": [
+307,
 340,
 359,
 368,
@@ -204,13 +230,10 @@
 "desktop:app/src/ui/create-tag/create-tag-dialog.tsx": [
 124
 ],
-"desktop:app/src/ui/diff/side-by-side-diff.tsx": [
-773,
-855
-],
 "desktop:app/src/ui/diff/text-diff.tsx": [
 499,
 729,
+1302,
 1310
 ],
 "desktop:app/src/ui/dispatcher/dispatcher.ts": [
@@ -219,7 +242,8 @@
 1136,
 2961,
 3082,
-3551
+3551,
+3795
 ],
 "desktop:app/src/ui/dispatcher/error-handlers.ts": [
 556
@@ -246,7 +270,8 @@
 49
 ],
 "desktop:app/src/ui/multi-commit-operation/choose-branch/rebase-choose-branch-dialog.tsx": [
-20
+20,
+57
 ],
 "desktop:app/src/ui/repository-settings/repository-settings.tsx": [
 150

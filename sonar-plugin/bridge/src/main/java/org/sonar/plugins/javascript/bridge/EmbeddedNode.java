@@ -23,14 +23,19 @@ import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 import static org.sonar.plugins.javascript.bridge.EmbeddedNode.Platform.UNSUPPORTED;
 
 import java.io.BufferedInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import javax.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.plugins.javascript.nodejs.NodeVersion;
@@ -44,7 +49,8 @@ public abstract class EmbeddedNode {
 
   public static final String VERSION_FILENAME = "version.txt";
   private static final Path DEPLOY_LOCATION = Path.of("js", "node-runtime");
-  private static final long EXTRACTION_LOCK_WAIT_TIME_MILLIS = 10000;
+  private static final long EXTRACTION_LOCK_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
+  private static final long EXTRACTION_LOCK_RETRY_MILLIS = 100;
   private static final Logger LOG = LoggerFactory.getLogger(EmbeddedNode.class);
   private final Path deployLocation;
   private final Platform platform;
@@ -141,6 +147,7 @@ public abstract class EmbeddedNode {
    * @throws IOException
    */
   public void deploy() throws IOException {
+    isAvailable = false;
     LOG.info("Detected os: {} arch: {}. Platform: {}", env.getOsName(), env.getOsArch(), platform);
     if (platform == UNSUPPORTED) {
       LOG.debug(
@@ -274,38 +281,51 @@ public abstract class EmbeddedNode {
     InputStream archive
   ) throws IOException {
     try (
-      var fos = new FileOutputStream(targetLockFile.toString());
-      var channel = fos.getChannel()
+      var channel = FileChannel.open(
+        targetLockFile,
+        StandardOpenOption.CREATE,
+        StandardOpenOption.WRITE
+      );
+      var lock = acquireExtractionLock(channel)
     ) {
-      var lock = channel.tryLock();
-      if (lock != null) {
-        try {
-          LOG.debug("Lock acquired for extraction");
-          if (isUpToDate(targetRuntime, targetVersion, version)) {
-            LOG.debug("Skipping node extraction. Another process already installed it.");
-          } else {
-            extract(archive, targetRuntime);
-            Files.writeString(targetVersion, version);
-          }
-        } finally {
-          lock.release();
-        }
+      LOG.debug("Lock acquired for extraction");
+      if (isUpToDate(targetRuntime, targetVersion, version)) {
+        LOG.debug("Skipping node extraction. Another process already installed it.");
       } else {
-        waitForOtherProcess();
+        extract(archive, targetRuntime);
+        Files.writeString(targetVersion, version);
       }
     }
   }
 
-  private static void waitForOtherProcess() {
+  private static FileLock acquireExtractionLock(FileChannel channel) throws IOException {
+    var start = System.nanoTime();
+    var lock = tryLock(channel);
+    if (lock == null) {
+      LOG.debug("Lock taken, waiting for Node.js extraction.");
+    }
+    while (lock == null) {
+      if (System.nanoTime() - start >= EXTRACTION_LOCK_TIMEOUT_NANOS) {
+        throw new IOException("Timed out waiting for the Node.js extraction lock");
+      }
+      try {
+        Thread.sleep(EXTRACTION_LOCK_RETRY_MILLIS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException("Interrupted while waiting for the Node.js extraction lock", e);
+      }
+      lock = tryLock(channel);
+    }
+    return lock;
+  }
+
+  @Nullable
+  private static FileLock tryLock(FileChannel channel) throws IOException {
     try {
-      LOG.debug(
-        "Lock taken, waiting {}ms for other process to extract node runtime.",
-        EXTRACTION_LOCK_WAIT_TIME_MILLIS
-      );
-      Thread.sleep(EXTRACTION_LOCK_WAIT_TIME_MILLIS);
-    } catch (InterruptedException e) {
-      LOG.warn("Interrupted while waiting for another process to extract the node runtime.");
-      Thread.currentThread().interrupt();
+      return channel.tryLock();
+    } catch (OverlappingFileLockException e) {
+      // Another analysis in this JVM holds the lock. Other JVMs cause tryLock() to return null.
+      return null;
     }
   }
 

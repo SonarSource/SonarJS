@@ -16,6 +16,8 @@
  */
 package org.sonar.plugins.javascript.bridge;
 
+import static org.sonarsource.api.sonarlint.SonarLintSide.INSTANCE;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -23,11 +25,13 @@ import javax.annotation.Nullable;
 import org.sonar.api.scanner.ResourceFetcher;
 import org.sonar.api.scanner.ScannerSide;
 import org.sonar.plugins.javascript.nodejs.ProcessWrapper;
+import org.sonarsource.api.sonarlint.SonarLintSide;
 
 /**
- * Scanner-side embedded Node.js runtime: fetched on demand through {@link ResourceFetcher}
+ * The scanner and IDE fetch the embedded Node.js runtime on demand through {@link ResourceFetcher}.
  */
 @ScannerSide
+@SonarLintSide(lifespan = INSTANCE)
 public class ScannerEmbeddedNode extends EmbeddedNode {
 
   static final String PLUGIN_KEY = "javascript";

@@ -16,6 +16,7 @@
  */
 package com.sonar.javascript.it.plugin.sonarlint.tests;
 
+import static org.apache.commons.io.FileUtils.deleteDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.BackendCapability.FULL_SYNCHRONIZATION;
@@ -23,6 +24,7 @@ import static org.sonarsource.sonarlint.core.rpc.protocol.backend.initialize.Bac
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -32,6 +34,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.jar.JarFile;
 import org.junit.jupiter.api.io.TempDir;
+import org.sonar.plugins.javascript.bridge.NodeRuntimeResources;
+import org.sonarsource.sonarlint.core.rpc.protocol.backend.analysis.DidChangeClientNodeJsPathParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidCloseFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidOpenFileParams;
 import org.sonarsource.sonarlint.core.rpc.protocol.backend.file.DidUpdateFileSystemParams;
@@ -87,6 +91,65 @@ class SonarLintIntegrationTest {
           s.matches("Using Node\\.js executable .* from property sonar\\.nodejs\\.executable\\.")
         )
     ).isTrue();
+  }
+
+  @SonarLintTest
+  void should_provision_node_in_connected_mode(
+    SonarLintTestHarness harness,
+    @TempDir Path baseDir,
+    @TempDir Path storage
+  ) throws IOException {
+    var home = Path.of("target/sonar-home").toAbsolutePath();
+    assertThat(Path.of(System.getenv("SONAR_USER_HOME"))).isEqualTo(home);
+    var runtime = home.resolve("js/node-runtime");
+    deleteDirectory(runtime.toFile());
+    var file = createFile(baseDir, "foo.ts", "x = true ? 42 : 42");
+    var server = startServer(harness, SonarLintIntegrationTest::addNodeResources);
+    initConnected(harness, server, storage, file);
+
+    // Core needs host Node.js to load SonarJS. Simulate losing that executable after loading
+    // so Core leaves sonar.nodejs.executable unset when it starts the analysis.
+    var node = backend
+      .getAnalysisService()
+      .didChangeClientNodeJsPath(
+        new DidChangeClientNodeJsPathParams(baseDir.resolve("missing-node"))
+      )
+      .join();
+    assertThat(node.getDetails()).isNull();
+    triggerAnalysisByFileOpened(file);
+
+    assertResults(results ->
+      assertThat(results).extracting(RaisedIssueDto::getRuleKey).containsExactly("typescript:S3923")
+    );
+    server
+      .getMockServer()
+      .verify(
+        1,
+        WireMock.getRequestedFor(WireMock.urlPathMatching("/static/javascript/[^/]+/version\\.txt"))
+      );
+    server
+      .getMockServer()
+      .verify(1, WireMock.getRequestedFor(WireMock.urlPathMatching("/static/javascript/.*\\.xz")));
+    assertThat(client.getLogMessages()).contains("Using embedded Node.js runtime.");
+    assertThat(client.getLogMessages()).anyMatch(message ->
+      message.startsWith("Using Node.js executable: '" + runtime)
+    );
+  }
+
+  private static void addNodeResources(ServerPluginBuilder plugin) {
+    var resources = Path.of("target/sonar-javascript-plugin/resources");
+    if (!Files.isDirectory(resources)) {
+      resources = Path.of(
+        "../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes"
+      );
+    }
+    try {
+      for (var path : NodeRuntimeResources.currentPlatformPaths()) {
+        plugin.withStaticResource(path, Files.readAllBytes(resources.resolve(path)));
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   @SonarLintTest
