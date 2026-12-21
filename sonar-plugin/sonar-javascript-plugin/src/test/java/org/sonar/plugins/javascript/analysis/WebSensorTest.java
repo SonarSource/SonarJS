@@ -54,6 +54,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
@@ -1126,6 +1127,23 @@ class WebSensorTest {
         .get(inputFile.absolutePath())
         .getFileContent()
     ).isEqualTo(inputFile.contents());
+  }
+
+  @Test
+  void should_send_all_changed_paths_on_sonarlint() {
+    setSonarLintRuntime(context);
+    var paths = Set.of(inputFile.absolutePath(), baseDir.resolve("tsconfig.json").toString());
+    var sensor = createSensor(
+      checks("S3923"),
+      new AnalysisConsumers(),
+      () -> paths,
+      new WebSensorModuleConfiguration()
+    );
+
+    var configuration = executeSensorAndCaptureHandler(sensor, context)
+      .getRequest()
+      .getConfiguration();
+    assertThat(configuration.getFsEventsList()).containsExactlyInAnyOrderElementsOf(paths);
   }
 
   @Test

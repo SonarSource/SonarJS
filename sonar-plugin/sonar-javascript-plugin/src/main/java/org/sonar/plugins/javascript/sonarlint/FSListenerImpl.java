@@ -16,8 +16,8 @@
  */
 package org.sonar.plugins.javascript.sonarlint;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonarsource.api.sonarlint.SonarLintSide;
@@ -29,19 +29,19 @@ public class FSListenerImpl implements FSListener, ModuleFileListener {
 
   private static final Logger LOG = LoggerFactory.getLogger(FSListenerImpl.class);
 
-  Map<String, String> changedFilesMap = new HashMap<>();
+  private Set<String> changedPaths = new HashSet<>();
 
-  public Map<String, String> listFSEvents() {
-    var result = new HashMap<>(changedFilesMap);
-    changedFilesMap.clear();
+  @Override
+  public synchronized Set<String> drainChangedPaths() {
+    var result = changedPaths;
+    changedPaths = new HashSet<>();
     return result;
   }
 
   @Override
-  public void process(ModuleFileEvent moduleFileEvent) {
-    var file = moduleFileEvent.getTarget();
-    var filename = file.absolutePath();
+  public synchronized void process(ModuleFileEvent moduleFileEvent) {
+    var filename = moduleFileEvent.getTarget().absolutePath();
     LOG.debug("Processing file event {} with event {}", filename, moduleFileEvent.getType());
-    changedFilesMap.put(filename, moduleFileEvent.getType().name());
+    changedPaths.add(filename);
   }
 }

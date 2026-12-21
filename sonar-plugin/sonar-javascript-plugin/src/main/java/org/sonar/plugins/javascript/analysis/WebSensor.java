@@ -498,7 +498,7 @@ public class WebSensor implements ProjectSensor {
         throw failure;
       }
       if (fsListener != null) {
-        configurationBuilder.clearFsEvents().addAllFsEvents(fsListener.listFSEvents().keySet());
+        configurationBuilder.clearFsEvents().addAllFsEvents(fsListener.drainChangedPaths());
       }
       configurationBuilder.clearRequestedMaxNodeModuleJsDepth();
       if (!handlerContext.isSonarLint()) {
