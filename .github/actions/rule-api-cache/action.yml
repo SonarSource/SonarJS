@@ -16,7 +16,7 @@ runs:
 
     # The RSPEC clone evolves independently of the SonarJS source tree.
     - name: Cache Rule API data
-      uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+      uses: SonarSource/gh-action_cache@v1
       with:
         backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
         import-github-cache: false

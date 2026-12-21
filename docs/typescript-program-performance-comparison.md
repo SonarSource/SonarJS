@@ -1,3 +1,8 @@
+---
+title: 'TypeScript Program Performance Comparison'
+description: 'A comparison of WatchProgram and SemanticDiagnosticsBuilderProgram for incremental TypeScript compilation.'
+---
+
 # TypeScript Program Performance Comparison
 
 A detailed comparison of WatchProgram vs SemanticDiagnosticsBuilderProgram for incremental TypeScript compilation.

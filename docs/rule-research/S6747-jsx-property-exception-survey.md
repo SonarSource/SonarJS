@@ -1,3 +1,8 @@
+---
+title: 'S6747 JSX property exception survey'
+description: 'A survey of the React libraries that make otherwise invalid JSX properties valid, for S6747 exceptions.'
+---
+
 # S6747 JSX property exception survey
 
 Goal: identify popular React ecosystem libraries that make otherwise invalid JSX properties valid, then decide whether S6747 can safely detect them by dependency, runtime import, or another narrow signal.

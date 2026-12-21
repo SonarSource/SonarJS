@@ -14,6 +14,7 @@
  * You should have received a copy of the Sonar Source-Available License
  * along with this program; if not, see https://sonarsource.com/license/ssal/
  */
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { FileSystemSet } from './common/filesystem.js';
 import type { AnalyzableFiles, ProjectAnalysisOutput } from './projectAnalysis.js';
 import { analyzeFile } from './analyzeFile.js';
@@ -211,6 +212,9 @@ async function analyzeFilesFromDiscoveredPrograms(
       programSelection,
       incrementalResultsChannel,
     );
+    // V8 keeps WeakRef targets alive until the end of the current job. Yield between
+    // programs so it can collect unused SourceFiles even when all reads are synchronous.
+    await yieldToEventLoop();
   }
 
   if (jsTsConfigFields.createTSProgramForOrphanFiles) {
@@ -329,6 +333,7 @@ async function analyzeFilesFromEntryPoint(
       ? withOverriddenLib(mergedBaseline, lib, baseDir)
       : createProgramOptionsFromJson({ ...defaultCompilerOptions, lib }, groupRootNames, baseDir);
     await runProgram(programOptions, groupRootNames, label);
+    await yieldToEventLoop();
   }
 }
 
@@ -510,6 +515,7 @@ async function analyzeFilesFromProgramSelection(
         targetEsYear ?? undefined,
       );
     }
+    await yieldToEventLoop();
   }
 }
 

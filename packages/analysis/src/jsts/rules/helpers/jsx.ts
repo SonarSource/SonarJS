@@ -17,7 +17,11 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import type estree from 'estree';
 import type { JSXAttribute } from 'estree-jsx';
-import { getStaticExpressionValue, unwrapTypeScriptExpression } from './ast.js';
+import {
+  getStaticExpressionValue,
+  isTypeScriptExpressionWrapper,
+  unwrapTypeScriptExpression,
+} from './ast.js';
 
 type ArrayElement = NonNullable<TSESTree.ArrayExpression['elements'][number]>;
 
@@ -59,7 +63,7 @@ function flattenJsxShortCircuitNodes(
  * Checks whether a JSX element has a matching descendant in a rendered child position.
  *
  * This follows JSX children, expressions, conditionals, arrays, TypeScript wrappers, and
- * map/flatMap callbacks. It deliberately excludes JSX attributes, non-rendering callbacks,
+ * callbacks passed to map, flatMap, or Array.from. It excludes JSX attributes, non-rendering callbacks,
  * and bare function children.
  */
 export function someRenderedJsxDescendant(
@@ -106,7 +110,9 @@ function renderedChildPositions(node: TSESTree.Node): TSESTree.Node[] {
     case 'ChainExpression':
       return [node.expression];
     case 'CallExpression':
-      return isRenderingArrayMappingCall(node) ? node.arguments.filter(isRenderingCallback) : [];
+      return node.arguments.filter(
+        arg => isRenderingCallback(arg) && isArgumentOfRenderingCall(arg),
+      );
     case 'ArrowFunctionExpression':
     case 'FunctionExpression':
       // Only a function that something invokes renders; a bare `{() => <B />}` does not.
@@ -185,25 +191,68 @@ function isRenderingCallback(
   return node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression';
 }
 
-// True when `node` is the callback of a rendered `.map()`/`.flatMap()` call, e.g. `items.map(item => <a>...</a>)`.
+// True when a mapping call renders the callback's result in the caller's scope.
 export function isArgumentOfRenderingCall(
   node: TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression,
 ): boolean {
   const parent = node.parent;
+  if (
+    parent?.type !== 'CallExpression' ||
+    parent.callee.type !== 'MemberExpression' ||
+    parent.callee.computed ||
+    parent.callee.property.type !== 'Identifier'
+  ) {
+    return false;
+  }
+
+  const { object, property } = parent.callee;
+  if (property.name === 'from') {
+    return (
+      object.type === 'Identifier' &&
+      object.name === 'Array' &&
+      parent.arguments[0]?.type !== 'SpreadElement' &&
+      parent.arguments[1] === node &&
+      canRenderArrayResult(parent)
+    );
+  }
   return (
-    parent?.type === 'CallExpression' &&
-    parent.arguments.includes(node) &&
-    isRenderingArrayMappingCall(parent)
+    (property.name === 'map' || property.name === 'flatMap') && parent.arguments.includes(node)
   );
 }
 
-function isRenderingArrayMappingCall(node: TSESTree.CallExpression): boolean {
-  return (
-    node.callee.type === 'MemberExpression' &&
-    !node.callee.computed &&
-    node.callee.property.type === 'Identifier' &&
-    (node.callee.property.name === 'map' || node.callee.property.name === 'flatMap')
-  );
+// Follow the array result through expressions that can pass its elements to the caller.
+function canRenderArrayResult(node: TSESTree.Node): boolean {
+  while (node.parent) {
+    const parent: TSESTree.Node = node.parent;
+    switch (parent.type) {
+      case 'JSXExpressionContainer':
+        return parent.parent.type === 'JSXElement' || parent.parent.type === 'JSXFragment';
+      case 'ReturnStatement':
+        return parent.argument === node;
+      case 'ArrowFunctionExpression':
+        return parent.body === node;
+      case 'ConditionalExpression':
+      case 'LogicalExpression':
+        if (!exclusiveBranchesOf(parent).includes(node)) {
+          return false;
+        }
+        break;
+      case 'SpreadElement':
+        if (parent.parent.type !== 'ArrayExpression') {
+          return false;
+        }
+        break;
+      case 'ArrayExpression':
+      case 'ChainExpression':
+        break;
+      default:
+        if (!isTypeScriptExpressionWrapper(parent) || parent.expression !== node) {
+          return false;
+        }
+    }
+    node = parent;
+  }
+  return false;
 }
 
 /**

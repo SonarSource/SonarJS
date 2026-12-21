@@ -1,3 +1,8 @@
+---
+title: 'Virtual Filesystem for Testing'
+description: 'How to replace Node.js filesystem calls with in-memory filesystems in unit tests.'
+---
+
 # Virtual Filesystem for Testing
 
 This document describes approaches to intercept Node.js filesystem calls for unit testing, enabling tests to run against in-memory filesystems instead of real disk fixtures.

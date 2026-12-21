@@ -1,10 +1,15 @@
+---
+title: 'SonarJS Build'
+description: 'How to build SonarJS locally, the Node.js compatibility rules and the RSPEC rule data workflow.'
+---
+
 # SonarJS Build
 
 For the GitHub Actions pipeline, cache design, artifacts, job graph, and external CI integrations, see [CI.md](CI.md).
 
 ## Default workflow
 
-Run `npm ci` first on a fresh checkout, and again after any `package.json` or lockfile change.
+Run `mise install` first on a fresh checkout. It installs the tools of [`mise.toml`](../mise.toml) and the npm packages. Run `mise run deps` again after any `package.json` or lockfile change. Run `mise run doctor` to check the setup.
 
 Use `mvn install` for normal development after Node dependencies are installed.
 This reuses the tracked rule metadata already present in the checkout unless an explicit RSPEC refresh is requested.
@@ -18,7 +23,7 @@ assets from scratch. If that clean rebuild should also pick up the latest RSPEC 
 
 The root [`package.json`](../package.json) field `engines.node` defines the Node.js versions
 that SonarJS supports for analysis. Use one `^major.minor.patch` range per supported major,
-in ascending order, separated by ` || ` (one space on each side; the sync script and CI split on
+in ascending order, separated by `||` (one space on each side; the sync script and CI split on
 this exact string). The bridge uses the first entry as its overall minimum. GitHub Actions uses
 each entry as a version to install.
 

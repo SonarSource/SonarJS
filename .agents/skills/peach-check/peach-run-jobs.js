@@ -176,7 +176,7 @@ function defaultExecFileSync(command, args, options = {}) {
 
 export async function main(argv = process.argv.slice(2), runtime = {}) {
   if (argv.length < 1 || argv.length > 2) {
-    throw new Error('Usage: node .claude/skills/peach-check/peach-run-jobs.js <run-id> [output-dir]');
+    throw new Error('Usage: node .agents/skills/peach-check/peach-run-jobs.js <run-id> [output-dir]');
   }
 
   const [runId, outputDir] = argv;

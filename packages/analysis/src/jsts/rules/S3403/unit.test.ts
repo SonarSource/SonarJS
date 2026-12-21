@@ -20,6 +20,10 @@ import {
   RuleTester,
 } from '../../../../tests/jsts/tools/testers/rule-tester.js';
 import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Linter } from 'eslint';
+import parser from '@typescript-eslint/parser';
+import ts from 'typescript';
 import path from 'node:path';
 
 describe('S3403', () => {
@@ -300,5 +304,160 @@ describe('S3403', () => {
         ],
       },
     );
+
+    const strictTester = new RuleTester({ parserOptions: { project: strictProject } });
+    strictTester.run('Strict comparisons with unions', rule, {
+      valid: [
+        `function isSentBy(sentBy: number | null, user: { id: number } | null) {
+          return sentBy === user?.id;
+        }`,
+        `function compare(a: string | { id: number }, b: number | { id: number; name: string }) {
+          return a !== b;
+        }`,
+        `function compare<T>(a: T | null, b: number) { return a === b; }`,
+        `function compare<T, K extends keyof T>(a: T[K] | null, b: number) { return a !== b; }`,
+        `function compare(a: { id: number | null }, b: { id: number | undefined }) {
+          return a === b;
+        }`,
+        `function compare(a: (number | null)[], b: (number | undefined)[]) { return a !== b; }`,
+        `function compare(a: [number | null], b: [number | undefined]) { return a === b; }`,
+        `function compare(a: () => number | null, b: () => number | undefined) { return a !== b; }`,
+        `function compare(a: Promise<number | null>, b: Promise<number | undefined>) {
+          return a === b;
+        }`,
+      ].map(code => ({ code })),
+      invalid: [
+        {
+          code: `function same(a: { id: number }, b: { id: string }) {
+            // @ts-ignore
+            return a === b;
+          }`,
+          errors: 1,
+        },
+        {
+          code: `function different(a: { id: number }, b: { id: string }) {
+            // @ts-expect-error These types are disjoint.
+            // S3403 should still report this comparison.
+
+            return a !== b;
+          }`,
+          errors: 1,
+        },
+        {
+          code: `function compare(a: number | null, b: string | undefined) {
+            return [a === b, a !== b];
+          }`,
+          errors: 2,
+        },
+        {
+          code: `function compare<T extends number>(a: T | null, b: string | undefined) {
+            return a !== b;
+          }`,
+          errors: 1,
+        },
+        {
+          code: `function compare(
+            a: { id: number | null },
+            b: { id: number | undefined },
+            c: { id: string | undefined },
+          ) {
+            return a === b || a === c;
+          }`,
+          errors: 1,
+        },
+      ],
+    });
   });
+
+  for (const { name, options, code, expected, checked } of [
+    {
+      name: 'noCheck',
+      options: { noCheck: true },
+      checked: false,
+      code: `function compare<T, K extends keyof T>(a: T | null, b: T[K] | null, n: number) {
+        return a === n || b === n;
+      }
+      function arrays(a: (number | null)[], b: (number | undefined)[], c: string[]) {
+        const same = a === b;
+        return same || a !== c;
+      }
+      function objects(a: { id: number | null }, b: { id: number | undefined }, c: { id: string }) {
+        const different = a !== b;
+        return different || a === c;
+      }
+      function constrained<T extends number>(a: T | null, b: string | undefined) {
+        return a === b;
+      }
+      function promises(a: Promise<number | null>, b: Promise<number | undefined>) {
+        return a === b;
+      }
+      function callbacks(a: () => number | null, b: () => number | undefined, c: () => string) {
+        const different = a !== b;
+        return different || a === c;
+      }
+      type Left = { next: Left; id: number | null };
+      type Right = { next: Right; id: number | undefined };
+      type Other = { next: Other; id: string | undefined };
+      function recursive(a: Left, b: Right, c: Other) {
+        const same = a === b;
+        return same || a === c;
+      }
+      type A = { next: B; id: number };
+      type B = { back: A };
+      type C = { next: D; id: string };
+      type D = { back: C };
+      function mutuallyRecursive(a: A | B, b: C | D) { return a === b; }`,
+      expected: [6, 10, 13, 20, 27, 33],
+    },
+    ...['', '// @ts-check', '// @ts-nocheck'].map(directive => ({
+      name: directive || 'unchecked JavaScript',
+      options: { allowJs: true, checkJs: directive === '// @ts-nocheck' ? true : undefined },
+      checked: directive === '// @ts-check',
+      code: `${directive}
+      /** @param {(number|null)[]} a @param {(number|undefined)[]} b @param {string[]} c */
+      function arrays(a, b, c) {
+        const same = a === b;
+        return same || a !== c;
+      }
+      /** @param {{id: number}} a @param {{id: string}} b */
+      function objects(a, b) { return a === b; }
+      /**
+       * @param {{ user: { id: number | null } }} a
+       * @param {{ user: { id: number | undefined } }} b
+       */
+      function same(a, b) { return a === b; }
+      const shared = { user: { id: 1 } };
+      same(shared, shared);
+      /** @param {{user: {id: number}}} a @param {{user: {id: string}}} b */
+      function different(a, b) { return a !== b; }`,
+      expected: [5, 8, 17],
+    })),
+  ]) {
+    it(`checks overlapping and disjoint types with ${name}`, t => {
+      const filename = path.join(import.meta.dirname, 'allowJs' in options ? 'test.js' : 'test.ts');
+      const compilerOptions = { strict: true, types: [], ...options };
+      const host = ts.createCompilerHost(compilerOptions);
+      const readFile = host.readFile;
+      host.readFile = file => (path.normalize(file) === filename ? code : readFile(file));
+      const program = ts.createProgram([filename], compilerOptions, host);
+      const diagnostics = t.mock.method(program, 'getSemanticDiagnostics');
+      const messages = new Linter({ cwd: import.meta.dirname }).verify(
+        code,
+        [
+          {
+            files: ['**/*.ts', '**/*.js'],
+            languageOptions: { parser, parserOptions: { programs: [program] } },
+            plugins: { sonarjs: { rules: { S3403: rule } } },
+            rules: { 'sonarjs/S3403': 'error' },
+          },
+        ],
+        { filename },
+      );
+      assert.equal(diagnostics.mock.callCount(), checked ? 1 : 0);
+      assert.deepEqual(
+        messages.map(m => m.line),
+        expected,
+      );
+    });
+  }
 });

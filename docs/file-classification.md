@@ -1,3 +1,8 @@
+---
+title: 'File Classification for Rule Selection'
+description: 'How rules decide if a file is test, vendor or generated code.'
+---
+
 # File Classification for Rule Selection
 
 This guideline is for contributors creating or changing SonarJS rules. It covers all file

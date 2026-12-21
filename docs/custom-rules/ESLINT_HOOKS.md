@@ -1,3 +1,8 @@
+---
+title: 'EslintHook API (Recommended)'
+description: 'How to write custom rules with the EslintHook API.'
+---
+
 # EslintHook API (Recommended)
 
 This document describes the recommended approach for creating custom rules that integrate with SonarJS analysis using the `EslintHook` interface.

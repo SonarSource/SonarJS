@@ -40,11 +40,11 @@ jobs:
       contents: read
     outputs:
       node-matrix: ${{ steps.generate-matrix.outputs.matrix }}
+      sqaa-node-version: ${{ steps.generate-matrix.outputs.sqaa-node-version }}
       js-files-hash: ${{ steps.compute-js-hash.outputs.hash }}
       maven-hash: ${{ steps.compute-maven-hash.outputs.hash }}
       npm-hash: ${{ steps.compute-npm-hash.outputs.hash }}
       cache-month: ${{ steps.cache-month.outputs.month }}
-      is-default-branch: ${{ github.ref_name == github.event.repository.default_branch }}
     steps:
       - &checkout
         name: Checkout source code
@@ -63,10 +63,20 @@ jobs:
 
           echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
           echo "Generated Node.js version matrix from package.json: $MATRIX"
+
+          # The SQAA replay tests of PRAnalysisTest run in one job only: the Node.js 24 entry, the major version of the
+          # SQAA analyzer image. Fail when the supported versions no longer have exactly one, so the tests cannot stop
+          # running unnoticed.
+          SQAA_NODE_VERSIONS=$(jq -c '[.["node-version"][] | select(startswith("24."))]' <<< "$MATRIX")
+          if [ "$(jq 'length' <<< "$SQAA_NODE_VERSIONS")" -ne 1 ]; then
+            echo "::error::Expected exactly one Node.js 24 entry for the SQAA replay tests, got $SQAA_NODE_VERSIONS"
+            exit 1
+          fi
+          echo "sqaa-node-version=$(jq -r '.[0]' <<< "$SQAA_NODE_VERSIONS")" >> $GITHUB_OUTPUT
       - name: Compute JS test hash for skip caching
         id: compute-js-hash
         run: |
-          HASH=$(find .github/workflows/build.yml mise.toml packages patches sonar-plugin/javascript-checks/src/main/resources/org/sonar/l10n/javascript/rules sonar-plugin/css/src/test/resources/default-stylesheet-suffixes.json tools typings .nycrc package.json package-lock.json server.mjs -type f 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          HASH=$(find .github/workflows/build.yml mise.toml .mise packages patches sonar-plugin/javascript-checks/src/main/resources/org/sonar/l10n/javascript/rules sonar-plugin/css/src/test/resources/default-stylesheet-suffixes.json tools typings .nycrc package.json package-lock.json server.mjs -type f 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
           echo "hash=$HASH" >> $GITHUB_OUTPUT
           echo "Computed JS test hash: $HASH"
       - name: Compute Maven hash for cache key
@@ -110,10 +120,12 @@ jobs:
       contents: read
     steps:
       - *checkout
+      # The wrapper requires OIDC. Keep this public npm check read-only.
       - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
         with:
           version: 2026.11.14
           cache: false
+          install_args: node
       - name: Install from npmjs with empty credential files and cache
         shell: bash
         run: |
@@ -133,7 +145,7 @@ jobs:
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
     steps:
       - *checkout
-      - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           cache: false
@@ -163,7 +175,7 @@ jobs:
       - &npm_cache_restore
         name: Restore NPM dependencies cache
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -175,10 +187,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - &npm_cache_mise
         if: *npm_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - if: *npm_cache_miss
         uses: SonarSource/ci-github-actions/config-npm@v2
         with:
@@ -187,7 +198,7 @@ jobs:
       - &npm_cache_install
         if: *npm_cache_miss
         name: Install NPM dependencies
-        run: npm ci
+        run: mise run deps:bridge
 
   populate_npm_cache_win:
     runs-on: warp-custom-windows-2022-s
@@ -230,13 +241,12 @@ jobs:
     steps:
       - *checkout
       - &mise
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - &npm_cache
         name: Restore NPM dependencies
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -250,7 +260,7 @@ jobs:
           name: rspec-rule-data-${{ github.sha }}
           path: sonar-plugin
       - name: Restore and save Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -259,7 +269,7 @@ jobs:
           restore-keys: maven-${{ runner.os }}-${{ needs.setup.outputs.cache-month }}-
       - &cyclonedx_cli_cache
         name: Cache CycloneDX CLI
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -281,9 +291,9 @@ jobs:
             development/kv/data/sign key | SIGN_KEY;
             development/kv/data/sign passphrase | PGP_PASSPHRASE;
       - name: Regenerate NPM dependency licenses
-        run: npm run license-regeneration
+        run: mise run generate:plugin:licenses
       - name: Build, test and deploy Maven artifacts
-        run: mvn deploy -Pdeploy-sonarsource,coverage,sign,release,sbom,license-regeneration -T1C
+        run: mise run deploy:plugin
         env:
           MAVEN_ARGS: ''
           ARTIFACTORY_URL: https://repox.jfrog.io/artifactory
@@ -317,7 +327,7 @@ jobs:
         run: cp -R ~/.m2/repository/org/sonarsource/javascript .ci-sonarjs-m2
       - name: Share SonarJS artifacts through S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -327,7 +337,7 @@ jobs:
           key: sonarjs-m2-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Share Maven targets through S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -377,7 +387,7 @@ jobs:
       - *npm_cache
       - *download_rspec_rule_data
       - name: Restore and save Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -387,7 +397,7 @@ jobs:
       - *cyclonedx_cli_cache
       - *config_maven
       - name: Build and test Maven (no deploy)
-        run: mvn verify -Psbom -T1C
+        run: mise run build:plugin
       - *clean_sonarjs_m2
 
   prepare_rspec_rule_data:
@@ -404,7 +414,7 @@ jobs:
       - *npm_cache
       - &maven_cache_restore
         name: Restore Maven cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -419,7 +429,7 @@ jobs:
           secrets: |
             development/github/token/{REPO_OWNER_NAME_DASH}-rspec token | RSPEC_GITHUB_TOKEN;
       - name: Refresh and deploy RSPEC rule data
-        run: npm run rspec:refresh
+        run: mise run generate:plugin:rspec
         env:
           GITHUB_TOKEN: ${{ fromJSON(steps.rspec-secrets.outputs.vault).RSPEC_GITHUB_TOKEN }}
       - name: Compute generated RSPEC test input hash
@@ -460,7 +470,7 @@ jobs:
           disable-caching: 'true'
       - *download_rspec_rule_data
       - name: Build ESLint plugin
-        run: npm run eslint-plugin:build
+        run: mise run build:eslint-plugin
       - name: Regenerate tracked README files
         if: github.event_name == 'schedule'
         run: npm run count-rules
@@ -558,11 +568,10 @@ jobs:
             node-label: 'min supported'
     steps:
       - *checkout
-      - uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
-          cache_key: '{{default}}-{{env.MISE_NODE_VERSION}}'
+          cache_key_prefix: mise-node-${{ matrix.node-version }}
           install_args: node
       - name: Download ESLint plugin tarball
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -580,11 +589,7 @@ jobs:
           fi
       - *config_npm_edge
       - name: Test ESLint Plugin
-        run: |
-          cd its/eslint${{ matrix.eslint-version }}-plugin-sonarjs
-          npm install --ignore-scripts --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 --fetch-retries=3
-          npx tsc --noEmit
-          npm run test
+        run: mise run test:eslint-plugin:eslint${{ matrix.eslint-version }}
 
   knip:
     runs-on: sonar-xs
@@ -597,11 +602,9 @@ jobs:
       - *npm_cache
       - *download_rspec_rule_data
       - name: Test CI cache recovery conditions
-        run: node --test .github/tests/cache-restore.test.mjs
+        run: mise run test:ci
       - name: Run knip
-        run: |
-          npm run bbf
-          npx knip --no-gitignore
+        run: mise run lint:bridge
 
   test_js:
     runs-on: sonar-m
@@ -611,7 +614,7 @@ jobs:
     steps:
       - name: Restore JS coverage cache
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -621,13 +624,12 @@ jobs:
         if: &js_coverage_cache_miss steps.cache.outputs.cache-hit != 'true' || hashFiles('coverage/js/lcov.info') == '' || hashFiles('coverage/js/test-report.xml') == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: *js_coverage_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - name: Restore NPM dependencies
         if: *js_coverage_cache_miss
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -642,10 +644,7 @@ jobs:
           path: sonar-plugin
       - if: *js_coverage_cache_miss
         name: Run JS tests with coverage
-        run: |
-          npm run generate-meta
-          npm run bridge:compile
-          npm run bridge:test:cov
+        run: mise run coverage:bridge
       - &validate_js_coverage_reports
         name: Validate JS coverage reports
         run: |
@@ -673,7 +672,7 @@ jobs:
     steps:
       - name: Restore JS test results marker (Windows)
         id: cache
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -683,13 +682,12 @@ jobs:
         if: &js_marker_cache_miss steps.cache.outputs.cache-hit != 'true' || hashFiles('.js-test-marker-win/success') == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: *js_marker_cache_miss
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
       - name: Restore NPM dependencies
         if: *js_marker_cache_miss
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: ${{ github.event_name == 'merge_group' && 'github' || 's3' }}
           import-github-cache: false
@@ -706,9 +704,7 @@ jobs:
         name: Run JS tests on Windows
         shell: bash
         run: |
-          npm run generate-meta
-          npm run bridge:compile
-          npm run bridge:test:js
+          mise run test:bridge
           mkdir -p .js-test-marker-win && touch .js-test-marker-win/success
 
   analyze_primary:
@@ -740,7 +736,7 @@ jobs:
       - &restore_maven_targets
         name: Restore Maven targets from S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         with:
           backend: s3
           import-github-cache: false
@@ -857,17 +853,19 @@ jobs:
     env:
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
       MISE_NODE_VERSION: ${{ matrix.node-version }}
+      # Activates the sqaa-analyzer Maven profile in one job only: it downloads the SQAA analyzer, and PRAnalysisTest
+      # replays the recorded context in it (JS-3143)
+      SQAA_ANALYZER: ${{ matrix.node-version == needs.setup.outputs.sqaa-node-version && 'true' || '' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.setup.outputs.node-matrix) }}
     steps:
       - *checkout
       - &mise_java_matrix_node
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
-          cache_key: '{{default}}-{{env.MISE_NODE_VERSION}}'
+          cache_key_prefix: mise-node-${{ matrix.node-version }}
       - *maven_cache_restore
       - &prepare_sonarjs_cache_tools
         name: Prepare SonarJS cross-OS cache tools
@@ -891,7 +889,7 @@ jobs:
       - &restore_sonarjs_m2
         name: Restore SonarJS artifacts from S3
         if: github.event_name != 'merge_group'
-        uses: SonarSource/gh-action_cache@10fff0296bfc17164fb1ed6473f7238df3430ebf # v1.7.5
+        uses: SonarSource/gh-action_cache@v1
         # Scope zstd to this cache call; external actions keep their original PATH.
         env:
           PATH: ${{ steps.sonarjs_cache_tools.outputs.path }}
@@ -950,9 +948,8 @@ jobs:
         uses: ./.github/actions/orchestrator-cache
       - name: Run Plugin QA
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          mise run test:its:sonarlint
+          mise run test:its:plugin
         # Shared by every step that runs its/plugin/tests
         env: &plugin_qa_env
           SONARSOURCE_QA: true
@@ -992,9 +989,7 @@ jobs:
         with:
           key-prefix: orchestrator-production-fast
       - name: Run Fast Plugin QA
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+        run: mise run test:its:fast
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1011,10 +1006,10 @@ jobs:
       - *checkout
       - &mise_java_only
         name: Setup Java and Maven
-        uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
-          cache_save: ${{ needs.setup.outputs.is-default-branch == 'true' }}
+          cache_key_prefix: mise-java-maven
           install_args: java maven
       - *maven_cache_restore
       - *prepare_sonarjs_cache_tools
@@ -1040,9 +1035,8 @@ jobs:
       - uses: ./.github/actions/orchestrator-cache
       - name: Run Plugin QA without Node
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          mise run test:its:sonarlint
+          mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
@@ -1071,9 +1065,8 @@ jobs:
           enabled: 'false'
       - name: Run Plugin QA without Node (DEV)
         run: |
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -B -e -V verify surefire-report:report
+          SONAR_RUNTIME_VERSION=DEV mise run test:its:sonarlint
+          SONAR_RUNTIME_VERSION=DEV mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
@@ -1105,7 +1098,7 @@ jobs:
           chown -R sonar:sonar /github/home
       - &alpine_setup_maven
         name: Setup Maven
-        uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
+        uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           install_args: maven
@@ -1125,12 +1118,12 @@ jobs:
           chown -R sonar:sonar "$GITHUB_WORKSPACE"
           chown -R sonar:sonar "$RUNNER_TEMP/orchestrator-production-config"
           chown -R sonar:sonar /github/home
+          echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Run Plugin QA without Node
         shell: bash
         run: |
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn package -f its/plugin/plugins/consumer-plugin/pom.xml -B
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
-          setpriv --reuid=sonar --regid=sonar --init-groups -- mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:sonarlint
+          setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
@@ -1157,9 +1150,7 @@ jobs:
         with:
           key-prefix: orchestrator-production-fast
       - name: Run Fast Plugin QA without Node
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1189,10 +1180,9 @@ jobs:
         with:
           enabled: 'false'
       - name: Run Fast Plugin QA without Node (DEV)
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=DEV -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
+          SONAR_RUNTIME_VERSION: DEV
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
       - *clean_sonarjs_m2
@@ -1222,9 +1212,7 @@ jobs:
       - *orchestrator_fast_cache_restore
       - name: Run Fast Plugin QA without Node
         shell: bash
-        run: |
-          mvn package -f its/plugin/plugins/pom.xml --projects !org.sonarsource.javascript:eslint-custom-rules-plugin -B
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dtest=!EslintCustomRulesTest -B -e -V verify surefire-report:report
+        run: mise run test:its:fast-without-node
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1270,8 +1258,7 @@ jobs:
             TEST_PATTERN="$GROUP1_TESTS"
           fi
 
-          mvn package -f its/plugin/plugins/consumer-plugin/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/tests/pom.xml -DskipTests=false -Dtest="$TEST_PATTERN" -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          ITS_TESTS="$TEST_PATTERN" mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
@@ -1293,8 +1280,7 @@ jobs:
       - *config_maven
       - name: Run Plugin QA on Windows
         shell: bash
-        run: |
-          mvn -f its/plugin/sonarlint-tests/pom.xml -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+        run: mise run test:its:sonarlint
         env:
           SONARSOURCE_QA: true
       - *clean_sonarjs_m2
@@ -1341,8 +1327,7 @@ jobs:
             TEST_PATTERN="$GROUP1_TESTS"
           fi
 
-          mvn package -f its/plugin/plugins/pom.xml
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" -f its/plugin/fast-tests/pom.xml -DskipTests=false -Dtest="$TEST_PATTERN" -Dsonar.runtimeVersion=LATEST_RELEASE -B -e -V verify surefire-report:report
+          ITS_TESTS="$TEST_PATTERN" mise run test:its:fast
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}
@@ -1386,10 +1371,7 @@ jobs:
         # END GENERATED ARTIFACT NAME
       - name: Run JS/TS Ruling
         id: ruling
-        run: |
-          npm run generate-meta
-          npm run proto:generate
-          npm run ruling:cache
+        run: mise run test:ruling:bridge
       - name: Upload JS/TS ruling filesystem snapshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1427,7 +1409,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - uses: SonarSource/mise-action-wrapper@de7d81e8857e26f7070351ca6fea2fa0346e4f51 # 2.2.1
+      - uses: SonarSource/mise-action-wrapper@v2
         with:
           version: 2026.11.14
           install_args: node
@@ -1486,10 +1468,7 @@ jobs:
           name: js-ts-ruling-filesystem-snapshots-${{ github.sha }}
           path: packages/ruling/filesystem-cache
       - name: Run JS/TS Ruling from filesystem snapshots
-        run: |
-          npm run generate-meta
-          npm run proto:generate
-          npm run ruling:cache
+        run: mise run test:ruling:bridge
 
   ruling:
     runs-on: sonar-xl
@@ -1511,11 +1490,7 @@ jobs:
       - *configure_orchestrator
       - *orchestrator_cache_restore
       - name: Run Ruling Tests
-        run: |
-          cd its/ruling
-          # Cap ruling parallelism explicitly: using all CPUs on sonar-xl can
-          # overwhelm the shared SonarQube/Node workload and make the runner drop.
-          mvn "-Dorchestrator.configUrl=$ORCHESTRATOR_CONFIG_URL" "-Dorchestrator.home=$ORCHESTRATOR_HOME" test -Dtest=RulingTest -DskipTests=false -Dsonar.runtimeVersion=LATEST_RELEASE -Dmaven.test.redirectTestOutputToFile=false -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=8 -B -e -V
+        run: mise run test:ruling:plugin
         env:
           SONARSOURCE_QA: true
           GITHUB_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).licenses_token }}

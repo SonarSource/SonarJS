@@ -1,3 +1,8 @@
+---
+title: 'Generated Source Detection'
+description: 'How the analyzer detects JS/TS files that project-local generators produced.'
+---
+
 # Generated Source Detection
 
 The generated-source detection subsystem identifies analyzable JS/TS files that were produced by project-local generators and exposes that information to the linter.

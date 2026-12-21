@@ -127,6 +127,24 @@ describe('S1101', () => {
           }
         `,
       },
+      {
+        // The array is the condition, so the child renders the right operand of &&.
+        code: `
+          <div>
+            <a href="/outside">Same</a>
+            {Array.from(items, () => <a href="/inside">Same</a>) && 'Ready'}
+          </div>;
+        `,
+      },
+      {
+        // Spreading into a function call passes the links to that function.
+        code: `
+          <div>
+            <a href="/outside">Same</a>
+            {count(...Array.from(items, () => <a href="/inside">Same</a>))}
+          </div>;
+        `,
+      },
     ],
     invalid: [
       {
@@ -138,6 +156,37 @@ describe('S1101', () => {
           </div>;
         `,
         errors: 1,
+      },
+      {
+        // Spreading into an array renders the mapped links in the fragment.
+        code: `
+          <>
+            <a href="/outside">Same</a>
+            {[...Array.from(items, () => <a href="/inside">Same</a>)]}
+          </>;
+        `,
+        errors: [{ messageId: 'identicalTextDifferentTarget', line: 4 }],
+      },
+      {
+        // The outer mapper returns the inner array to flatMap.
+        code: `
+          <div>
+            <a href="/outside">Same</a>
+            {groups.flatMap(group => {
+              return Array.from(group, () => <a href="/inside">Same</a>);
+            })}
+          </div>;
+        `,
+        errors: [{ messageId: 'identicalTextDifferentTarget', line: 5 }],
+      },
+      {
+        code: `
+          <div>
+            <a href="/outside">Same</a>
+            {groups.flatMap(group => Array.from(group, () => <a href="/inside">Same</a>))}
+          </div>;
+        `,
+        errors: [{ messageId: 'identicalTextDifferentTarget', line: 4 }],
       },
     ],
   });
