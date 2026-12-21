@@ -135,7 +135,7 @@ function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expr
       const node = source.getNodeByRangeIndex(token.range[0]) as TSESTree.Node | null;
       return (
         node?.type === 'ThisExpression' &&
-        !!findFirstMatchingLocalAncestor(node, ancestor => isGuardOrWrite(ancestor, node))
+        !!findFirstMatchingLocalAncestor(node, ancestor => isGuardOrWrite(context, ancestor, node))
       );
     });
   }
@@ -150,18 +150,32 @@ function hasPriorWriteOrGuard(context: Rule.RuleContext, receiver: TSESTree.Expr
     }
     return (
       reference.isWrite() ||
-      !!findFirstMatchingLocalAncestor(id, ancestor => isGuardOrWrite(ancestor, id))
+      !!findFirstMatchingLocalAncestor(id, ancestor => isGuardOrWrite(context, ancestor, id))
     );
   });
 }
 
 function isGuardOrWrite(
+  context: Rule.RuleContext,
   ancestor: TSESTree.Node,
   id: TSESTree.Identifier | TSESTree.ThisExpression,
 ): boolean {
-  const containsReference = (node: TSESTree.Node | null) =>
+  const containsReference = (node: TSESTree.Node | null | undefined) =>
     !!node && node.range[0] <= id.range[0] && id.range[1] <= node.range[1];
   switch (ancestor.type) {
+    case 'CallExpression': {
+      const services = context.sourceCode.parserServices;
+      if (!isRequiredParserServices(services)) {
+        return false;
+      }
+      const checker = services.program.getTypeChecker();
+      const signature = checker.getResolvedSignature(services.esTreeNodeToTSNodeMap.get(ancestor));
+      const predicate = signature && checker.getTypePredicateOfSignature(signature);
+      return (
+        predicate?.kind === ts.TypePredicateKind.AssertsIdentifier &&
+        containsReference(ancestor.arguments[predicate.parameterIndex])
+      );
+    }
     case 'IfStatement':
     case 'ConditionalExpression':
     case 'WhileStatement':

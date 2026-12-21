@@ -36,6 +36,10 @@ describe('S2966', () => {
       valid: [],
       invalid: [
         size,
+        `declare function assertMissing(value: unknown): asserts value is undefined;
+         function check(value?: string) { assertMissing(value); value!.trim(); }`,
+        `declare function assertNull(label: string, value: unknown): asserts value is null;
+         function check(value: string | null) { assertNull('text', value); value!.trim(); }`,
         "function widen(x?: string) { return x!.length ?? 'missing'; } widen('abc').toFixed();",
         "function rename(user?: { profile: { name: string } }) { user!.profile.name = 'Ada'; }",
         'function increment(user?: { profile: { count: number } }) { user!.profile.count++; }',
