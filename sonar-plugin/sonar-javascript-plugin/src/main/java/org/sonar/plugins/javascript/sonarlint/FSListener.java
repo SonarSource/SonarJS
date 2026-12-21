@@ -16,8 +16,8 @@
  */
 package org.sonar.plugins.javascript.sonarlint;
 
-import java.util.Map;
+import java.util.Set;
 
 public interface FSListener {
-  Map<String, String> listFSEvents();
+  Set<String> drainChangedPaths();
 }
