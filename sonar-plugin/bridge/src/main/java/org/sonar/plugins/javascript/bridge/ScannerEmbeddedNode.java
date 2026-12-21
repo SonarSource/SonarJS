@@ -34,7 +34,7 @@ import org.sonarsource.api.sonarlint.SonarLintSide;
 @SonarLintSide(lifespan = INSTANCE)
 public class ScannerEmbeddedNode extends EmbeddedNode {
 
-  private static final String PLUGIN_KEY = "javascript";
+  static final String PLUGIN_KEY = "javascript";
 
   @Nullable
   private final ResourceFetcher resourceFetcher;

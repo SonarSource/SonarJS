@@ -130,13 +130,13 @@ public final class SonarScannerIntegrationHelper {
   }
 
   /**
-   * The Node.js runtimes shipped in the on-demand resources ZIP, served the way SonarQube Server serves the static
-   * resources of a plugin ({@code GET /static/javascript/<platform>/...}), so that the scanner can fetch them through
+   * The bridge and Node.js runtimes shipped in the on-demand resources ZIP, served the way SonarQube Server serves the static
+   * resources of a plugin ({@code GET /static/javascript/...}), so that the scanner can fetch them through
    * {@code ResourceFetcher}. They are looked up in the unpacked ZIP of the QA profile first, then in the output of a
    * local build of the ZIP module.
    */
-  public static List<StaticResource> getEmbeddedNodeRuntimeResources() {
-    var runtimesDirectory = List.of(
+  public static List<StaticResource> getPluginResources() {
+    var resourcesDirectory = List.of(
       Path.of("target", "sonar-javascript-plugin", "resources"),
       Path.of("../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes")
     )
@@ -145,16 +145,16 @@ public final class SonarScannerIntegrationHelper {
       .findFirst()
       .orElseThrow(() ->
         new IllegalStateException(
-          "Node.js runtimes not found: build the sonar-javascript-plugin-zip module first."
+          "Plugin resources not found: build the sonar-javascript-plugin-zip module first."
         )
       );
-    try (var files = Files.walk(runtimesDirectory)) {
+    try (var files = Files.walk(resourcesDirectory)) {
       return files
         .filter(Files::isRegularFile)
         .map(file ->
           StaticResource.ofPlugin(
             JAVASCRIPT_PLUGIN_KEY,
-            runtimesDirectory.relativize(file).toString().replace(File.separatorChar, '/'),
+            resourcesDirectory.relativize(file).toString().replace(File.separatorChar, '/'),
             file
           )
         )
