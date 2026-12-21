@@ -50,5 +50,5 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(
   result.messages.filter(m => m.ruleId === 'sonarjs/function-return-type').map(m => m.line),
-  [27],
+  [27, 39],
 );

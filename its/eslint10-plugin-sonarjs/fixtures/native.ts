@@ -30,3 +30,13 @@ function mixedReturn(flag: boolean) {
   }
   return 42;
 }
+
+function objectReturns(flag: boolean) {
+  if (flag) return replaceMatch;
+  return { value: 1 };
+}
+
+function callableReturns(flag: boolean) {
+  if (flag) return replaceMatch;
+  return () => 42;
+}

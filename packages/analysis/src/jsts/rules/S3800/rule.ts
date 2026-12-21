@@ -158,10 +158,16 @@ function prettyPrint(type: ts.Type, checker: ts.TypeChecker): string {
       .filter((val, i, arr) => distinct(val, i, arr))
       .join(delimiter);
   }
-  if (type.getCallSignatures().length > 0) {
+  // Callable interfaces and functions with properties are object types.
+  if (
+    type.getCallSignatures().length === 1 &&
+    !type.isClassOrInterface() &&
+    type.getProperties().length === 0 &&
+    type.getConstructSignatures().length === 0
+  ) {
     return 'function';
   }
-  if (checker.isArrayType(type) || isTypedArray(type, checker)) {
+  if (checker.isArrayType?.(type) || isTypedArray(type, checker)) {
     return 'array';
   }
   if (isObjectLikeType(type)) {
