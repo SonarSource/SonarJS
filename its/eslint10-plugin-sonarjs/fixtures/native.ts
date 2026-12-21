@@ -49,4 +49,4 @@ function allDeprecated(value: string | number) {
   return value;
 }
 const deprecatedResults = [1, 2, 3].map(allDeprecated); // All exposed overloads are deprecated.
-const mixedResults = [1, 2, 3].map(old); // Mixed overloads
+const mixedResults = [1, 2, 3].map(old); // The fallback only reports callbacks when every overload is deprecated.

@@ -185,4 +185,5 @@ allDeprecated('yolo'); // Noncompliant {{The signature '(a: string): string' of 
 allDeprecated(42); // Noncompliant {{The signature '(a: number): number' of 'allDeprecated' is deprecated.}}
 allDeprecated; // OK
 [1, 2, 3].map(allDeprecated); // Noncompliant {{'allDeprecated' is deprecated.}}
+// Classic TypeScript reports this mixed-overload callback through getSuggestionDiagnostics.
 [1, 2, 3].map(someDeprecated); // Noncompliant {{'someDeprecated' is deprecated.}}

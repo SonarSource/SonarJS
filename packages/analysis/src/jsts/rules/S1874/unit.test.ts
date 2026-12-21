@@ -54,7 +54,7 @@ function allDeprecated(value: string | number) {
   return value;
 }
 [1, 2, 3].map(allDeprecated); // All exposed overloads are deprecated.
-[1, 2, 3].map(old); // Mixed overloads`;
+[1, 2, 3].map(old); // The fallback only reports callbacks when every overload is deprecated.`;
   const filename = path.join(import.meta.dirname, 'test.ts');
   const host = ts.createCompilerHost({});
   const readFile = host.readFile;
