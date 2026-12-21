@@ -42,5 +42,5 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(
   result.messages.filter(m => m.ruleId === 'sonarjs/deprecation').map(m => m.line),
-  [7, 11],
+  [7, 11, 18],
 );

@@ -20,9 +20,11 @@ import type { Rule } from 'eslint';
 import { generateMeta } from '../helpers/generate-meta.js';
 import {
   isRequiredParserServices,
+  type RequiredParserServices,
   getTypeScriptDiagnosticLocation,
 } from '../helpers/parser-services.js';
-import ts from 'typescript';
+import type ts from 'typescript';
+import { getAliasedSymbol } from '../helpers/call-to-declaration.js';
 import type { TSESTree } from '@typescript-eslint/utils';
 import * as meta from './generated-meta.js';
 
@@ -45,8 +47,7 @@ export const rule: Rule.RuleModule = {
     ) {
       return {
         Identifier(node) {
-          const identifier = services.esTreeNodeToTSNodeMap.get(node as TSESTree.Identifier);
-          if (identifier && isDeprecatedReference(identifier, checker)) {
+          if (isDeprecatedReference(node as TSESTree.Identifier, services)) {
             context.report({
               node,
               messageId: 'deprecation',
@@ -82,28 +83,52 @@ export const rule: Rule.RuleModule = {
   },
 };
 
-function isDeprecatedReference(identifier: ts.Node, checker: ts.TypeChecker) {
-  const symbol = checker.getSymbolAtLocation(identifier);
+function isDeprecatedReference(node: TSESTree.Identifier, services: RequiredParserServices) {
+  const parent = node.parent;
+  if (
+    parent.type === 'ImportSpecifier' ||
+    parent.type === 'ExportSpecifier' ||
+    parent.type === 'ImportDefaultSpecifier' ||
+    parent.type === 'ImportNamespaceSpecifier'
+  ) {
+    return false;
+  }
+  const identifier = services.esTreeNodeToTSNodeMap.get(node);
+  const checker = services.program.getTypeChecker();
+  const symbol = services.getSymbolAtLocation(node);
   if (!symbol || symbol.declarations?.some(declaration => declaration === identifier.parent)) {
     return false;
   }
-  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-  const access = identifier.parent;
   const reference =
-    ts.isPropertyAccessExpression(access) && access.name === identifier ? access : identifier;
-  const parent = reference.parent;
+    parent.type === 'MemberExpression' && parent.property === node && !parent.computed
+      ? parent
+      : node;
+  const call = reference.parent;
   if (
-    (ts.isCallExpression(parent) || ts.isNewExpression(parent)) &&
-    parent.expression === reference
+    (call.type === 'CallExpression' || call.type === 'NewExpression') &&
+    call.callee === reference &&
+    services.getResolvedSignature(call)?.getJsDocTags().some(isDeprecated)
   ) {
-    const signature = checker.getResolvedSignature(parent);
-    if (signature?.getJsDocTags().some(tag => tag.name === 'deprecated')) {
-      return true;
-    }
+    return true;
   }
-  // Symbol tags combine all overloads, including those that were not selected.
+
+  const target = getAliasedSymbol(symbol, checker);
+  if (!target?.getJsDocTags(checker).some(isDeprecated)) {
+    return false;
+  }
+  const declarations = target.declarations;
+  if (declarations?.length === 1) {
+    return true;
+  }
+  // A symbol combines tags from all overloads. An untagged implementation also counts.
+  const signatures = services.getTypeAtLocation(node).getCallSignatures();
   return (
-    (target.declarations?.length ?? 0) === 1 &&
-    target.getJsDocTags(checker).some(tag => tag.name === 'deprecated')
+    signatures.length > 0 &&
+    signatures.length === declarations?.length &&
+    signatures.every(signature => signature.getJsDocTags().some(isDeprecated))
   );
+}
+
+function isDeprecated(tag: ts.JSDocTagInfo) {
+  return tag.name === 'deprecated';
 }
