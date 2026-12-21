@@ -96,7 +96,7 @@ function isDeprecatedReference(node: TSESTree.Identifier, services: RequiredPars
   const identifier = services.esTreeNodeToTSNodeMap.get(node);
   const checker = services.program.getTypeChecker();
   const symbol = services.getSymbolAtLocation(node);
-  if (!symbol || symbol.declarations?.some(declaration => declaration === identifier.parent)) {
+  if (!symbol || symbol.declarations?.includes(identifier.parent as ts.Declaration)) {
     return false;
   }
   const reference =
