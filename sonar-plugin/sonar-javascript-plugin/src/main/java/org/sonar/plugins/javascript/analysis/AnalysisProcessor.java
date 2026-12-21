@@ -64,7 +64,6 @@ import org.sonar.plugins.javascript.analyzeproject.grpc.TextType;
 import org.sonar.plugins.javascript.api.Language;
 import org.sonarsource.analyzer.commons.SonarResolve;
 import org.sonarsource.api.sonarlint.SonarLintSide;
-import org.sonarsource.sonarlint.plugin.api.SonarLintRuntime;
 
 @ScannerSide
 @SonarLintSide
@@ -570,7 +569,7 @@ public class AnalysisProcessor {
       if (isSqQuickFixCompatible(context)) {
         newIssue.setQuickFixAvailable(true);
       }
-      if (isQuickFixCompatible(context)) {
+      if (context.isSonarLint()) {
         addQuickFixes(issue, newIssue, file);
       }
     }
@@ -615,15 +614,6 @@ public class AnalysisProcessor {
       .runtime()
       .getApiVersion()
       .isGreaterThanOrEqual(ISSUE_RESOLUTION_API_MIN_VERSION);
-  }
-
-  private static boolean isQuickFixCompatible(JsTsContext<?> context) {
-    return (
-      context.isSonarLint() &&
-      ((SonarLintRuntime) context.getSensorContext().runtime())
-        .getSonarLintPluginApiVersion()
-        .isGreaterThanOrEqual(Version.create(6, 3))
-    );
   }
 
   private static boolean isJsTs(AnalysisLanguage language) {

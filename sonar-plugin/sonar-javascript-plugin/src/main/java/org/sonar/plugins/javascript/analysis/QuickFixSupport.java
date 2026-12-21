@@ -22,10 +22,6 @@ import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.sensor.issue.NewIssue;
 import org.sonar.plugins.javascript.analyzeproject.grpc.Issue;
 
-/**
- * QuickFix logic is separated here, because it can't be used directly in the plugin extension class, otherwise
- * pico container will fail when running in SQ environment where NewSonarLintIssue is not available.
- */
 class QuickFixSupport {
 
   private static final Logger LOG = LoggerFactory.getLogger(QuickFixSupport.class);

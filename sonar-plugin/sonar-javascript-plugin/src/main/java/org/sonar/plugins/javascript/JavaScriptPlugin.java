@@ -17,8 +17,6 @@
 package org.sonar.plugins.javascript;
 
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.sonar.api.Plugin;
 import org.sonar.api.PropertyType;
 import org.sonar.api.SonarProduct;
@@ -57,7 +55,6 @@ import org.sonar.plugins.javascript.sonarlint.FSListenerImpl;
 
 public class JavaScriptPlugin implements Plugin {
 
-  private static final Logger LOG = LoggerFactory.getLogger(JavaScriptPlugin.class);
   private static final Version MINIMUM_FILESYSTEM_CONTEXT_API_VERSION = Version.create(13, 4);
 
   // Subcategories
@@ -446,8 +443,7 @@ public class JavaScriptPlugin implements Plugin {
           .build()
       );
     } else {
-      var sonarLintPluginAPIManager = new SonarLintPluginAPIManager();
-      sonarLintPluginAPIManager.addSonarLintExtensions(context, new SonarLintPluginAPIVersion());
+      context.addExtension(FSListenerImpl.class);
     }
   }
 
@@ -458,32 +454,5 @@ public class JavaScriptPlugin implements Plugin {
    */
   private static String getHTMLMarkup(String markdownMarkup) {
     return markdownMarkup.replace("\n", "<br>").replaceAll("`(.*?)`", "<code>$1</code>");
-  }
-
-  static class SonarLintPluginAPIManager {
-
-    public void addSonarLintExtensions(
-      Context context,
-      SonarLintPluginAPIVersion sonarLintPluginAPIVersion
-    ) {
-      if (sonarLintPluginAPIVersion.isDependencyAvailable()) {
-        //TODO feature flags should be used to just enable one of the file event listeners
-        context.addExtension(FSListenerImpl.class);
-      } else {
-        LOG.debug("Error while trying to inject SonarLint extensions");
-      }
-    }
-  }
-
-  static class SonarLintPluginAPIVersion {
-
-    boolean isDependencyAvailable() {
-      try {
-        Class.forName("org.sonarsource.sonarlint.plugin.api.module.file.ModuleFileListener");
-      } catch (ClassNotFoundException e) {
-        return false;
-      }
-      return true;
-    }
   }
 }
