@@ -196,7 +196,7 @@ function tryReportAwaitedAsyncHelperCall(
 
   const nextDescribeAwait =
     callback.body?.type === 'BlockStatement'
-      ? findNextTopLevelAwaitAfter(context.sourceCode, callback.body, topLevelAwait)
+      ? findNextTopLevelAwaitAfter(callback.body, topLevelAwait)
       : undefined;
   const reported = reportAsyncHelperCall(
     context,
@@ -395,9 +395,7 @@ function reportUnawaitedAsyncHelperCalls(
       continue;
     }
     const nextDescribeAwait =
-      body.type === 'BlockStatement'
-        ? findNextTopLevelAwaitAfter(sourceCode, body, expr)
-        : undefined;
+      body.type === 'BlockStatement' ? findNextTopLevelAwaitAfter(body, expr) : undefined;
     reported =
       reportAsyncHelperExpression(
         context,
@@ -444,16 +442,15 @@ function reportAsyncHelperExpression(
 }
 
 function findNextTopLevelAwaitAfter(
-  sourceCode: Rule.RuleContext['sourceCode'],
   body: estree.BlockStatement,
   afterNode: estree.Node,
 ): estree.Node | undefined {
-  const afterEnd = sourceCode.getRange(afterNode)[1];
+  const afterEnd = afterNode.range![1];
   for (const stmt of body.body) {
     if (
       stmt.type === 'ExpressionStatement' &&
       stmt.expression.type === 'AwaitExpression' &&
-      sourceCode.getRange(stmt)[0] >= afterEnd
+      stmt.range![0] >= afterEnd
     ) {
       return stmt.expression;
     }

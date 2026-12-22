@@ -129,8 +129,8 @@ function removeDuplicateRow(
   firstElement: estree.Node,
   lastElement: estree.Node,
 ): Rule.Fix {
-  const firstElementRange = sourceCode.getRange(firstElement);
-  const lastElementRange = sourceCode.getRange(lastElement);
+  const firstElementRange = firstElement.range!;
+  const lastElementRange = lastElement.range!;
   const previousToken = sourceCode.getTokenBefore(firstElement);
   const removalStart = getRemovalStart(sourceCode, firstElement, firstElementRange);
   const trailingCommentEnd = getTrailingCommentEnd(sourceCode, lastElement);
@@ -166,7 +166,7 @@ function getRemovalStart(
   }
 
   const lineStart = sourceCode.getIndexFromLoc({
-    line: sourceCode.getLoc(firstElement).start.line,
+    line: firstElement.loc!.start.line,
     column: 0,
   });
   const isOnlyElementOnLine = /^\s*$/.test(sourceCode.text.slice(lineStart, firstElementRange[0]));
@@ -195,7 +195,7 @@ function getTrailingCommentEnd(
   }
 
   if (
-    possibleTrailingComment.loc?.start.line !== sourceCode.getLoc(lastElement).end.line ||
+    possibleTrailingComment.loc?.start.line !== lastElement.loc!.end.line ||
     possibleTrailingComment.range === undefined
   ) {
     return undefined;
@@ -208,14 +208,14 @@ function getStandaloneLeadingCommentStart(
   firstElement: estree.Node,
 ): number | undefined {
   const [comment] = sourceCode.getCommentsBefore(firstElement).slice(-1);
-  const firstElementRange = sourceCode.getRange(firstElement);
+  const firstElementRange = firstElement.range!;
   if (comment === undefined) {
     return undefined;
   }
   if (
     comment.range === undefined ||
     comment.loc?.start.line === undefined ||
-    comment.loc.end.line >= sourceCode.getLoc(firstElement).start.line
+    comment.loc.end.line >= firstElement.loc!.start.line
   ) {
     return undefined;
   }

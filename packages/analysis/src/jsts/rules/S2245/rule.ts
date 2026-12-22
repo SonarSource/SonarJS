@@ -191,9 +191,9 @@ function nestedFunctionRanges(sourceCode: SourceCode, scope: estree.Node) {
   for (let node = pending.pop(); node; node = pending.pop()) {
     for (const child of childNodes(sourceCode, node)) {
       if (functionLike.has(child.type)) {
-        const [start, end] = sourceCode.getRange(child);
+        const [start, end] = child.range!;
         const binding = directBinding(child as TSESTree.Node);
-        const bindingStart = binding ? sourceCode.getRange(binding as estree.Node)[0] : start;
+        const bindingStart = binding ? binding.range![0] : start;
         ranges.push([Math.min(bindingStart, start), end]);
       } else {
         pending.push(child);
@@ -276,18 +276,13 @@ export const rule: Rule.RuleModule = {
 
     function nameHasKeyword(fn: Rule.Node) {
       const target = namingTarget(fn);
-      return (
-        target !== undefined &&
-        cached(namingCache, target, () => scanRange(sourceCode.getRange(target as Rule.Node)))
-      );
+      return target !== undefined && cached(namingCache, target, () => scanRange(target.range!));
     }
 
     // name and parameters only, so that an anonymous module wrapper (IIFE/AMD) does not drag the whole file in
     function headerHasKeyword(fn: Rule.Node) {
       const body = (fn as unknown as estree.Function).body as Rule.Node;
-      return cached(headerCache, fn, () =>
-        scanRange([sourceCode.getRange(fn)[0], sourceCode.getRange(body)[0]]),
-      );
+      return cached(headerCache, fn, () => scanRange([fn.range![0], body.range![0]]));
     }
 
     // names of enclosing classes, e.g. `InsecureRandomService` around its methods
@@ -297,8 +292,7 @@ export const rule: Rule.RuleModule = {
         .some(cls => {
           const target = (cls as TSESTree.ClassDeclaration).id ?? namingTarget(cls as Rule.Node);
           return (
-            target !== undefined &&
-            cached(namingCache, target, () => scanRange(sourceCode.getRange(target as Rule.Node)))
+            target !== undefined && cached(namingCache, target, () => scanRange(target.range!))
           );
         });
     }
