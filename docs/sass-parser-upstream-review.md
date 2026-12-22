@@ -49,14 +49,14 @@ invalid-color and duplicate-property findings inside mixins.
 
 SonarJS maintainers changing the CSS/Sass adapter or its dependencies are responsible
 for the Sass patch and its compatibility tests.
-Treat `sass-parser@0.5.7` and `sass@1.109.0` as a tested pair. The direct parser dependency
-is exact. A scoped npm override pins its transitive compiler. The lockfile records the
-pair, and `npm ls sass-parser sass` verifies what is installed.
+Treat the versions of `sass-parser` and `sass` in [package.json](../package.json) as a
+tested pair. The direct dependency pins the parser. A scoped npm override pins the compiler.
+Use `npm ls sass-parser sass` to verify the installed versions.
 
-Sass Parser 0.5.7 exports its declarations from `dist/lib`, so SonarJS no longer needs
+Sass Parser exports its declarations from `dist/lib`, so SonarJS no longer needs
 the declaration-path patch. See [dart-sass#2907](https://github.com/sass/dart-sass/issues/2907).
 
-The `sass+1.109.0.patch` disables eager CSS selector parsing in the internal parser
+The [Sass patch](../patches/) disables eager CSS selector parsing in the internal parser
 entry, which otherwise rejects valid percentage keyframe selectors. The adapter uses
 statement spans. Remove the patch when the unpatched parser accepts percentage lists
 such as `0%, 50%`, preserves spans, and passes the adapter and Stylelint contract tests.

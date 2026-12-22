@@ -1,7 +1,7 @@
 diff --git a/node_modules/sass/sass.dart.js b/node_modules/sass/sass.dart.js
 --- a/node_modules/sass/sass.dart.js
 +++ b/node_modules/sass/sass.dart.js
-@@ -31550,7 +31550,7 @@
+@@ -29979,7 +29979,7 @@
          default:
            t1 = A.throwExpression(A.UnsupportedError$('Unknown syntax "' + syntax + '"'));
        }
