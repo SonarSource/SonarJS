@@ -17,7 +17,7 @@
 // https://sonarsource.github.io/rspec/#/rspec/S2201
 
 import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
-import TS from 'typescript';
+import type TS from 'typescript';
 import type { Rule, SourceCode } from 'eslint';
 import { childrenOf } from '../helpers/ancestor.js';
 import { generateMeta } from '../helpers/generate-meta.js';
@@ -218,12 +218,6 @@ export const rule: Rule.RuleModule = {
   },
 };
 
-const FunctionTypeNodeKind = TS.SyntaxKind.FunctionType;
-
-const isFunctionTypeNode = (candidate: TS.Node): candidate is TS.FunctionTypeNode => {
-  return candidate.kind === FunctionTypeNodeKind;
-};
-
 function isReplaceWithCallback(
   methodName: string,
   callArguments: Array<estree.Expression | estree.SpreadElement>,
@@ -231,9 +225,7 @@ function isReplaceWithCallback(
 ) {
   if (methodName === 'replace' && callArguments.length > 1) {
     const type = getTypeFromTreeNode(callArguments[1], services);
-    const typeNode = services.program.getTypeChecker().typeToTypeNode(type, undefined, undefined);
-
-    return typeNode && isFunctionTypeNode(typeNode);
+    return type.getCallSignatures().length > 0;
   }
   return false;
 }

@@ -81,3 +81,14 @@ test('should not crash on Svelte use: directives (JS-1429)', async t => {
   assert(!result.stderr.includes('TypeError'), `ESLint crashed:\n${result.stderr}`);
   assert.notStrictEqual(result.status, 2, `ESLint exited with fatal error:\n${result.stderr}`);
 });
+
+for (const backend of ['tsgo', 'tsrs']) {
+  test(`typed rules with the ${backend} backend`, () => {
+    // typescript-eslint only allows one native backend per process.
+    const result = spawn.sync(process.execPath, ['native-backend.mjs', backend], {
+      cwd: __dirname,
+      encoding: 'utf-8',
+    });
+    assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+  });
+}

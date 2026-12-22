@@ -29,6 +29,12 @@ describe('S2201', () => {
         valid: [
           {
             code: `
+      interface Replacer { (match: string): string; }
+      declare const replaceMatch: Replacer;
+      "abc".replace(/ab/, replaceMatch);`,
+          },
+          {
+            code: `
       function returnIsNotIgnored() {
         var x = "abc".concat("bcd");
 

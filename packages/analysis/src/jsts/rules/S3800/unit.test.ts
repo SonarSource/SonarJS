@@ -43,6 +43,24 @@ describe('S3800', () => {
     ruleTesterTs.run(`Functions should always return the same type [ts]`, rule, {
       valid: [
         {
+          code: `
+        interface Callable { (): number }
+        declare const callable: Callable;
+        function choose(flag: boolean) {
+          if (flag) return callable;
+          return { value: 1 };
+        }`,
+        },
+        {
+          code: `
+        function tagged() { return 1; }
+        tagged.label = 'one';
+        function choose(flag: boolean) {
+          if (flag) return tagged;
+          return { value: 1 };
+        }`,
+        },
+        {
           code: `return;`,
         },
         {
@@ -346,6 +364,16 @@ function validateInput(value: any, externalValidate: any): boolean | string {
         },
       ],
       invalid: [
+        {
+          code: `
+        interface Callable { (): number }
+        declare const callable: Callable;
+        function choose(flag: boolean) {
+          if (flag) return callable;
+          return () => 'text';
+        }`,
+          errors: [{ message: 'Refactor this function to always return the same type.' }],
+        },
         {
           code: `
         function foo() {

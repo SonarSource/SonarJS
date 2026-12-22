@@ -139,7 +139,7 @@ function followObjectLiteralMemberToDeclaration(
   );
 }
 
-function getAliasedSymbol(symbol: ts.Symbol | undefined, checker: ts.TypeChecker) {
+export function getAliasedSymbol(symbol: ts.Symbol | undefined, checker: ts.TypeChecker) {
   if (symbol === undefined) {
     return undefined;
   }
