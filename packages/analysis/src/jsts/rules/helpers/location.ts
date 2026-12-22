@@ -18,6 +18,22 @@ import type estree from 'estree';
 import type { AST, Rule } from 'eslint';
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
+// ESLint requires both fields on AST nodes, but ESTree makes them optional.
+// Read them directly because ESLint 8 lacks SourceCode.getRange and getLoc.
+export function getNodeRange(node: estree.Node): AST.Range {
+  if (!node.range) {
+    throw new Error('Missing range on ' + node.type);
+  }
+  return node.range;
+}
+
+export function getNodeLocation(node: estree.Node): estree.SourceLocation {
+  if (!node.loc) {
+    throw new Error('Missing location on ' + node.type);
+  }
+  return node.loc;
+}
+
 export type LocationHolder = AST.Token | TSESTree.Node | estree.Node | { loc: AST.SourceLocation };
 
 /**

@@ -21,7 +21,7 @@ import type estree from 'estree';
 import ts from 'typescript';
 import { childrenOf } from '../helpers/ancestor.js';
 import { generateMeta } from '../helpers/generate-meta.js';
-import { report, toSecondaryLocation } from '../helpers/location.js';
+import { getNodeRange, report, toSecondaryLocation } from '../helpers/location.js';
 import { importsOrDependsOnModule, getFullyQualifiedName } from '../helpers/module.js';
 import { getVariableFromScope, isFunctionNode } from '../helpers/ast.js';
 import {
@@ -445,12 +445,12 @@ function findNextTopLevelAwaitAfter(
   body: estree.BlockStatement,
   afterNode: estree.Node,
 ): estree.Node | undefined {
-  const afterEnd = afterNode.range![1];
+  const afterEnd = getNodeRange(afterNode)[1];
   for (const stmt of body.body) {
     if (
       stmt.type === 'ExpressionStatement' &&
       stmt.expression.type === 'AwaitExpression' &&
-      stmt.range![0] >= afterEnd
+      getNodeRange(stmt)[0] >= afterEnd
     ) {
       return stmt.expression;
     }
