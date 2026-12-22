@@ -1,0 +1,23 @@
+name: SQAA runner check
+on:
+  push:
+    branches: [codex/js-3160-sqaa-benchmark]
+    paths: [.github/workflows/sqaa-probe.yml]
+permissions: {}
+jobs:
+  image:
+    runs-on: sonar-m
+    timeout-minutes: 10
+    steps:
+      - name: Measure image pulls and check file sharing
+        run: |
+          docker version
+          image=sonarsource/sonar-vortex:2026.6.0
+          docker image ls "$image"
+          time docker pull -q "$image"
+          time docker pull -q "$image"
+          docker image inspect "$image" --format '{{.Size}} {{.Config.User}} {{.Id}}'
+          dir=$(mktemp -d)
+          chmod 755 "$dir"
+          touch "$dir/marker"
+          docker run --rm --network none -v "$dir:/probe:ro" --entrypoint /bin/sh "$image" -c 'id; ls -ld /analysis/js-analyzer/package/bin/server.cjs /analysis/sonar-javascript-plugin.jar /probe/marker'
