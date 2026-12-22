@@ -15,7 +15,7 @@ env:
   BUILD_NUMBER: ${{ github.run_number }}
 
 concurrency:
-  group: image-retest-${{ github.event.pull_request.number || github.ref }}
+  group: jar-retest-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -268,7 +268,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['${{ needs.setup.outputs.sqaa-node-version }}']
-        variant: [image]
+        variant: [jar]
         runner: [sonar-m-docker]
     steps:
       - *checkout
@@ -364,6 +364,8 @@ jobs:
           if [[ "$SQAA_VARIANT" == image ]]; then
             time docker pull -q sonarsource/sonar-vortex:2026.6.0
           fi
+          # Surefire already produces XML. Avoid resolving a second Maven plugin for HTML.
+          sed -i 's/verify surefire-report:report/verify/' .mise/tasks/its.toml
           for trial in first repeat; do
             start=$SECONDS
             if [[ -r /sys/fs/cgroup/cpu.stat ]]; then
