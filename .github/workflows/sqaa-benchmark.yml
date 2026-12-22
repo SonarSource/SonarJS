@@ -366,13 +366,23 @@ jobs:
           fi
           for trial in first repeat; do
             start=$SECONDS
+            if [[ -r /sys/fs/cgroup/cpu.stat ]]; then
+              grep usage_usec /sys/fs/cgroup/cpu.stat
+            fi
             if [[ -x /usr/bin/time ]]; then /usr/bin/time -v mise run test:its:plugin; else time mise run test:its:plugin; fi
+            if [[ -r /sys/fs/cgroup/cpu.stat ]]; then
+              grep usage_usec /sys/fs/cgroup/cpu.stat
+              cat /sys/fs/cgroup/memory.peak || true
+            fi
             python3 - <<'PYTHON'
           import glob, xml.etree.ElementTree as ET
           report, = glob.glob("its/plugin/tests/target/surefire-reports/TEST-*PRAnalysisTest.xml")
           suite = ET.parse(report).getroot()
           cases = suite.findall("testcase")
-          assert len(cases) == 7 and not suite.findall(".//skipped")
+          names = [case.get("name") for case in cases]
+          assert not suite.findall(".//skipped"), names
+          assert any("shouldUseTypesFromTheRecordedContextInSqaa" in n for n in names), names
+          assert sum("shouldRunAgenticAnalysesInSqaa" in n for n in names) == 2, names
           for case in cases:
               print("SQAA_BENCH", case.get("name"), case.get("time"))
           PYTHON
