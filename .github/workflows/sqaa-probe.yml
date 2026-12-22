@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   image:
-    runs-on: sonar-m
+    runs-on: sonar-m-docker
     timeout-minutes: 10
     steps:
       - name: Measure image pulls and check file sharing
