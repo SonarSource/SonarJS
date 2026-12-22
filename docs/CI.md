@@ -1023,4 +1023,4 @@ Pull-request QA runs use an isolated Orchestrator home under the runner temporar
 
 ### Temporary SQAA benchmark
 
-On the JS-3160 experiment branch, Build runs PRAnalysisTest twice per runtime on Docker-capable Linux runners. Compare SQAA_BENCH timings only for successful runs with all tests enabled. The image pull is timed separately.
+On the JS-3160 experiment branch, SQAA benchmark runs PRAnalysisTest twice per runtime on Docker-capable Linux runners. Compare SQAA_BENCH timings only for successful runs with all tests enabled. The image pull is timed separately.
