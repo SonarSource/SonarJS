@@ -1020,3 +1020,7 @@ And for caches specifically:
 Plugin, fast, and ruling QA use Orchestrator 6.4.4.4797 and a separate private-reader token from `development/artifactory-edge-prod` on production Vault. A configuration file with restricted permissions under the runner temporary directory selects `https://repox.sonar.build/artifactory`. Only its URI is passed to test JVMs, keeping the reader token out of XML report properties. Maven and npm dependency configuration use the same production Edge via `config-maven` and `config-npm`; publication and promotion continue using SaaS Repox.
 
 Pull-request QA runs use an isolated Orchestrator home under the runner temporary directory so private distribution downloads and version-alias resolution exercise production authentication without restored distribution caches. Default-branch normal QA distribution caches use `orchestrator-production` keys, and Fast QA uses `orchestrator-production-fast` keys. The shared `orchestrator-cache` action selects the home for all consumers; nightly DEV jobs disable caching and use a temporary home.
+
+### Temporary SQAA benchmark
+
+On the JS-3160 experiment branch, Build runs PRAnalysisTest twice per runtime on Docker-capable Linux runners. Compare SQAA_BENCH timings only for successful runs with all tests enabled. The image pull is timed separately.

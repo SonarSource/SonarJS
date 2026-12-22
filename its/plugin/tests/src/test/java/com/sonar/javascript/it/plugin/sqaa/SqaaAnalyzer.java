@@ -74,6 +74,8 @@ public final class SqaaAnalyzer implements AutoCloseable {
   // Set by start()
   private SonarJsBridge bridge;
   private Process process;
+  private static final boolean IMAGE = "image".equals(System.getenv("SQAA_VARIANT"));
+  private Vortex container;
 
   private SqaaAnalyzer(Path jar, Path workDir) {
     this.jar = jar.toAbsolutePath();
@@ -90,7 +92,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
       .filter(path -> !path.isBlank())
       .map(Path::of)
       .map(jar -> {
-        if (!Files.isRegularFile(jar)) {
+        if (!IMAGE && !Files.isRegularFile(jar)) {
           throw new IllegalStateException("SQAA analyzer jar not found: " + jar);
         }
         return new SqaaAnalyzer(jar, workDir);
@@ -110,9 +112,22 @@ public final class SqaaAnalyzer implements AutoCloseable {
    */
   void start(String sonarQubeUrl, Path pluginPackage, Path signingSecretFile, Path storageDir) {
     try {
+      long start = System.nanoTime();
       Files.createDirectories(workDir);
       // The analyzer and the Node.js bridge both need the plugin jar, whatever the server installs
       var pluginJar = SonarJsPluginJar.resolve(pluginPackage, workDir.resolve("plugin"));
+      if (IMAGE) {
+        var bundle = workDir.resolve("js-analyzer");
+        SonarJsBridge.extractBundle(pluginJar, bundle);
+        var key = AgenticSigning.writeSharedKeyFile(signingSecretFile, workDir.resolve("agentic-shared.key"));
+        int port = httpPort.port();
+        httpPort.close();
+        container = new Vortex(port, sonarQubeUrl, pluginJar, bundle, key, storageDir);
+        container.start();
+        container.verify(pluginJar, bundle);
+        report(start);
+        return;
+      }
       bridge = SonarJsBridge.start(pluginJar, workDir);
       var grpcPort = LocalProcesses.reservePort();
       ProcessBuilder command;
@@ -131,6 +146,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
       }
       process = LocalProcesses.start(command, logFile);
       waitUntilReady();
+      report(start);
     } catch (IOException e) {
       close();
       throw new UncheckedIOException(e);
@@ -151,7 +167,12 @@ public final class SqaaAnalyzer implements AutoCloseable {
     return log.substring(Math.min(offset, log.length()));
   }
 
+  private void report(long start) {
+    System.out.println("SQAA_BENCH ready_ms=" + (System.nanoTime() - start) / 1_000_000);
+  }
+
   private String log() {
+    if (container != null) return container.getLogs();
     try {
       return Files.readString(logFile, StandardCharsets.UTF_8);
     } catch (IOException e) {
@@ -296,6 +317,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
   @Override
   public void close() {
     httpPort.close();
+    if (container != null) container.close();
     LocalProcesses.stop(process);
     if (bridge != null) {
       bridge.close();

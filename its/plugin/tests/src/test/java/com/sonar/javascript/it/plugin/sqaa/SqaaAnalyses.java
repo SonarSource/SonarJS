@@ -36,6 +36,7 @@ public final class SqaaAnalyses {
 
   /** Runs an agentic analysis of one main file of {@code branchName}. */
   public Result analyze(String projectKey, String branchName, String path, String content) {
+    long start = System.nanoTime();
     var response = client.createAnalysis(
       new A3SAnalysesClient.AnalysisRequest(
         projectKey,
@@ -43,6 +44,7 @@ public final class SqaaAnalyses {
         List.of(A3SAnalysesClient.AnalysisFile.mainFile(path, content))
       )
     );
+    System.out.println("SQAA_BENCH request_ms=" + (System.nanoTime() - start) / 1_000_000);
     if (response.status() != 201) {
       return new Result(response.status(), response.rawBody(), List.of(), List.of());
     }

@@ -80,7 +80,7 @@ final class SonarJsBridge implements AutoCloseable {
     return LocalProcesses.tail(logFile, 20);
   }
 
-  private static void extractBundle(Path pluginJar, Path bundleDir) {
+  static void extractBundle(Path pluginJar, Path bundleDir) {
     try {
       Files.createDirectories(bundleDir);
       try (var zip = new ZipFile(pluginJar.toFile())) {
