@@ -66,3 +66,13 @@ test('should work with TSESLint config', async t => {
   );
   verifyErrors(result.stdout);
 });
+
+test('every exported rule reports with classic TypeScript', () => {
+  const checkRuleCoverage = require('../eslint-plugin/coverage.cjs');
+  checkRuleCoverage({
+    Linter: require('eslint').Linter,
+    parser: require('@typescript-eslint/parser'),
+    sonarjs: require('eslint-plugin-sonarjs'),
+    backend: 'classic',
+  });
+});

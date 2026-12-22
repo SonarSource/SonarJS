@@ -16,6 +16,7 @@
  */
 import type { Rule, SourceCode } from 'eslint';
 import type estree from 'estree';
+import { getNodeRange } from '../helpers/location.js';
 import { childrenOf } from '../helpers/ancestor.js';
 import { isFunctionNode } from '../helpers/ast.js';
 import { getMochaCalleeParts } from '../helpers/testing/mocha-style-test-frameworks.js';
@@ -66,7 +67,7 @@ export function findFirstTopLevelAwait(
       continue;
     }
     if (isTopLevelAwait(current)) {
-      const start = sourceCode.getRange(current)[0];
+      const start = getNodeRange(current)[0];
       if (start < earliestStart) {
         earliest = current;
         earliestStart = start;
@@ -108,10 +109,8 @@ export function findTestsRegisteredAfter(
   // first `iterator.next()` call, even for a synchronous iterable), so its entire body is dropped
   // too — use the loop's start. A plain `await` only drops what follows it — use the await's end.
   const suspendOffset =
-    awaitNode.type === 'ForOfStatement'
-      ? sourceCode.getRange(awaitNode)[0]
-      : sourceCode.getRange(awaitNode)[1];
-  const endOffset = beforeNode !== undefined ? sourceCode.getRange(beforeNode)[0] : Infinity;
+    awaitNode.type === 'ForOfStatement' ? getNodeRange(awaitNode)[0] : getNodeRange(awaitNode)[1];
+  const endOffset = beforeNode !== undefined ? getNodeRange(beforeNode)[0] : Infinity;
   const tests: estree.Node[] = [];
   const stack: estree.Node[] = [...childrenOf(callback.body, sourceCode.visitorKeys)];
   while (stack.length > 0) {
@@ -119,7 +118,7 @@ export function findTestsRegisteredAfter(
     if (current === undefined || isFunctionNode(current)) {
       continue;
     }
-    const nodeStart = sourceCode.getRange(current)[0];
+    const nodeStart = getNodeRange(current)[0];
     if (
       current.type === 'ExpressionStatement' &&
       current.expression.type === 'CallExpression' &&
@@ -138,5 +137,5 @@ export function findTestsRegisteredAfter(
   }
   // The stack-based walk yields nodes out of source order; sort so secondary locations are emitted
   // deterministically (asserted in unit tests, dumped in ruling).
-  return tests.sort((a, b) => sourceCode.getRange(a)[0] - sourceCode.getRange(b)[0]);
+  return tests.sort((a, b) => getNodeRange(a)[0] - getNodeRange(b)[0]);
 }

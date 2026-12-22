@@ -18,6 +18,7 @@
 
 import type { Rule } from 'eslint';
 import type estree from 'estree';
+import { getNodeLocation, getNodeRange } from '../helpers/location.js';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { FUNCTION_NODES, isIdentifier } from '../helpers/ast.js';
 import { isTestCase } from '../helpers/testing/mocha.js';
@@ -368,10 +369,10 @@ function removeLines(
 ): Rule.Fix {
   const sourceCode = context.sourceCode;
   const lineStart = sourceCode.getIndexFromLoc({
-    line: sourceCode.getLoc(node).start.line,
+    line: getNodeLocation(node).start.line,
     column: 0,
   });
-  const nodeEnd = sourceCode.getRange(node)[1];
+  const nodeEnd = getNodeRange(node)[1];
   const trailingNewline = /^\r?\n/.exec(sourceCode.text.slice(nodeEnd));
   const end = nodeEnd + (trailingNewline ? trailingNewline[0].length : 0);
   return fixer.removeRange([lineStart, end]);

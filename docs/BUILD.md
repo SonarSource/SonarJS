@@ -165,6 +165,18 @@ npm run eslint-plugin:build
 
 This command also assumes `npm ci` was already run in the checkout.
 
+Run `mise run test:eslint-plugin` after building the tarball. The integration tests require
+at least one finding from every rule exported by the installed plugin. They run classic
+TypeScript with ESLint 8, 9 and 10. ESLint 10 also runs each native backend in its own
+process. When upgrading typescript-eslint, update `its/eslint10-plugin-sonarjs/backends.cjs`
+to match the backend names exposed by the installed parser’s `ParserOptions` type.
+
+The tests copy the exported rules’ `cb.fixture.js`, `.jsx`, `.ts` and `.tsx` examples into a
+temporary project alongside [shared examples](../its/eslint-plugin/fixtures). If a rule
+is missing, check its behavior on the failing backend before adding an example. The fixtures
+are linted as source text and never executed. The test checks rule IDs across the project.
+Keep exact findings and locations in rule tests or dedicated backend regression tests.
+
 Regenerate rule metadata:
 
 ```bash

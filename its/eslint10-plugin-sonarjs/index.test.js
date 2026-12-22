@@ -82,10 +82,10 @@ test('should not crash on Svelte use: directives (JS-1429)', async t => {
   assert.notStrictEqual(result.status, 2, `ESLint exited with fatal error:\n${result.stderr}`);
 });
 
-for (const backend of ['tsgo', 'tsrs']) {
-  test(`typed rules with the ${backend} backend`, () => {
+for (const backend of require('./backends.cjs')) {
+  test(`every exported rule reports with the ${backend} backend`, () => {
     // typescript-eslint only allows one native backend per process.
-    const result = spawn.sync(process.execPath, ['native-backend.mjs', backend], {
+    const result = spawn.sync(process.execPath, ['rule-coverage.mjs', backend], {
       cwd: __dirname,
       encoding: 'utf-8',
     });

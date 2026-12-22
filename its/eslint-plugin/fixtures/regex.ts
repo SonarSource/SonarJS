@@ -1,0 +1,13 @@
+/(?:|x)*/;
+/(()x*)*/;
+/(?:x|y*)*"/;
+new RegExp('([');
+/[\x00\x01]]/;
+'str'.replace(/(d+)/, '$0');
+'str'.match(/(?<foo>\w)\1/);
+/\u{1234}/;
+var r = /[👍]/;
+/a+?(x)?/;
+/(a  b)/;
+/globalsticky/gy;
+/(a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z)/;
