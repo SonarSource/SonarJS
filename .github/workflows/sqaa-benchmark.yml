@@ -12,7 +12,7 @@ env:
   MAVEN_ARGS: -Dlicense.skip=true
   # Workflows modified by a pull request cannot create the refs used by get-build-number even
   # when contents: write is requested. Reuse the stable workflow run number in that case.
-  BUILD_NUMBER: ${{ github.run_number }}
+  BUILD_NUMBER: "2"
 
 concurrency:
   group: jar-retest-${{ github.event.pull_request.number || github.ref }}
@@ -93,7 +93,7 @@ jobs:
     permissions: *read_permissions
     env:
       &shared_build_number # Reuse the build number minted once in get_build_number everywhere workflow metadata is configured or promoted.
-      BUILD_NUMBER: ${{ github.run_number }}
+      BUILD_NUMBER: "2"
     steps:
       - &npm_cache_restore
         name: Restore NPM dependencies cache
@@ -259,7 +259,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     permissions: *read_permissions
     env:
-      BUILD_NUMBER: ${{ github.run_number }}
+      BUILD_NUMBER: "2"
       MISE_NODE_VERSION: ${{ matrix.node-version }}
       # Activates the sqaa-analyzer Maven profile in one job only: it downloads the SQAA analyzer, and PRAnalysisTest
       # replays the recorded context in it (JS-3143)
@@ -268,7 +268,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['${{ needs.setup.outputs.sqaa-node-version }}']
-        variant: [jar]
+        variant: [jar, image]
         runner: [sonar-m-docker]
     steps:
       - *checkout
