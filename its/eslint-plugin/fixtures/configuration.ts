@@ -1,0 +1,16 @@
+const token = Math.random();
+const tls = require('tls');
+tls.connect(443, 'example.com', { rejectUnauthorized: false }, () => {});
+const JSZip = require('jszip');
+JSZip.loadAsync(data);
+const crypto = require('node:crypto');
+crypto.createCipheriv('DES', key, iv);
+crypto.generateKeyPair('dsa', { modulusLength: 2048, divisorLength: 112 }, callback);
+const jwt = require('jsonwebtoken');
+jwt.sign({ foo: 'bar' }, key, { algorithm: 'none' });
+const process = require('process');
+process.umask(0o000);
+tmpDir = process.env.TMPDIR;
+tmpFile = '/tmp/f';
+const libxmljs = require('libxmljs');
+libxmljs.parseXml(xml, { noblanks: true, noent: true, nocdata: true });
