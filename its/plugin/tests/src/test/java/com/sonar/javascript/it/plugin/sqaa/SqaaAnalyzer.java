@@ -317,7 +317,22 @@ public final class SqaaAnalyzer implements AutoCloseable {
   @Override
   public void close() {
     httpPort.close();
-    if (container != null) container.close();
+    if (container != null) {
+      try {
+        if (container.isRunning()) {
+          var result = container.execInContainer("sh", "-c",
+            "id; ls -ld /bench/storage /bench/storage/context-items; " +
+            "for f in /bench/storage/context-items/*; do test -r \"$f\" || echo unreadable; done");
+          System.out.println("SQAA_BENCH storage " + result.getStdout() + result.getStderr());
+          var errors = java.util.regex.Pattern.compile("[A-Za-z]+(?:Exception|Error)\\b").matcher(container.getLogs());
+          errors.results().map(java.util.regex.MatchResult::group).distinct().forEach(System.out::println);
+        }
+      } catch (Exception e) {
+        System.out.println("SQAA_BENCH diagnostics unavailable " + e.getClass());
+      } finally {
+        container.close();
+      }
+    }
     LocalProcesses.stop(process);
     if (bridge != null) {
       bridge.close();

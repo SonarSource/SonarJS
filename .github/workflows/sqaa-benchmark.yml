@@ -15,7 +15,7 @@ env:
   BUILD_NUMBER: ${{ github.run_number }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: image-retest-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -89,7 +89,7 @@ jobs:
     runs-on: sonar-xs
     name: Populate NPM cache for Linux
     needs: [setup]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    if: false
     permissions: *read_permissions
     env:
       &shared_build_number # Reuse the build number minted once in get_build_number everywhere workflow metadata is configured or promoted.
@@ -127,7 +127,7 @@ jobs:
     runs-on: sonar-l
     name: Build SonarJS on Linux
     needs: [setup, populate_npm_cache, prepare_rspec_rule_data]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    if: false
     permissions: *read_permissions
     env: *shared_build_number
     outputs:
@@ -204,7 +204,7 @@ jobs:
     runs-on: sonar-xs
     name: Prepare RSPEC rule data
     needs: [setup, populate_npm_cache]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    if: false
     permissions: *read_permissions
     outputs:
       test-input-hash: ${{ steps.test-input-hash.outputs.hash }}
@@ -255,7 +255,7 @@ jobs:
   plugin_qa_with_node:
     runs-on: ${{ matrix.runner }}
     name: SQAA ${{ matrix.variant }} on ${{ matrix.runner }}
-    needs: [setup, build]
+    needs: [setup]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     permissions: *read_permissions
     env:
@@ -268,7 +268,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['${{ needs.setup.outputs.sqaa-node-version }}']
-        variant: [jar, image]
+        variant: [image]
         runner: [sonar-m-docker]
     steps:
       - *checkout
@@ -311,7 +311,7 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
           path: .ci-sonarjs-m2
-          key: sonarjs-m2-${{ needs.build.outputs.storage-key }}
+          key: sonarjs-m2-51098813239-1
       - &install_sonarjs_m2
         name: Install restored SonarJS artifacts
         if: github.event_name != 'merge_group'

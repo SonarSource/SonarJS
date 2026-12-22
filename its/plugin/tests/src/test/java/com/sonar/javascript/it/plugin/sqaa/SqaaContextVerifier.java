@@ -151,7 +151,20 @@ final class SqaaContextVerifier {
     assertThat(missing != null && !missing.isJsonNull() && missing.getAsBoolean())
       .as("item %s of the %s context is missing on the server", itemId, kind)
       .isFalse();
-    assertThat(storageDir.resolve("context-items").resolve(sha256))
+    var stored = storageDir.resolve("context-items").resolve(sha256);
+    if ("image".equals(System.getenv("SQAA_VARIANT"))) {
+      try {
+        for (var path : java.util.List.of(storageDir, stored.getParent(), stored)) {
+          var permissions = Files.getPosixFilePermissions(path);
+          permissions.add(java.nio.file.attribute.PosixFilePermission.GROUP_READ);
+          if (Files.isDirectory(path)) permissions.add(java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE);
+          Files.setPosixFilePermissions(path, permissions);
+        }
+      } catch (java.io.IOException e) {
+        throw new java.io.UncheckedIOException(e);
+      }
+    }
+    assertThat(stored)
       .as("stored file of item %s of the %s context", itemId, kind)
       .isRegularFile();
   }

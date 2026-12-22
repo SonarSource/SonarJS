@@ -31,8 +31,11 @@ final class Vortex extends GenericContainer<Vortex> {
   private static final String BRIDGE = "/analysis/js-analyzer";
   private static final String ENTRY = "/package/bin/server.cjs";
 
-  Vortex(int port, String server, Path plugin, Path bridge, Path key, Path storage) {
+  Vortex(int port, String server, Path plugin, Path bridge, Path key, Path storage) throws IOException {
     super("sonarsource/sonar-vortex:2026.6.0");
+    // JUnit creates a private directory. The image runs under a different UID in rootless Docker.
+    System.out.println("SQAA_BENCH storage before=" + Files.getPosixFilePermissions(storage));
+    Files.setPosixFilePermissions(storage, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-x---"));
     int sqPort = URI.create(server).getPort();
     Testcontainers.exposeHostPorts(sqPort);
     addFixedExposedPort(port, 8080);
