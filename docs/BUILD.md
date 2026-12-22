@@ -169,7 +169,7 @@ Run `mise run test:eslint-plugin` after building the tarball. The integration te
 at least one finding from every rule exported by the installed plugin. They run classic
 TypeScript with ESLint 8, 9 and 10. ESLint 10 also runs each native backend in its own
 process. When upgrading typescript-eslint, update `its/eslint10-plugin-sonarjs/backends.cjs`
-to match the installed `NativeBackend` type.
+to match the backend names exposed by the installed parser’s `ParserOptions` type.
 
 The tests copy the exported rules’ `cb.fixture.js`, `.jsx`, `.ts` and `.tsx` examples into a
 temporary project alongside [shared examples](../its/eslint-plugin/fixtures). If a rule

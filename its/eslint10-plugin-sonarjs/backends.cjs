@@ -16,6 +16,10 @@
  */
 // @ts-check
 
-/** @satisfies {Record<import('@typescript-eslint/types').NativeBackend, true>} */
+/** @typedef {import('@typescript-eslint/parser').ParserOptions} ParserOptions */
+/** @typedef {Extract<ParserOptions['projectService'], object>} ProjectServiceOptions */
+/** @typedef {Extract<ProjectServiceOptions['EXPERIMENTAL_backend'], string>} NativeBackend */
+
+/** @satisfies {Record<NativeBackend, true>} */
 const native = { tsgo: true, tsrs: true };
 module.exports = ['classic', ...Object.keys(native)];
