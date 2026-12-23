@@ -126,6 +126,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
         container.start();
         container.verify(pluginJar, bundle);
         report(start);
+        container.sample("startup");
         return;
       }
       bridge = SonarJsBridge.start(pluginJar, workDir);
@@ -320,6 +321,7 @@ public final class SqaaAnalyzer implements AutoCloseable {
     if (container != null) {
       try {
         if (container.isRunning()) {
+          container.sample("end");
           var result = container.execInContainer("sh", "-c",
             "id; ls -ld /bench/storage /bench/storage/context-items; " +
             "for f in /bench/storage/context-items/*; do test -r \"$f\" || echo unreadable; done");

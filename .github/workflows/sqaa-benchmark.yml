@@ -254,7 +254,7 @@ jobs:
 
   plugin_qa_with_node:
     runs-on: ${{ matrix.runner }}
-    name: SQAA ${{ matrix.variant }} on ${{ matrix.runner }}
+    name: SQAA ${{ matrix.sequence }} on ${{ matrix.runner }}
     needs: [setup]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     permissions: *read_permissions
@@ -268,7 +268,8 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['${{ needs.setup.outputs.sqaa-node-version }}']
-        variant: [jar, image]
+        variant: [image]
+        sequence: ['full js', 'js full']
         runner: [sonar-m-docker]
     steps:
       - *checkout
@@ -366,7 +367,10 @@ jobs:
           fi
           # Surefire already produces XML. Avoid resolving a second Maven plugin for HTML.
           sed -i 's/verify surefire-report:report/verify/' .mise/tasks/its.toml
-          for trial in first repeat; do
+          docker image inspect sonarsource/sonar-vortex:2026.6.0 --format '{{.Id}} {{.Size}}'
+          for trial in ${{ matrix.sequence }}; do
+            echo "SQAA_BENCH mode=$trial"
+            export SQAA_MODE="$trial"
             start=$SECONDS
             if [[ -r /sys/fs/cgroup/cpu.stat ]]; then
               grep usage_usec /sys/fs/cgroup/cpu.stat
@@ -382,6 +386,7 @@ jobs:
           suite = ET.parse(report).getroot()
           cases = suite.findall("testcase")
           names = [case.get("name") for case in cases]
+          assert len(cases) == 9, names
           assert not suite.findall(".//skipped"), names
           assert any("shouldUseTypesFromTheRecordedContextInSqaa" in n for n in names), names
           assert sum("shouldRunAgenticAnalysesInSqaa" in n for n in names) == 2, names
