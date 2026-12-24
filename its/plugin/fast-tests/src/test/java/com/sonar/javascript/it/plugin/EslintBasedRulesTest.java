@@ -76,13 +76,6 @@ class EslintBasedRulesTest {
         .stream()
         .filter(l -> l.level().equals(Log.Level.ERROR))
     ).isEmpty();
-    SonarScannerIntegrationHelper.configuredNodeExecutable().ifPresent(executable ->
-      assertThat(result.logOutput())
-        .extracting(Log::message)
-        .contains(
-          "Using Node.js executable " + executable + " from property sonar.nodejs.executable."
-        )
-    );
     // assert that there are no logs from Apache HttpClient
     assertThat(
       result
@@ -210,13 +203,7 @@ class EslintBasedRulesTest {
     Path fakeNodePath = projectDir.resolve("node.exe");
     Files.copy(ping, fakeNodePath, StandardCopyOption.REPLACE_EXISTING);
 
-    var context = SonarScannerIntegrationHelper.getContext(
-      SonarScannerIntegrationHelper.serverContextWithoutNodeOverride(),
-      List.of(JavaScriptLanguage.KEY),
-      List.of(SonarScannerIntegrationHelper.getJavascriptPlugin()),
-      List.of(Path.of("src", "test", "resources", "eslint-based-rules.xml"))
-    );
-    var result = ScannerRunner.run(context, build, ScannerRunnerConfig.builder().build());
+    var result = ScannerRunner.run(SERVER_CONTEXT, build, ScannerRunnerConfig.builder().build());
     assertThat(result.exitCode()).isEqualTo(0);
     assertThat(result.logOutput())
       .extracting(Log::message)

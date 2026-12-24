@@ -33,7 +33,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import org.sonar.check.Rule;
 import org.sonar.check.RuleProperty;
 import org.sonar.css.CssLanguage;
@@ -59,25 +58,21 @@ public final class SonarScannerIntegrationHelper {
     return EngineVersion.latestRelease();
   }
 
-  static Optional<String> configuredNodeExecutable() {
-    return Optional.ofNullable(System.getProperty("sonarjs.test.nodeExecutable")).filter(
-      path -> !path.isBlank()
-    );
+  private static List<StaticResource> defaultResources() {
+    return Boolean.getBoolean("sonarjs.test.servePluginResources")
+      ? getPluginResources()
+      : List.of();
   }
 
-  public static SonarServerContext.Builder serverContextBuilder() {
-    var builder = serverContextWithoutNodeOverride();
-    configuredNodeExecutable().ifPresent(path ->
-      builder.withServerSetting("sonar.nodejs.executable", path)
-    );
-    return builder;
+  static SonarServerContext.Builder serverContextBuilder() {
+    return serverContextBuilder(defaultResources());
   }
 
-  static SonarServerContext.Builder serverContextWithoutNodeOverride() {
+  private static SonarServerContext.Builder serverContextBuilder(List<StaticResource> resources) {
     return SonarServerContext.builder()
       .withProduct(SonarServerContext.Product.SERVER)
       .withEngineVersion(getEngineVersion())
-      .withStaticResources(getPluginResources());
+      .withStaticResources(resources);
   }
 
   public static SonarServerContext getContext(
@@ -85,15 +80,16 @@ public final class SonarScannerIntegrationHelper {
     List<Location> pluginLocations,
     List<Path> profiles
   ) {
-    return getContext(serverContextBuilder(), languages, pluginLocations, profiles);
+    return getContext(languages, pluginLocations, profiles, defaultResources());
   }
 
-  static SonarServerContext getContext(
-    SonarServerContext.Builder builder,
+  public static SonarServerContext getContext(
     List<String> languages,
     List<Location> pluginLocations,
-    List<Path> profiles
+    List<Path> profiles,
+    List<StaticResource> staticResources
   ) {
+    var builder = serverContextBuilder(staticResources);
     for (var pluginLocation : pluginLocations) {
       builder.withPlugin(pluginLocation);
     }
@@ -153,7 +149,7 @@ public final class SonarScannerIntegrationHelper {
    * {@code ResourceFetcher}. They are looked up in the unpacked ZIP of the QA profile first, then in the output of a
    * local build of the ZIP module.
    */
-  private static List<StaticResource> getPluginResources() {
+  public static List<StaticResource> getPluginResources() {
     var resourcesDirectory = List.of(
       Path.of("target", "sonar-javascript-plugin", "resources"),
       Path.of("../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes")

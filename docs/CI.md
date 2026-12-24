@@ -921,12 +921,10 @@ Set `MISE_NODE_VERSION` at job level so that the mise shims select the same vers
 in all steps. Include the matrix version in `cache_key_prefix` because the wrapper
 does not include `MISE_NODE_VERSION` in its cache key.
 
-Fast QA serves the plugin ZIP resources in both modes. `test:its:fast` resolves
-the selected Node.js executable with `node -p process.execPath` and passes it
-to the mock server as `sonar.nodejs.executable`. This takes precedence over the
-embedded runtime. `test:its:fast-without-node` leaves the property unset so the
-scanner provisions Node.js from the ZIP. The dedicated embedded runtime and
-Windows PATH tests also leave it unset to exercise their own selection paths.
+Fast QA with Node.js keeps the mock server's resource list empty so the scanner
+discovers the host runtime. `test:its:fast-without-node` sets
+`sonarjs.test.servePluginResources=true` to serve the plugin ZIP resources.
+`EmbeddedNodeTest` always supplies those resources explicitly.
 
 ### Keeping the JS unit-test skip-cache honest
 

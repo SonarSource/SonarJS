@@ -23,7 +23,7 @@ description = "Run the fast SonarQube plugin integration tests on the installed 
 shell = "bash -c"
 run = [
   'mvn -B package -f its/plugin/plugins/pom.xml',
-  'node_executable=$(node -p process.execPath) && test -n "$node_executable" && mvn "-Dsonarjs.test.nodeExecutable=$node_executable" {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
+  'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
 ]
 
 ["test:its:fast-without-node"]
@@ -33,7 +33,7 @@ shell = "bash -c"
 env = { ITS_TESTS = "!EslintCustomRulesTest" }
 run = [
   "mvn -B package -f its/plugin/plugins/pom.xml --projects '!org.sonarsource.javascript:eslint-custom-rules-plugin'",
-  'mvn {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
+  'mvn -Dsonarjs.test.servePluginResources=true {{ vars.its_orchestrator }} -f its/plugin/fast-tests/pom.xml {{ vars.its_args }} verify surefire-report:report',
 ]
 
 ["test:its:embedded-node"]
