@@ -48,7 +48,10 @@ describe('S1313', () => {
       address = "198.51.100.5",
       address = "::ffff:0:198.51.100.5",
       address = "203.0.113.5",
-      address = "2001:db8:acad:1::ff"`,
+      address = "2001:db8:acad:1::ff",
+      address = "2001:DB8::/32",
+      address = "2001:0db8:3c4d:0015:0000:0000:1a2f:1a2b",
+      address = "2001:0DB8::1"`,
         },
       ],
       invalid: [
@@ -65,7 +68,7 @@ describe('S1313', () => {
           ],
         },
         {
-          code: `address = "2001:0db8:3c4d:0015:0000:0000:1a2f:1a2b";`,
+          code: `address = "2001:0db9:3c4d:0015:0000:0000:1a2f:1a2b";`,
           errors: 1,
         },
         {
