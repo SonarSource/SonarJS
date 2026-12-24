@@ -996,13 +996,22 @@ jobs:
       - *clean_sonarjs_m2
 
   plugin_qa_without_node:
-    runs-on: sonar-m
+    runs-on: warp-custom-ubuntu-24-04
     name: QA without Node on Ubuntu SQ:LATEST_RELEASE
     needs: [setup, get_build_number, build]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    container: &ubuntu_without_node
+      image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
     permissions: *read_permissions
-    env: *shared_build_number
+    env: &ubuntu_qa_env
+      BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
+      MISE_DISABLE_TOOLS: node
     steps:
+      - &ubuntu_qa_deps
+        name: Prepare Ubuntu without Node.js
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates curl git jq libatomic1 libstdc++6 passwd procps unzip util-linux xz-utils zstd
       - *checkout
       - &mise_java_only
         name: Setup Java and Maven
@@ -1019,36 +1028,36 @@ jobs:
       - *config_maven
       - *get_licenses_token
       - *configure_orchestrator
-      - &remove_node_from_path
-        name: Disable existing node
-        shell: bash
-        run: |
-          node --version
-
-          function node() {
-            echo "node is disabled"
-            exit 0
-          }
-          export -f node
-
-          node
       - uses: ./.github/actions/orchestrator-cache
-      - name: Run Plugin QA without Node
+      - &check_no_node
+        name: Verify Node.js is absent
         run: |
-          mise run test:its:sonarlint
-          mise run test:its:plugin
+          if command -v node; then
+            echo "Unexpected Node.js on PATH in without-Node QA" >&2
+            exit 1
+          fi
+      - &ubuntu_qa_user
+        name: Prepare non-root user for Elasticsearch
+        run: |
+          useradd --no-create-home --home-dir "$HOME" --shell /bin/bash --user-group sonar
+          chown -R sonar:sonar "$HOME" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/orchestrator-production-config" "$ORCHESTRATOR_HOME"
+          echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - name: Run Plugin QA without Node
+        run: setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
   # DEV tests run only on nightly schedule to avoid constant downloads
   plugin_qa_without_node_dev:
-    runs-on: sonar-m
+    runs-on: warp-custom-ubuntu-24-04
     name: QA without Node on Ubuntu SQ:DEV
     needs: [setup, get_build_number, build]
     if: github.event_name == 'schedule'
+    container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *shared_build_number
+    env: *ubuntu_qa_env
     steps:
+      - *ubuntu_qa_deps
       - *checkout
       - *mise_java_only
       - *maven_cache_restore
@@ -1059,14 +1068,13 @@ jobs:
       - *config_maven
       - *get_licenses_token
       - *configure_orchestrator
-      - *remove_node_from_path
       - uses: ./.github/actions/orchestrator-cache
         with:
           enabled: 'false'
-      - name: Run Plugin QA without Node (DEV)
-        run: |
-          SONAR_RUNTIME_VERSION=DEV mise run test:its:sonarlint
-          SONAR_RUNTIME_VERSION=DEV mise run test:its:plugin
+      - *check_no_node
+      - *ubuntu_qa_user
+      - name: Run Plugin QA without Node
+        run: SONAR_RUNTIME_VERSION=DEV setpriv --reuid=sonar --regid=sonar --init-groups -- mise run test:its:plugin
         env: *plugin_qa_env
       - *clean_sonarjs_m2
 
@@ -1128,13 +1136,15 @@ jobs:
       - *clean_sonarjs_m2
 
   plugin_qa_fast_without_node:
-    runs-on: sonar-m
+    runs-on: warp-custom-ubuntu-24-04
     name: Fast QA without Node on Ubuntu SQ:LATEST_RELEASE
     needs: [setup, get_build_number, build]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *shared_build_number
+    env: *ubuntu_qa_env
     steps:
+      - *ubuntu_qa_deps
       - *checkout
       - *mise_java_only
       - *maven_cache_restore
@@ -1145,10 +1155,10 @@ jobs:
       - *config_maven
       - *get_licenses_token
       - *configure_orchestrator
-      - *remove_node_from_path
       - uses: ./.github/actions/orchestrator-cache
         with:
           key-prefix: orchestrator-production-fast
+      - *check_no_node
       - name: Run Fast Plugin QA without Node
         run: mise run test:its:fast-without-node
         env:
@@ -1158,13 +1168,15 @@ jobs:
 
   # DEV tests run only on nightly schedule to avoid constant downloads
   plugin_qa_fast_without_node_dev:
-    runs-on: sonar-m
+    runs-on: warp-custom-ubuntu-24-04
     name: Fast QA without Node on Ubuntu SQ:DEV
     needs: [setup, get_build_number, build]
     if: github.event_name == 'schedule'
+    container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *shared_build_number
+    env: *ubuntu_qa_env
     steps:
+      - *ubuntu_qa_deps
       - *checkout
       - *mise_java_only
       - *maven_cache_restore
@@ -1175,10 +1187,10 @@ jobs:
       - *config_maven
       - *get_licenses_token
       - *configure_orchestrator
-      - *remove_node_from_path
       - uses: ./.github/actions/orchestrator-cache
         with:
           enabled: 'false'
+      - *check_no_node
       - name: Run Fast Plugin QA without Node (DEV)
         run: mise run test:its:fast-without-node
         env:
