@@ -17,8 +17,8 @@
 package com.sonar.javascript.it.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,10 +38,6 @@ class OnDemandEmbeddedNodeTest {
 
   @Test
   void should_download_node_runtime_from_server() {
-    assumeTrue(
-      OrchestratorStarter.isPluginInstalledFromZip(),
-      "The server does not support ZIP-packaged plugins"
-    );
     var orchestrator = OrchestratorStarter.ORCHESTRATOR;
     var build = OrchestratorStarter.createScanner()
       .setProjectDir(TestUtils.projectDir("eslint_based_rules"))
@@ -56,10 +52,14 @@ class OnDemandEmbeddedNodeTest {
     assertThat(result.isSuccess()).isTrue();
     assertThat(result.getLogsLines(l -> l.contains("Using embedded Node.js runtime."))).hasSize(1);
     assertThat(result.getLogsLines(l -> l.startsWith("ERROR"))).isEmpty();
-    // The scheduled DEV job runs on Ubuntu x64. Local runs can specify a different expected platform.
-    var expectedPlatform = System.getProperty("sonarjs.test.expectedNodePlatform", "linux-x64");
-    assertThat(
-      scannerHome.resolve("js/node-runtime").resolve(expectedPlatform).resolve("version.txt")
-    ).isRegularFile();
+    var runtime = scannerHome.resolve("js/node-runtime");
+    var expectedPlatform = System.getProperty("sonarjs.test.expectedNodePlatform");
+    if (expectedPlatform == null) {
+      assertThat(runtime).isDirectoryContaining(path ->
+        Files.isRegularFile(path.resolve("version.txt"))
+      );
+    } else {
+      assertThat(runtime.resolve(expectedPlatform).resolve("version.txt")).isRegularFile();
+    }
   }
 }

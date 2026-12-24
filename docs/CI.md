@@ -276,10 +276,12 @@ simulates loss of the host executable so Core leaves `sonar.nodejs.executable` u
 
 Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`. In CI,
 `SONARSOURCE_QA=true` activates the existing Maven copy step, which uses the inherited project
-version to populate that directory from the downloaded Maven artifacts. The plugin ships a
-single classifier-less JAR; its embedded Node.js runtime is fetched on demand from the
-`sonar-javascript-plugin-zip-<version>.zip` resources artifact, so the without-Node CI jobs
-no longer need to select a classifier to test that path.
+version to populate that directory from the downloaded Maven artifacts.
+
+The Orchestrator plugin tests install the plugin ZIP on both `LATEST_RELEASE` and `DEV`.
+Fast QA loads the plugin JAR and serves the same ZIP resources from the mock server.
+In both suites, the scanner can fetch the bridge and the embedded Node.js runtime even
+when Node.js is on the host's `PATH`.
 
 ## Node.js runtime compatibility
 
@@ -920,11 +922,6 @@ plugin_qa_with_node:
 Set `MISE_NODE_VERSION` at job level so that the mise shims select the same version
 in all steps. Include the matrix version in `cache_key_prefix` because the wrapper
 does not include `MISE_NODE_VERSION` in its cache key.
-
-Fast QA with Node.js keeps the mock server's resource list empty so the scanner
-discovers the host runtime. `test:its:fast-without-node` sets
-`sonarjs.test.servePluginResources=true` to serve the plugin ZIP resources.
-`EmbeddedNodeTest` always supplies those resources explicitly.
 
 ### Keeping the JS unit-test skip-cache honest
 
