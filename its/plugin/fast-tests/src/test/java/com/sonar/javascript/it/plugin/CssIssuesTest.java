@@ -16,10 +16,10 @@
  */
 package com.sonar.javascript.it.plugin;
 
+import static com.sonar.javascript.it.plugin.SonarScannerIntegrationHelper.serverContextBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.sonarsource.scanner.integrationtester.dsl.EngineVersion;
 import com.sonarsource.scanner.integrationtester.dsl.ScannerInput;
 import com.sonarsource.scanner.integrationtester.dsl.ScannerResult;
 import com.sonarsource.scanner.integrationtester.dsl.SonarProjectContext;
@@ -36,9 +36,7 @@ class CssIssuesTest {
 
   private static final String PROJECT_KEY = "css-issues-project";
 
-  private static final SonarServerContext SERVER_CONTEXT = SonarServerContext.builder()
-    .withProduct(SonarServerContext.Product.SERVER)
-    .withEngineVersion(SonarScannerIntegrationHelper.getEngineVersion())
+  private static final SonarServerContext SERVER_CONTEXT = serverContextBuilder()
     .withLanguage(
       CssLanguage.KEY,
       "CSS",

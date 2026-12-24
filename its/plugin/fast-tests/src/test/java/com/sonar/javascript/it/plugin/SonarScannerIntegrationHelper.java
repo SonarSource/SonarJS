@@ -50,7 +50,7 @@ public final class SonarScannerIntegrationHelper {
    * Get the engine version based on the sonar.runtimeVersion system property.
    * Defaults to LATEST_RELEASE if not specified.
    */
-  public static EngineVersion.Version getEngineVersion() {
+  private static EngineVersion.Version getEngineVersion() {
     String runtimeVersion = System.getProperty("sonar.runtimeVersion", "LATEST_RELEASE");
     if ("DEV".equals(runtimeVersion)) {
       return EngineVersion.latestMasterBuild();
@@ -58,24 +58,19 @@ public final class SonarScannerIntegrationHelper {
     return EngineVersion.latestRelease();
   }
 
-  public static SonarServerContext getContext(
-    List<String> languages,
-    List<Location> pluginLocations,
-    List<Path> profiles
-  ) {
-    return getContext(languages, pluginLocations, profiles, List.of());
+  public static SonarServerContext.Builder serverContextBuilder() {
+    return SonarServerContext.builder()
+      .withProduct(SonarServerContext.Product.SERVER)
+      .withEngineVersion(getEngineVersion())
+      .withStaticResources(getPluginResources());
   }
 
   public static SonarServerContext getContext(
     List<String> languages,
     List<Location> pluginLocations,
-    List<Path> profiles,
-    List<StaticResource> staticResources
+    List<Path> profiles
   ) {
-    var builder = SonarServerContext.builder()
-      .withProduct(SonarServerContext.Product.SERVER)
-      .withEngineVersion(getEngineVersion())
-      .withStaticResources(staticResources);
+    var builder = serverContextBuilder();
     for (var pluginLocation : pluginLocations) {
       builder.withPlugin(pluginLocation);
     }
@@ -135,7 +130,7 @@ public final class SonarScannerIntegrationHelper {
    * {@code ResourceFetcher}. They are looked up in the unpacked ZIP of the QA profile first, then in the output of a
    * local build of the ZIP module.
    */
-  public static List<StaticResource> getPluginResources() {
+  private static List<StaticResource> getPluginResources() {
     var resourcesDirectory = List.of(
       Path.of("target", "sonar-javascript-plugin", "resources"),
       Path.of("../../../sonar-plugin/sonar-javascript-plugin-zip/target/downloads/runtimes")
