@@ -18,9 +18,11 @@ package com.sonar.javascript.it.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -37,7 +39,7 @@ class OnDemandEmbeddedNodeTest {
   Path scannerHome;
 
   @Test
-  void should_download_node_runtime_from_server() {
+  void should_download_node_runtime_from_server() throws IOException {
     var orchestrator = OrchestratorStarter.ORCHESTRATOR;
     var build = OrchestratorStarter.createScanner()
       .setProjectDir(TestUtils.projectDir("eslint_based_rules"))
@@ -52,14 +54,25 @@ class OnDemandEmbeddedNodeTest {
     assertThat(result.isSuccess()).isTrue();
     assertThat(result.getLogsLines(l -> l.contains("Using embedded Node.js runtime."))).hasSize(1);
     assertThat(result.getLogsLines(l -> l.startsWith("ERROR"))).isEmpty();
-    var runtime = scannerHome.resolve("js/node-runtime");
+
+    var runtime = downloadedRuntime();
     var expectedPlatform = System.getProperty("sonarjs.test.expectedNodePlatform");
-    if (expectedPlatform == null) {
-      assertThat(runtime).isDirectoryContaining(path ->
-        Files.isRegularFile(path.resolve("version.txt"))
-      );
-    } else {
-      assertThat(runtime.resolve(expectedPlatform).resolve("version.txt")).isRegularFile();
+    if (expectedPlatform != null) {
+      assertThat(runtime.getFileName().toString()).isEqualTo(expectedPlatform);
+    }
+    assertThat(runtime.resolve("version.txt")).isRegularFile();
+    var executable = runtime.resolve(OS.WINDOWS.isCurrentOs() ? "node.exe" : "node");
+    assertThat(executable).isRegularFile();
+    assertThat(
+      result.getLogsLines(l -> l.contains("Using Node.js executable: '" + executable + "'."))
+    ).hasSize(1);
+  }
+
+  private Path downloadedRuntime() throws IOException {
+    try (var entries = Files.list(scannerHome.resolve("js/node-runtime"))) {
+      var directories = entries.filter(Files::isDirectory).toList();
+      assertThat(directories).hasSize(1);
+      return directories.getFirst();
     }
   }
 }
