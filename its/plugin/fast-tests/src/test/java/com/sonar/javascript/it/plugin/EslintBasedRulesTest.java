@@ -76,14 +76,13 @@ class EslintBasedRulesTest {
         .stream()
         .filter(l -> l.level().equals(Log.Level.ERROR))
     ).isEmpty();
-    var executable = System.getProperty("sonarjs.test.nodeExecutable");
-    if (executable != null) {
+    SonarScannerIntegrationHelper.configuredNodeExecutable().ifPresent(executable ->
       assertThat(result.logOutput())
         .extracting(Log::message)
         .contains(
           "Using Node.js executable " + executable + " from property sonar.nodejs.executable."
-        );
-    }
+        )
+    );
     // assert that there are no logs from Apache HttpClient
     assertThat(
       result

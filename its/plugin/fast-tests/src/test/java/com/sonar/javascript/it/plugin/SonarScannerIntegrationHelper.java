@@ -33,6 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.sonar.check.Rule;
 import org.sonar.check.RuleProperty;
 import org.sonar.css.CssLanguage;
@@ -58,12 +59,17 @@ public final class SonarScannerIntegrationHelper {
     return EngineVersion.latestRelease();
   }
 
+  static Optional<String> configuredNodeExecutable() {
+    return Optional.ofNullable(System.getProperty("sonarjs.test.nodeExecutable")).filter(
+      path -> !path.isBlank()
+    );
+  }
+
   public static SonarServerContext.Builder serverContextBuilder() {
     var builder = serverContextWithoutNodeOverride();
-    var executable = System.getProperty("sonarjs.test.nodeExecutable");
-    if (executable != null) {
-      builder.withServerSetting("sonar.nodejs.executable", executable);
-    }
+    configuredNodeExecutable().ifPresent(path ->
+      builder.withServerSetting("sonar.nodejs.executable", path)
+    );
     return builder;
   }
 
