@@ -1003,9 +1003,15 @@ jobs:
     container: &ubuntu_without_node
       image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
     permissions: *read_permissions
-    env: &ubuntu_qa_env
+    env: &ubuntu_plugin_qa_env
       BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
       MISE_DISABLE_TOOLS: node
+      # Two SonarQube instances share the runner with the concurrent scanner processes.
+      MAVEN_ARGS: >-
+        -Dlicense.skip=true
+        -Djunit.jupiter.execution.parallel.config.strategy=fixed
+        -Djunit.jupiter.execution.parallel.config.fixed.parallelism=2
+        -Djunit.jupiter.execution.parallel.config.fixed.max-pool-size=2
     steps:
       - &ubuntu_qa_deps
         name: Prepare Ubuntu without Node.js
@@ -1055,7 +1061,7 @@ jobs:
     if: github.event_name == 'schedule'
     container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *ubuntu_qa_env
+    env: *ubuntu_plugin_qa_env
     steps:
       - *ubuntu_qa_deps
       - *checkout
@@ -1142,7 +1148,9 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *ubuntu_qa_env
+    env: &ubuntu_fast_qa_env
+      BUILD_NUMBER: ${{ needs.get_build_number.outputs.build-number }}
+      MISE_DISABLE_TOOLS: node
     steps:
       - *ubuntu_qa_deps
       - *checkout
@@ -1174,7 +1182,7 @@ jobs:
     if: github.event_name == 'schedule'
     container: *ubuntu_without_node
     permissions: *read_permissions
-    env: *ubuntu_qa_env
+    env: *ubuntu_fast_qa_env
     steps:
       - *ubuntu_qa_deps
       - *checkout

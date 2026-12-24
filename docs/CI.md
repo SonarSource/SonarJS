@@ -902,6 +902,8 @@ change the range. Scanner tests can select the bundled runtime if they leave pro
 The Ubuntu without-Node jobs run scanner tests in a pinned Ubuntu container for both
 `LATEST_RELEASE` and `DEV`. They disable Node.js in mise and fail before testing if
 `node` is on `PATH`. The full suite runs as a non-root user because it starts Elasticsearch.
+It limits JUnit to two workers to leave memory for both SonarQube instances and their
+scanners. Fast QA uses the default parallelism.
 SonarLint Core requires Node.js to load the plugin, so the Ubuntu with-Node matrix runs
 the SonarLint tests.
 
