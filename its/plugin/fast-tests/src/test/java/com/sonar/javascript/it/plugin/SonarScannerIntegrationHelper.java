@@ -59,6 +59,15 @@ public final class SonarScannerIntegrationHelper {
   }
 
   public static SonarServerContext.Builder serverContextBuilder() {
+    var builder = serverContextWithoutNodeOverride();
+    var executable = System.getProperty("sonarjs.test.nodeExecutable");
+    if (executable != null) {
+      builder.withServerSetting("sonar.nodejs.executable", executable);
+    }
+    return builder;
+  }
+
+  static SonarServerContext.Builder serverContextWithoutNodeOverride() {
     return SonarServerContext.builder()
       .withProduct(SonarServerContext.Product.SERVER)
       .withEngineVersion(getEngineVersion())
@@ -70,7 +79,15 @@ public final class SonarScannerIntegrationHelper {
     List<Location> pluginLocations,
     List<Path> profiles
   ) {
-    var builder = serverContextBuilder();
+    return getContext(serverContextBuilder(), languages, pluginLocations, profiles);
+  }
+
+  static SonarServerContext getContext(
+    SonarServerContext.Builder builder,
+    List<String> languages,
+    List<Location> pluginLocations,
+    List<Path> profiles
+  ) {
     for (var pluginLocation : pluginLocations) {
       builder.withPlugin(pluginLocation);
     }

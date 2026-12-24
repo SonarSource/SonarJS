@@ -31,6 +31,7 @@ import org.sonar.plugins.javascript.JavaScriptLanguage;
 class EmbeddedNodeTest {
 
   private static final SonarServerContext SERVER_CONTEXT = SonarScannerIntegrationHelper.getContext(
+    SonarScannerIntegrationHelper.serverContextWithoutNodeOverride(),
     List.of(JavaScriptLanguage.KEY),
     List.of(SonarScannerIntegrationHelper.getJavascriptPlugin()),
     List.of(Path.of("src", "test", "resources", "eslint-based-rules.xml"))

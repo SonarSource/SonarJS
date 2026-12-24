@@ -921,6 +921,13 @@ Set `MISE_NODE_VERSION` at job level so that the mise shims select the same vers
 in all steps. Include the matrix version in `cache_key_prefix` because the wrapper
 does not include `MISE_NODE_VERSION` in its cache key.
 
+Fast QA serves the plugin ZIP resources in both modes. `test:its:fast` resolves
+the selected Node.js executable with `node -p process.execPath` and passes it
+to the mock server as `sonar.nodejs.executable`. This takes precedence over the
+embedded runtime. `test:its:fast-without-node` leaves the property unset so the
+scanner provisions Node.js from the ZIP. The dedicated embedded runtime and
+Windows PATH tests also leave it unset to exercise their own selection paths.
+
 ### Keeping the JS unit-test skip-cache honest
 
 `setup`'s `js-files-hash` step (`build.yml`, "Compute JS test hash for skip caching") hashes a `find` list that includes `mise.toml`. The skip-cache keys for `test_js` and `test_js_win` combine that hash with `prepare_rspec_rule_data`'s `test-input-hash`, computed after refreshing the generated JS and CSS rule resources. On a hit, `test_js` skips checkout/mise/npm/test entirely but still runs its unconditional coverage-upload step, publishing whatever coverage was already in the restored cache; `test_js_win` is a restored success marker with no upload step at all, so its failure mode is simpler but just as invisible — it reports green having run nothing. Before `mise.toml` existed, the tool versions lived inside `build.yml` itself, which _is_ in `js-files-hash`, so a version bump correctly invalidated the skip cache and forced a real re-run. `mise.toml` has to stay in that `find` list for the same property to hold: without it, bumping `mise.toml` alone would hit the stale cache and never re-run on the new toolchain.
