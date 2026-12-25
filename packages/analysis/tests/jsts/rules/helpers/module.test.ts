@@ -157,6 +157,36 @@ describe('getCurrentFileModuleReferences', () => {
 });
 
 describe('getFullyQualifiedName', () => {
+  it('returns the same name when it is asked again for a node', () => {
+    const names: Array<string | null> = [];
+    const askTwice: Rule.RuleModule = {
+      create(context) {
+        return {
+          CallExpression({ callee }) {
+            const name = getFullyQualifiedName(context, callee);
+            names.push(name);
+            // a partial name must neither use nor fill the cache
+            expect(getFullyQualifiedName(context, callee, ['call'])).not.toBe(name ?? 'call');
+            expect(getFullyQualifiedName(context, callee)).toBe(name);
+          },
+        };
+      },
+    };
+    const messages = new Linter().verify(
+      `
+        import { readFile } from 'node:fs';
+        const os = require('os');
+        readFile(os.tmpdir());
+        unknown();
+      `,
+      { plugins: { test: { rules: { askTwice } } }, rules: { 'test/askTwice': 'error' } },
+    );
+
+    expect(messages).toEqual([]);
+    // calls in source order: require, readFile, os.tmpdir, unknown
+    expect(names).toEqual([null, 'fs.readFile', 'os.tmpdir', null]);
+  });
+
   it('does not resolve type-only imports', () => {
     const fullyQualifiedNames = collectFullyQualifiedNames(
       `
