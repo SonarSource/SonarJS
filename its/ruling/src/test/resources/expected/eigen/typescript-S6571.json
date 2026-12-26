@@ -1,6 +1,7 @@
 {
 "eigen:src/app/Components/ArtworkFilter/ArtworkFilterHelpers.ts": [
-183
+183,
+361
 ],
 "eigen:src/app/Components/PrefetchFlatList.tsx": [
 8,
