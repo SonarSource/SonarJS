@@ -50,6 +50,11 @@ const CURRENT_FILE_IMPORTS: {
   imports: new Set(),
 };
 
+/**
+ * Many rules ask for the fully qualified name of the same nodes.
+ */
+const FULLY_QUALIFIED_NAMES_CACHE = new WeakMap<estree.Node, string | null>();
+
 const CURRENT_FILE_MODULE_REFERENCES: {
   sourceCode: SourceCode | null;
   references: Set<string>;
@@ -365,7 +370,17 @@ export function getFullyQualifiedName(
   fqn: string[] = [],
   scope?: Scope.Scope,
 ): string | null {
-  return removeNodePrefixIfExists(getFullyQualifiedNameRaw(context, node, fqn, scope));
+  // the result only depends on the node when there is no partial name nor explicit scope
+  const isCacheable = node && fqn.length === 0 && !scope;
+  const cached = isCacheable ? FULLY_QUALIFIED_NAMES_CACHE.get(node) : undefined;
+  if (cached !== undefined) {
+    return cached;
+  }
+  const name = removeNodePrefixIfExists(getFullyQualifiedNameRaw(context, node, fqn, scope));
+  if (isCacheable) {
+    FULLY_QUALIFIED_NAMES_CACHE.set(node, name);
+  }
+  return name;
 }
 
 /**

@@ -28,6 +28,7 @@ import {
 } from '../helpers/reaching-definitions.js';
 import { generateMeta } from '../helpers/generate-meta.js';
 import { last } from '../helpers/collection.js';
+import { getReferenceInScope, getVariableDeclaredBy } from '../helpers/scope-index.js';
 import * as meta from './generated-meta.js';
 
 export const rule: Rule.RuleModule = {
@@ -243,12 +244,12 @@ export const rule: Rule.RuleModule = {
       if (scope === null) {
         return { ref: null, variable: null };
       }
-      const ref = scope.references.find(r => r.identifier === node);
+      const ref = getReferenceInScope(scope, node);
       if (ref) {
         return { ref, variable: ref.resolved };
       } else {
         // if it's not a reference, it can be just declaration without initializer
-        const variable = scope.variables.find(v => v.defs.find(def => def.name === node));
+        const variable = getVariableDeclaredBy(scope, node);
         if (variable) {
           return { ref: null, variable };
         }
