@@ -276,10 +276,12 @@ simulates loss of the host executable so Core leaves `sonar.nodejs.executable` u
 
 Local runs discover the built JAR in `sonar-plugin/sonar-javascript-plugin/target`. In CI,
 `SONARSOURCE_QA=true` activates the existing Maven copy step, which uses the inherited project
-version to populate that directory from the downloaded Maven artifacts. The plugin ships a
-single classifier-less JAR; its embedded Node.js runtime is fetched on demand from the
-`sonar-javascript-plugin-zip-<version>.zip` resources artifact, so the without-Node CI jobs
-no longer need to select a classifier to test that path.
+version to populate that directory from the downloaded Maven artifacts.
+
+The Orchestrator plugin tests install the plugin ZIP on both `LATEST_RELEASE` and `DEV`.
+Fast QA loads the plugin JAR and serves the same ZIP resources from the mock server.
+In both suites, the scanner can fetch the bridge and the embedded Node.js runtime even
+when Node.js is on the host's `PATH`.
 
 ## Node.js runtime compatibility
 
@@ -309,11 +311,11 @@ so SonarJS CI does not repeat these checks.
 | `analyze_shadows`                    | `sonar-m`                  | `setup`, `get_build_number`, `test_js`, `build`                                  | nightly only                                                          |
 | `plugin_qa_with_node`                | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
 | `plugin_qa_fast_with_node`           | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
-| `plugin_qa_without_node`             | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
-| `plugin_qa_without_node_dev`         | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
+| `plugin_qa_without_node`             | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
+| `plugin_qa_without_node_dev`         | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
 | `plugin_qa_without_node_alpine`      | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
-| `plugin_qa_fast_without_node`        | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
-| `plugin_qa_fast_without_node_dev`    | `sonar-m`                  | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
+| `plugin_qa_fast_without_node`        | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
+| `plugin_qa_fast_without_node_dev`    | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
 | `plugin_qa_fast_without_node_alpine` | `warp-custom-ubuntu-24-04` | `setup`, `get_build_number`, `build`                                             | nightly only                                                          |
 | `plugin_qa_win`                      | `github-windows-latest-m`  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
 | `plugin_qa_sonarlint_win`            | `github-windows-latest-m`  | `setup`, `get_build_number`, `build`                                             | non-fork PRs and all non-PR runs                                      |
@@ -880,7 +882,7 @@ A job that does not need every tool restricts installation with `install_args` i
 | `build`, `build_win`, `prepare_rspec_rule_data`, `build_eslint_plugin`, `knip`, `analyze_primary`, `analyze_shadows`, Windows QA jobs, `js_ts_ruling`, `ruling`, `promote` (the `&mise` anchor) | _(none — installs everything)_ | needs Java, Maven, and Node                                                                                                                                |
 | `plugin_qa_with_node`, `plugin_qa_fast_with_node` (the `&mise_java_matrix_node` anchor)                                                                                                         | _(none — installs everything)_ | same as above, but Node's version is overridden per matrix leg (see below)                                                                                 |
 | `populate_npm_cache`, `populate_npm_cache_win`, `test_js`, `test_js_win`                                                                                                                        | _(none — installs everything)_ | same as `&mise`, but these steps carry their own `if: cache-hit != 'true'` guard, so they can't use the anchor and appear as separate inline steps instead |
-| `plugin_qa_without_node`, `plugin_qa_without_node_dev`, `plugin_qa_fast_without_node`, `plugin_qa_fast_without_node_dev` (the `&mise_java_only` anchor)                                         | `java maven`                   | Install no system Node so QA exercises the bundled runtime                                                                                                 |
+| `plugin_qa_without_node`, `plugin_qa_without_node_dev`, `plugin_qa_fast_without_node`, `plugin_qa_fast_without_node_dev` (the `&mise_java_only` anchor)                                         | `java maven`                   | Install only Java and Maven in the Ubuntu container                                                                                                        |
 | `plugin_qa_without_node_alpine`, `plugin_qa_fast_without_node_alpine` (the `&alpine_setup_maven` anchor)                                                                                        | `maven`                        | the Alpine container image already ships its own JDK; only Maven is missing                                                                                |
 | `validate_public_npm_install`, `test_eslint_plugin`, `js_ts_ruling_update`                                                                                                                      | `node`                         | These jobs only need Node, with the ESLint test version set by its matrix (see below)                                                                      |
 
@@ -897,8 +899,15 @@ The full job runs SonarLint and scanner integration tests. The fast job runs the
 integration suite. Check the matrix and the Node.js version in the relevant analysis logs when you
 change the range. Scanner tests can select the bundled runtime if they leave provisioning enabled.
 
-The jobs without a host Node installation cover bundled runtime provisioning. `mise.toml` sets
-the default CI toolchain, and `test_eslint_plugin` has its own matrix. See the
+The Ubuntu without-Node jobs run scanner tests in a pinned Ubuntu container for both
+`LATEST_RELEASE` and `DEV`. They disable Node.js in mise and fail before testing if
+`node` is on `PATH`. The full suite runs as a non-root user because it starts Elasticsearch.
+It limits JUnit to two workers to leave memory for both SonarQube instances and their
+scanners. Fast QA uses the default parallelism.
+SonarLint Core requires Node.js to load the plugin, so the Ubuntu with-Node matrix runs
+the SonarLint tests.
+
+`mise.toml` sets the default CI toolchain, and `test_eslint_plugin` has its own matrix. See the
 [Node.js compatibility process](BUILD.md#nodejs-compatibility) for the supported version range and
 how SonarJS packages it for the scanner and IDE.
 

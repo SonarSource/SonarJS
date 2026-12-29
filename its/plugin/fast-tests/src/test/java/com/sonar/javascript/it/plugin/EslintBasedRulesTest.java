@@ -16,11 +16,11 @@
  */
 package com.sonar.javascript.it.plugin;
 
+import static com.sonar.javascript.it.plugin.SonarScannerIntegrationHelper.serverContextBuilder;
 import static com.sonarsource.scanner.integrationtester.utility.QualityProfileLoader.loadActiveRulesFromXmlProfile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.sonarsource.scanner.integrationtester.dsl.EngineVersion;
 import com.sonarsource.scanner.integrationtester.dsl.Log;
 import com.sonarsource.scanner.integrationtester.dsl.ScannerInput;
 import com.sonarsource.scanner.integrationtester.dsl.SonarProjectContext;
@@ -323,9 +323,7 @@ class EslintBasedRulesTest {
   }
 
   private SonarServerContext getServerContext(String xml) {
-    return SonarServerContext.builder()
-      .withProduct(SonarServerContext.Product.SERVER)
-      .withEngineVersion(SonarScannerIntegrationHelper.getEngineVersion())
+    return serverContextBuilder()
       .withPlugin(SonarScannerIntegrationHelper.getJavascriptPlugin())
       .withLanguage(
         JavaScriptLanguage.KEY,
