@@ -32,10 +32,8 @@ const acceptedIpAddresses = new Set([
 ]);
 const ipV4Octets = 4;
 const ipV4MappedToV6Prefix = '::ffff:0:';
-const acceptedIpV6Starts = [
-  // https://datatracker.ietf.org/doc/html/rfc3849
-  '2001:db8:',
-];
+// https://datatracker.ietf.org/doc/html/rfc3849
+const ipV6DocumentationPrefix = /^2001:0?db8:/i;
 const acceptedIpV4Starts = [
   '127.',
   '0.',
@@ -100,7 +98,7 @@ function isIPV4OctalOrHex(ip: string) {
 
 function isException(ip: string) {
   return (
-    acceptedIpV6Starts.some(prefix => ip.startsWith(prefix)) ||
+    ipV6DocumentationPrefix.test(ip) ||
     acceptedIpV4Starts.some(
       prefix => ip.startsWith(ipV4MappedToV6Prefix + prefix) || ip.startsWith(prefix),
     ) ||
